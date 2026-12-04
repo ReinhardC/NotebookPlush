@@ -1,5 +1,6 @@
 package com.notebookplush
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
@@ -195,6 +196,9 @@ class MainActivity : ComponentActivity() {
      * both the editor and the search field: Ctrl+S save, Ctrl+Shift+S save as, Ctrl+F search,
      * F3 / Shift+F3 next / previous match.
      */
+    // androidx.core's ComponentActivity marks its override of the public Activity method @RestrictTo,
+    // which lint reports for every subclass override; overriding it here is intended.
+    @SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         if (event.action == KeyEvent.ACTION_DOWN && restoreError == null && handleShortcut(event)) return true
         return super.dispatchKeyEvent(event)
