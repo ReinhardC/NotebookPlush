@@ -129,6 +129,7 @@ class MainActivity : ComponentActivity() {
                 onNew = { newDocument() }, onSelect = { selectDocument(it) },
                 onCloseTabs = { ids, keepId, onClosed -> requestCloseTabs(ids, keepId, onClosed) },
                 onRename = { id, name -> renameDocument(id, name) },
+                onReload = { reloadDocument(it) },
                 searchQuery = searchQuery, searchStatus = searchStatus,
                 onSearchChanged = { setSearchQuery(it) },
                 searchFocusRequest = searchFocusRequest,
@@ -531,6 +532,35 @@ class MainActivity : ComponentActivity() {
         val readWrite = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         runCatching { contentResolver.takePersistableUriPermission(uri, readWrite) }
             .recoverCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+    }
+
+    /** Replaces a tab's text with its source file's current contents, keeping the cursor line. */
+    internal fun reloadDocument(id: Long) {
+        captureEditors()
+        val uri = workspace.documents.firstOrNull { it.id == id }?.sourceUri?.let(Uri::parse) ?: return
+        fileWorker.execute {
+            val result = runCatching {
+                requireNotNull(contentResolver.openInputStream(uri)).bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                result.onSuccess { text ->
+                    if (workspace.documents.none { it.id == id }) return@onSuccess
+                    editors[id]?.let { editor ->
+                        val line = editor.cursor.leftLine
+                        val column = editor.cursor.leftColumn
+                        editor.setText(text)
+                        val target = line.coerceIn(0, editor.text.lineCount - 1)
+                        editor.setSelection(target, column.coerceIn(0, editor.text.getColumnCount(target)))
+                    }
+                    change(workspace.update(id) { it.copy(text = text, savedText = text) })
+                    refreshEditorState()
+                    Toast.makeText(this, "File reloaded", Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    Toast.makeText(this, "Could not reload file: ${it.localizedMessage}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
     }
 
     private fun writeDocument(uri: Uri, exported: Document, saveAsOnFailure: Boolean = false) {

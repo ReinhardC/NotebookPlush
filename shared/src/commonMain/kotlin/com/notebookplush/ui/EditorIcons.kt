@@ -51,6 +51,12 @@ internal object EditorIcons {
         moveTo(16f, 5f); lineTo(21f, 10f); lineTo(16f, 15f); moveTo(21f, 10f); lineTo(9f, 10f)
         curveTo(1f, 10f, 1f, 21f, 10f, 21f)
     }
+    /** A ring open at the upper right, its arrowhead pointing on clockwise. */
+    val Reload = icon("Reload") {
+        moveTo(20f, 12f)
+        arcToRelative(8f, 8f, 0f, true, true, -2.34f, -5.66f)
+        moveTo(17.66f, 2.5f); lineTo(17.66f, 6.34f); lineTo(13.82f, 6.34f)
+    }
     val Search = icon("Search") {
         moveTo(17f, 10f)
         arcToRelative(7f, 7f, 0f, false, true, -14f, 0f)

@@ -94,6 +94,8 @@ fun App(
     onSelect: (Long) -> Unit,
     onCloseTabs: (Set<Long>, Long?, (Long) -> Unit) -> Unit,
     onRename: (Long, String) -> Unit,
+    /** Re-reads a tab from its source file, discarding unsaved changes. */
+    onReload: (Long) -> Unit,
     searchQuery: String?,
     searchStatus: String,
     onSearchChanged: (String?) -> Unit,
@@ -135,6 +137,7 @@ fun App(
         var showingSettings by rememberSaveable { mutableStateOf(false) }
         var lastDocumentId by rememberSaveable { mutableStateOf(workspace.activeId) }
         var renamingId by rememberSaveable { mutableStateOf<Long?>(null) }
+        var reloadingId by rememberSaveable { mutableStateOf<Long?>(null) }
         LaunchedEffect(workspace.activeId) {
             if (lastDocumentId != workspace.activeId) showingSettings = false
             lastDocumentId = workspace.activeId
@@ -179,6 +182,11 @@ fun App(
                         }
                     },
                     onRename = { renamingId = it },
+                    onReload = { id ->
+                        // Ask first only when there are unsaved changes to lose.
+                        if (workspace.documents.firstOrNull { it.id == id }?.modified == true) reloadingId = id
+                        else onReload(id)
+                    },
                     settingsOpen = settingsOpen, showingSettings = showingSettings,
                     onSettings = { showingSettings = true },
                     onCloseSettings = { settingsOpen = false; showingSettings = false },
@@ -219,8 +227,9 @@ fun App(
                                 Tool(EditorIcons.Save, "Save", onSave, !showingSettings,
                                     onLongClick = onSaveAs, onLongClickLabel = "Save as")
                                 // With Redo hidden, long press Undo redoes.
+                                // Greyed out when there is nothing to undo, yet still pressable for that long press.
                                 Tool(EditorIcons.Undo, "Undo", onUndo, (canUndo || (!showRedo && canRedo)) && !showingSettings,
-                                    onLongClick = if (showRedo) null else ({ if (canRedo) onRedo() }),
+                                    dimmed = !canUndo, onLongClick = if (showRedo) null else ({ if (canRedo) onRedo() }),
                                     onLongClickLabel = if (showRedo) null else "Redo")
                                 if (showRedo) Tool(EditorIcons.Redo, "Redo", onRedo, canRedo && !showingSettings)
                             }
@@ -254,6 +263,15 @@ fun App(
             confirmButton = { TextButton(onClick = onConfirmClose) { Text(if (closing.size == 1) "Close file" else "Close tabs") } },
             dismissButton = { TextButton(onClick = onCancelClose) { Text("Keep open") } },
         )
+        workspace.documents.firstOrNull { it.id == reloadingId }?.let { document ->
+            AlertDialog(
+                onDismissRequest = { reloadingId = null },
+                title = { Text("Reload ${document.name.ifBlank { "untitled.json" }}?") },
+                text = { Text("This file has unsaved changes. Reloading replaces them with the saved file.") },
+                confirmButton = { TextButton(onClick = { reloadingId = null; onReload(document.id) }) { Text("Reload") } },
+                dismissButton = { TextButton(onClick = { reloadingId = null }) { Text("Cancel") } },
+            )
+        }
         workspace.documents.firstOrNull { it.id == renamingId }?.let { document ->
             RenameDialog(document, onDismiss = { renamingId = null }, onRename = {
                 onRename(document.id, it); renamingId = null
@@ -272,6 +290,7 @@ private fun FileBar(
     onCloseAll: () -> Unit,
     onCloseOthers: (Long) -> Unit,
     onRename: (Long) -> Unit,
+    onReload: (Long) -> Unit,
     settingsOpen: Boolean,
     showingSettings: Boolean,
     onSettings: () -> Unit,
@@ -300,6 +319,7 @@ private fun FileBar(
                             active, { onSelect(document.id) }, { onClose(document.id) }, onCloseAll,
                             { onCloseOthers(document.id) }, workspace.documents.size > 1 || settingsOpen,
                             { onRename(document.id) },
+                            document.sourceUri?.let { { onReload(document.id) } },
                             Modifier.bringIntoViewRequester(reveal))
                     }
                 }
@@ -310,7 +330,7 @@ private fun FileBar(
                     }
                     FileTab("Settings", false, EditorIcons.Settings, showingSettings, onSettings,
                         onCloseSettings, onCloseAll, onCloseOtherForSettings, workspace.documents.isNotEmpty(),
-                        null, Modifier.bringIntoViewRequester(reveal))
+                        null, null, Modifier.bringIntoViewRequester(reveal))
                 }
                 NewFileTab(onNew, Modifier.bringIntoViewRequester(newTabReveal))
             }
@@ -345,7 +365,8 @@ private fun NewFileTab(onClick: () -> Unit, modifier: Modifier) {
 @Composable
 private fun FileTab(name: String, modified: Boolean, icon: ImageVector, active: Boolean,
     onClick: () -> Unit, onClose: () -> Unit, onCloseAll: () -> Unit,
-    onCloseOthers: () -> Unit, hasOtherTabs: Boolean, onRename: (() -> Unit)?, modifier: Modifier) {
+    onCloseOthers: () -> Unit, hasOtherTabs: Boolean, onRename: (() -> Unit)?, onReload: (() -> Unit)?,
+    modifier: Modifier) {
     val colors = MaterialTheme.colors
     var menu by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp)
@@ -387,6 +408,7 @@ private fun FileTab(name: String, modified: Boolean, icon: ImageVector, active: 
                 TabMenuItem("Close all tabs", CloseAllTabsIcon) { menu = false; onCloseAll() }
                 TabMenuItem("Close other tabs", CloseOtherTabsIcon, enabled = hasOtherTabs) { menu = false; onCloseOthers() }
                 if (onRename != null) TabMenuItem("Rename", EditorIcons.Rename) { menu = false; onRename() }
+                if (onReload != null) TabMenuItem("Reload from file", EditorIcons.Reload) { menu = false; onReload() }
             }
         }
     }
@@ -420,14 +442,14 @@ private fun RenameDialog(document: Document, onDismiss: () -> Unit, onRename: (S
 
 @Composable
 private fun Tool(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true, active: Boolean = false,
-    onLongClick: (() -> Unit)? = null, onLongClickLabel: String? = null) {
+    dimmed: Boolean = false, onLongClick: (() -> Unit)? = null, onLongClickLabel: String? = null) {
     Box(Modifier.size(44.dp).semantics { selected = active }
         .combinedClickable(enabled = enabled, role = Role.Button,
             interactionSource = null, indication = ripple(bounded = false, radius = 22.dp),
             onClick = onClick, onLongClick = onLongClick, onLongClickLabel = onLongClickLabel),
         contentAlignment = Alignment.Center) {
         Icon(icon, label, Modifier.size(18.dp), tint = when {
-            !enabled -> MaterialTheme.colors.onSurface.copy(alpha = .25f)
+            !enabled || dimmed -> MaterialTheme.colors.onSurface.copy(alpha = .25f)
             active -> MaterialTheme.colors.primary
             else -> MaterialTheme.colors.onSurface.copy(alpha = .7f)
         })
