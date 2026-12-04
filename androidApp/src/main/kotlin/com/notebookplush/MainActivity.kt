@@ -290,8 +290,10 @@ class MainActivity : ComponentActivity() {
         if (jumpToMatch && editor.searcher.hasQuery()) {
             jumpToMatch = false
             val start = editor.cursor.left()
-            editor.setSelection(start.line, start.column)
-            editor.searcher.gotoNext()
+            editor.withoutTakingFocus {
+                editor.setSelection(start.line, start.column)
+                editor.searcher.gotoNext()
+            }
         }
         refreshEditorState()
     }
@@ -300,8 +302,23 @@ class MainActivity : ComponentActivity() {
         val searcher = activeEditor()?.searcher ?: return
         if (!searcher.hasQuery()) return
         jumpToMatch = false
-        if (forward) searcher.gotoNext() else searcher.gotoPrevious()
+        activeEditor()?.withoutTakingFocus { if (forward) searcher.gotoNext() else searcher.gotoPrevious() }
         refreshEditorState()
+    }
+
+    /**
+     * Sora's setSelectionRegion() calls requestFocus(), which would pull focus out of the
+     * search field on every match jump. Briefly make the editor unfocusable so it can't.
+     */
+    private inline fun CodeEditor.withoutTakingFocus(action: () -> Unit) {
+        if (hasFocus()) return action()
+        val focusable = isFocusable
+        val focusableInTouchMode = isFocusableInTouchMode
+        isFocusable = false
+        try { action() } finally {
+            isFocusable = focusable
+            isFocusableInTouchMode = focusableInTouchMode
+        }
     }
 
     private fun captureEditors() {

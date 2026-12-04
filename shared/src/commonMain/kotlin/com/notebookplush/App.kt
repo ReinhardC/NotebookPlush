@@ -1,5 +1,13 @@
 package com.notebookplush
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -181,42 +189,50 @@ fun App(
                         .padding(horizontal = 12.dp),
                 ) {
                     val searching = searchQuery != null && !showingSettings
-                    val wide = maxWidth >= 600.dp
                     val showPosition = maxWidth >= 416.dp && !showingSettings && !searching
+                    // Prev + next + field; the field fills what is left beside the magnifier and Settings.
+                    val searchFieldWidth = (maxWidth - 196.dp).coerceIn(96.dp, 240.dp)
+                    val searchGroupWidth = searchFieldWidth + 92.dp
+                    val searchReveal by animateDpAsState(if (searching) searchGroupWidth else 0.dp,
+                        tween(250, easing = FastOutSlowInEasing), label = "searchReveal")
+                    val focusManager = LocalFocusManager.current
+                    val closeSearch = { focusManager.clearFocus(); onSearchChanged(null) }
+                    val fileToolsWidth = 44.dp * (if (showRedo) 4 else 3) + 16.dp
                     // Tools sit at the right edge so line starts stay readable through the translucent bar.
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                        if (searching) {
-                            SearchField(searchQuery.orEmpty(), onSearchChanged, onSearchNext, onSearchPrevious,
-                                onClose = { onSearchChanged(null) }, Modifier.weight(1f))
-                            Spacer(Modifier.width(8.dp))
-                            Text(searchStatus, color = muted, fontSize = 11.sp, maxLines = 1)
-                            Spacer(Modifier.width(4.dp))
-                            Tool(EditorIcons.Previous, "Previous match", onSearchPrevious, searchQuery.orEmpty().isNotEmpty())
-                            Tool(EditorIcons.Next, "Next match", onSearchNext, searchQuery.orEmpty().isNotEmpty())
-                        } else {
-                            Text(saveStatus, color = muted, fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.End,
-                                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                            Spacer(Modifier.width(8.dp))
-                            if (showPosition) {
-                                Text(position, color = muted, fontSize = 11.sp)
+                        // As search opens, these slide left, and off the left edge when space runs out.
+                        RightAnchored(fileToolsWidth, Modifier.weight(1f).fillMaxHeight()) {
+                            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(saveStatus, color = muted, fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.End,
+                                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                Spacer(Modifier.width(8.dp))
+                                if (showPosition) {
+                                    Text(position, color = muted, fontSize = 11.sp)
+                                    Spacer(Modifier.width(8.dp))
+                                }
+                                Tool(EditorIcons.Open, "Open file", { showingSettings = false; onOpen() })
+                                // Tap saves over the original file; long press picks a new name or location.
+                                Tool(EditorIcons.Save, "Save", onSave, !showingSettings,
+                                    onLongClick = onSaveAs, onLongClickLabel = "Save as")
+                                Spacer(Modifier.width(8.dp))
+                                Tool(EditorIcons.Undo, "Undo", onUndo, canUndo && !showingSettings)
+                                if (showRedo) Tool(EditorIcons.Redo, "Redo", onRedo, canRedo && !showingSettings)
                                 Spacer(Modifier.width(8.dp))
                             }
                         }
-                        // While searching on narrow screens, the search controls take the whole bar.
-                        if (!searching || wide) {
-                            if (searching) Spacer(Modifier.width(8.dp))
-                            Tool(EditorIcons.Open, "Open file", { showingSettings = false; onOpen() })
-                            // Tap saves over the original file; long press picks a new name or location.
-                            Tool(EditorIcons.Save, "Save", onSave, !showingSettings,
-                                onLongClick = onSaveAs, onLongClickLabel = "Save as")
-                            Spacer(Modifier.width(8.dp))
-                            Tool(EditorIcons.Undo, "Undo", onUndo, canUndo && !showingSettings)
-                            if (showRedo) Tool(EditorIcons.Redo, "Redo", onRedo, canRedo && !showingSettings)
-                            Spacer(Modifier.width(8.dp))
+                        // Kept composed while it slides shut, so closing animates too.
+                        if (searchReveal > 0.dp) RightAnchored(searchGroupWidth, Modifier.width(searchReveal).fillMaxHeight()) {
+                            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                                Tool(EditorIcons.Previous, "Previous match", onSearchPrevious, !searchQuery.isNullOrEmpty())
+                                Tool(EditorIcons.Next, "Next match", onSearchNext, !searchQuery.isNullOrEmpty())
+                                Spacer(Modifier.width(4.dp))
+                                SearchField(searching, searchQuery.orEmpty(), searchStatus, onSearchChanged, onSearchNext,
+                                    onSearchPrevious, onClose = closeSearch, Modifier.width(searchFieldWidth))
+                            }
                         }
                         Tool(EditorIcons.Search, if (searching) "Close search" else "Search",
-                            { onSearchChanged(if (searchQuery == null) "" else null) }, !showingSettings, active = searching)
-                        if (!searching || wide) Tool(EditorIcons.Settings, "Settings", {
+                            { if (searchQuery == null) onSearchChanged("") else closeSearch() }, !showingSettings, active = searching)
+                        Tool(EditorIcons.Settings, "Settings", {
                             settingsOpen = true
                             showingSettings = true
                         }, active = showingSettings)
@@ -414,12 +430,12 @@ private fun Tool(icon: ImageVector, label: String, onClick: () -> Unit, enabled:
 }
 
 @Composable
-private fun SearchField(query: String, onQueryChanged: (String?) -> Unit, onNext: () -> Unit,
-    onPrevious: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
+private fun SearchField(open: Boolean, query: String, status: String, onQueryChanged: (String?) -> Unit,
+    onNext: () -> Unit, onPrevious: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colors
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
-    BasicTextField(query, { onQueryChanged(it) },
+    LaunchedEffect(open) { if (open) focus.requestFocus() }
+    BasicTextField(query, { if (open) onQueryChanged(it) },
         modifier.height(32.dp).focusRequester(focus).semantics { contentDescription = "Search text" }
             .onPreviewKeyEvent { event ->
                 // Hardware keyboards: Enter / Shift+Enter step through matches, Escape closes.
@@ -436,12 +452,33 @@ private fun SearchField(query: String, onQueryChanged: (String?) -> Unit, onNext
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
         keyboardActions = KeyboardActions(onSearch = { onNext() }),
         decorationBox = { field ->
-            Box(Modifier.fillMaxSize().background(colors.surface.copy(alpha = .85f), RoundedCornerShape(8.dp))
-                .padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
-                if (query.isEmpty()) Text("Search", color = colors.onSurface.copy(alpha = .45f), fontSize = 14.sp)
-                field()
+            Row(Modifier.fillMaxSize().background(colors.surface.copy(alpha = .55f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) Text("Search", color = colors.onSurface.copy(alpha = .45f), fontSize = 14.sp, maxLines = 1)
+                    field()
+                }
+                if (status.isNotEmpty()) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(status, color = colors.onSurface.copy(alpha = .6f), fontSize = 11.sp, maxLines = 1)
+                }
             }
         })
+}
+
+/**
+ * Pins [content] to the right edge at no less than [minWidth]. When the slot is narrower,
+ * the content overflows on the left and is clipped, so it appears to slide out of view.
+ */
+@Composable
+private fun RightAnchored(minWidth: Dp, modifier: Modifier, content: @Composable () -> Unit) {
+    Layout(content, modifier.clipToBounds()) { measurables, constraints ->
+        val width = maxOf(constraints.maxWidth, minWidth.roundToPx())
+        val placeables = measurables.map { it.measure(Constraints.fixed(width, constraints.maxHeight)) }
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            placeables.forEach { it.place(constraints.maxWidth - width, 0) }
+        }
+    }
 }
 
 @Composable
