@@ -197,7 +197,7 @@ fun App(
                         tween(250, easing = FastOutSlowInEasing), label = "searchReveal")
                     val focusManager = LocalFocusManager.current
                     val closeSearch = { focusManager.clearFocus(); onSearchChanged(null) }
-                    val fileToolsWidth = 44.dp * (if (showRedo) 4 else 3) + 16.dp
+                    val fileToolsWidth = 44.dp * (if (showRedo) 4 else 3)
                     // Tools sit at the right edge so line starts stay readable through the translucent bar.
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                         // As search opens, these slide left, and off the left edge when space runs out.
@@ -214,10 +214,11 @@ fun App(
                                 // Tap saves over the original file; long press picks a new name or location.
                                 Tool(EditorIcons.Save, "Save", onSave, !showingSettings,
                                     onLongClick = onSaveAs, onLongClickLabel = "Save as")
-                                Spacer(Modifier.width(8.dp))
-                                Tool(EditorIcons.Undo, "Undo", onUndo, canUndo && !showingSettings)
+                                // With Redo hidden, long press Undo redoes.
+                                Tool(EditorIcons.Undo, "Undo", onUndo, (canUndo || (!showRedo && canRedo)) && !showingSettings,
+                                    onLongClick = if (showRedo) null else ({ if (canRedo) onRedo() }),
+                                    onLongClickLabel = if (showRedo) null else "Redo")
                                 if (showRedo) Tool(EditorIcons.Redo, "Redo", onRedo, canRedo && !showingSettings)
-                                Spacer(Modifier.width(8.dp))
                             }
                         }
                         // Kept composed while it slides shut, so closing animates too.
