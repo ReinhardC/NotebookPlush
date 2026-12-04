@@ -7,6 +7,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.KeyEvent
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -64,6 +65,7 @@ class MainActivity : ComponentActivity() {
     /** Null while the search bar is closed. */
     private var searchQuery by mutableStateOf<String?>(null)
     private var searchStatus by mutableStateOf("")
+    private var searchFocusRequest by mutableStateOf(0)
     /** Set when the query changes, so the next result jumps to the nearest match. */
     private var jumpToMatch = false
     private data class TabCloseRequest(val documents: List<Document>, val keepId: Long?,
@@ -128,6 +130,7 @@ class MainActivity : ComponentActivity() {
                 onRename = { id, name -> renameDocument(id, name) },
                 searchQuery = searchQuery, searchStatus = searchStatus,
                 onSearchChanged = { setSearchQuery(it) },
+                searchFocusRequest = searchFocusRequest,
                 onSearchNext = { findMatch(forward = true, focusEditor = it) },
                 onSearchPrevious = { findMatch(forward = false, focusEditor = it) },
                 closing = closing?.documents,
@@ -185,6 +188,45 @@ class MainActivity : ComponentActivity() {
             LaunchedEffect(updateState.initialized, updateState.busy, automaticUpdates) { updates.checkAtStartup() }
         }
         if (!viewIntentHandled) openViewIntent(intent)
+    }
+
+    /**
+     * Hardware keyboard shortcuts (DeX), handled before the focused view so they work from
+     * both the editor and the search field: Ctrl+S save, Ctrl+Shift+S save as, Ctrl+F search,
+     * F3 / Shift+F3 next / previous match.
+     */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && restoreError == null && handleShortcut(event)) return true
+        return super.dispatchKeyEvent(event)
+    }
+
+    private fun handleShortcut(event: KeyEvent): Boolean {
+        val ctrl = event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed
+        val plain = !event.isCtrlPressed && !event.isAltPressed && !event.isMetaPressed
+        when {
+            ctrl && event.keyCode == KeyEvent.KEYCODE_S -> {
+                if (event.repeatCount == 0) { if (event.isShiftPressed) saveDocumentAs() else saveDocument() }
+            }
+            ctrl && !event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_F -> {
+                if (event.repeatCount == 0) openSearch()
+            }
+            plain && event.keyCode == KeyEvent.KEYCODE_F3 -> {
+                if (searchQuery.isNullOrEmpty()) openSearch() else findMatch(forward = !event.isShiftPressed)
+            }
+            else -> return false
+        }
+        return true
+    }
+
+    /** Opens or refocuses search, seeding it from a single-line selection in the editor. */
+    internal fun openSearch() {
+        val cursor = activeEditor()?.cursor
+        val selected = if (cursor != null && cursor.isSelected && cursor.leftLine == cursor.rightLine) {
+            activeEditor()?.text?.subSequence(cursor.left, cursor.right)?.toString()
+        } else null
+        if (!selected.isNullOrEmpty()) setSearchQuery(selected)
+        else if (searchQuery == null) setSearchQuery("")
+        searchFocusRequest++
     }
 
     override fun onNewIntent(intent: Intent) {

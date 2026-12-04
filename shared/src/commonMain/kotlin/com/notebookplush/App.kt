@@ -97,6 +97,8 @@ fun App(
     searchQuery: String?,
     searchStatus: String,
     onSearchChanged: (String?) -> Unit,
+    /** Bumped by Ctrl+F: leave Settings, focus the search field, and select its text. */
+    searchFocusRequest: Int,
     /** The flag is true when the editor should take focus (toolbar buttons), false from the search field. */
     onSearchNext: (Boolean) -> Unit,
     onSearchPrevious: (Boolean) -> Unit,
@@ -137,6 +139,7 @@ fun App(
             if (lastDocumentId != workspace.activeId) showingSettings = false
             lastDocumentId = workspace.activeId
         }
+        LaunchedEffect(searchFocusRequest) { if (searchFocusRequest > 0) showingSettings = false }
         val muted = colors.onSurface.copy(alpha = .6f)
         // Immersive chrome draws through the cutout area.
         val chromeInsets = if (fullScreen) WindowInsets.statusBars.union(WindowInsets.navigationBars)
@@ -228,7 +231,7 @@ fun App(
                                 Tool(EditorIcons.Previous, "Previous match", { onSearchPrevious(true) }, !searchQuery.isNullOrEmpty())
                                 Tool(EditorIcons.Next, "Next match", { onSearchNext(true) }, !searchQuery.isNullOrEmpty())
                                 Spacer(Modifier.width(4.dp))
-                                SearchField(searching, searchQuery.orEmpty(), searchStatus, onSearchChanged, { onSearchNext(false) },
+                                SearchField(searching, searchFocusRequest, searchQuery.orEmpty(), searchStatus, onSearchChanged, { onSearchNext(false) },
                                     { onSearchPrevious(false) }, onClose = closeSearch, Modifier.width(searchFieldWidth))
                             }
                         }
@@ -246,8 +249,8 @@ fun App(
             onDismissRequest = onCancelClose,
             title = { Text(if (closing.size == 1) "Close ${closing.single().name.ifBlank { "untitled.json" }}?" else "Close ${closing.size} tabs?") },
             text = { Text(if (closing.size == 1)
-                "This file has changes that have not been exported. Closing it removes its local draft. Use Save to keep a file copy."
-                else "${closing.count { it.modified }} of these files have changes that have not been exported. Closing the tabs removes their local drafts. Use Save to keep file copies.") },
+                "This file has unsaved changes. Closing it discards them. Use Save to keep them."
+                else "${closing.count { it.modified }} of these files have unsaved changes. Closing the tabs discards them. Use Save to keep them.") },
             confirmButton = { TextButton(onClick = onConfirmClose) { Text(if (closing.size == 1) "Close file" else "Close tabs") } },
             dismissButton = { TextButton(onClick = onCancelClose) { Text("Keep open") } },
         )
@@ -432,12 +435,20 @@ private fun Tool(icon: ImageVector, label: String, onClick: () -> Unit, enabled:
 }
 
 @Composable
-private fun SearchField(open: Boolean, query: String, status: String, onQueryChanged: (String?) -> Unit,
+private fun SearchField(open: Boolean, focusRequest: Int, query: String, status: String, onQueryChanged: (String?) -> Unit,
     onNext: () -> Unit, onPrevious: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colors
     val focus = remember { FocusRequester() }
-    LaunchedEffect(open) { if (open) focus.requestFocus() }
-    BasicTextField(query, { if (open) onQueryChanged(it) },
+    var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
+    // A query set from outside (Ctrl+F with a selection) arrives fully selected, ready to retype.
+    if (field.text != query) field = TextFieldValue(query, TextRange(0, query.length))
+    LaunchedEffect(open, focusRequest) {
+        if (open) {
+            field = field.copy(selection = TextRange(0, field.text.length))
+            focus.requestFocus()
+        }
+    }
+    BasicTextField(field, { field = it; if (open && it.text != query) onQueryChanged(it.text) },
         modifier.height(32.dp).focusRequester(focus).semantics { contentDescription = "Search text" }
             .onPreviewKeyEvent { event ->
                 // Hardware keyboards: Enter / Shift+Enter step through matches, Escape closes.
