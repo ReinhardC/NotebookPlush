@@ -97,8 +97,9 @@ fun App(
     searchQuery: String?,
     searchStatus: String,
     onSearchChanged: (String?) -> Unit,
-    onSearchNext: () -> Unit,
-    onSearchPrevious: () -> Unit,
+    /** The flag is true when the editor should take focus (toolbar buttons), false from the search field. */
+    onSearchNext: (Boolean) -> Unit,
+    onSearchPrevious: (Boolean) -> Unit,
     showIndentGuides: Boolean,
     showWhitespace: Boolean,
     onIndentGuidesChanged: (Boolean) -> Unit,
@@ -224,11 +225,11 @@ fun App(
                         // Kept composed while it slides shut, so closing animates too.
                         if (searchReveal > 0.dp) RightAnchored(searchGroupWidth, Modifier.width(searchReveal).fillMaxHeight()) {
                             Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                                Tool(EditorIcons.Previous, "Previous match", onSearchPrevious, !searchQuery.isNullOrEmpty())
-                                Tool(EditorIcons.Next, "Next match", onSearchNext, !searchQuery.isNullOrEmpty())
+                                Tool(EditorIcons.Previous, "Previous match", { onSearchPrevious(true) }, !searchQuery.isNullOrEmpty())
+                                Tool(EditorIcons.Next, "Next match", { onSearchNext(true) }, !searchQuery.isNullOrEmpty())
                                 Spacer(Modifier.width(4.dp))
-                                SearchField(searching, searchQuery.orEmpty(), searchStatus, onSearchChanged, onSearchNext,
-                                    onSearchPrevious, onClose = closeSearch, Modifier.width(searchFieldWidth))
+                                SearchField(searching, searchQuery.orEmpty(), searchStatus, onSearchChanged, { onSearchNext(false) },
+                                    { onSearchPrevious(false) }, onClose = closeSearch, Modifier.width(searchFieldWidth))
                             }
                         }
                         Tool(EditorIcons.Search, if (searching) "Close search" else "Search",

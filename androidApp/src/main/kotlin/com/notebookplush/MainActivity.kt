@@ -19,6 +19,8 @@ import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.notebookplush.model.Document
 import com.notebookplush.model.Workspace
 import com.notebookplush.storage.WorkspaceSession
@@ -126,8 +128,8 @@ class MainActivity : ComponentActivity() {
                 onRename = { id, name -> renameDocument(id, name) },
                 searchQuery = searchQuery, searchStatus = searchStatus,
                 onSearchChanged = { setSearchQuery(it) },
-                onSearchNext = { findMatch(forward = true) },
-                onSearchPrevious = { findMatch(forward = false) },
+                onSearchNext = { findMatch(forward = true, focusEditor = it) },
+                onSearchPrevious = { findMatch(forward = false, focusEditor = it) },
                 closing = closing?.documents,
                 onCancelClose = { cancelCloseTabs() },
                 onConfirmClose = { confirmCloseTabs() },
@@ -140,6 +142,9 @@ class MainActivity : ComponentActivity() {
                                 editors.getOrPut(document.id) {
                                     InsetCodeEditor(context).apply {
                                         contentDescription = "Code editor"
+                                        // The file bar (52dp) and bottom toolbar (46dp) in App overlay the editor.
+                                        obscuredTop = (52 * resources.displayMetrics.density).toInt()
+                                        obscuredBottom = (46 * resources.displayMetrics.density).toInt()
                                         typefaceText = Typeface.MONOSPACE
                                         setTextSize(16f)
                                         isLineNumberEnabled = true
@@ -298,11 +303,24 @@ class MainActivity : ComponentActivity() {
         refreshEditorState()
     }
 
-    internal fun findMatch(forward: Boolean) {
-        val searcher = activeEditor()?.searcher ?: return
+    /**
+     * Steps to the next or previous match. From the search field's Enter key focus stays in
+     * the field; from the toolbar buttons the editor takes focus so typing can continue there.
+     */
+    internal fun findMatch(forward: Boolean, focusEditor: Boolean = false) {
+        val editor = activeEditor() ?: return
+        val searcher = editor.searcher
         if (!searcher.hasQuery()) return
         jumpToMatch = false
-        activeEditor()?.withoutTakingFocus { if (forward) searcher.gotoNext() else searcher.gotoPrevious() }
+        if (focusEditor) {
+            val keyboardShown = ViewCompat.getRootWindowInsets(editor)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            if (forward) searcher.gotoNext() else searcher.gotoPrevious()
+            editor.requestFocus()
+            // Hand the on-screen keyboard over from the search field instead of dropping it.
+            if (keyboardShown) editor.showSoftInput()
+        } else {
+            editor.withoutTakingFocus { if (forward) searcher.gotoNext() else searcher.gotoPrevious() }
+        }
         refreshEditorState()
     }
 

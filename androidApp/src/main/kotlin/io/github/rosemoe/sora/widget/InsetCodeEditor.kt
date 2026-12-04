@@ -19,6 +19,9 @@ import kotlin.math.roundToInt
 internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
     val documentInset: Int get() = (88f * dpUnit).roundToInt()
     internal var drawingNativeRows = false
+    /** Heights of the translucent bars drawn over the editor; positions under them count as hidden. */
+    var obscuredTop = 0
+    var obscuredBottom = 0
 
     override fun getNonPrintablePaintingFlags(): Int = super.getNonPrintablePaintingFlags().let {
         if (drawingNativeRows) it and WhitespaceMarkers.inv() else it
@@ -67,6 +70,36 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
         .coerceIn(0, layout.rowCount - 1)
 
     override fun onCreateRenderer(): EditorRenderer = InsetRenderer(this)
+
+    /**
+     * Sora scrolls a position into the full view height, but the file bar and toolbar cover
+     * its edges. Nudge the scroll so the row (plus one row of breathing room) clears them.
+     */
+    override fun ensurePositionVisible(line: Int, column: Int, noAnimation: Boolean) {
+        super.ensurePositionVisible(line, column, noAnimation)
+        if (layout == null || (obscuredTop == 0 && obscuredBottom == 0)) return
+        val motion = scroller
+        val currentX = if (motion.isFinished) offsetX else motion.finalX
+        val currentY = if (motion.isFinished) offsetY else motion.finalY
+        val rowBottom = layout.getCharLayoutOffset(line, column)[0].toInt()
+        val rowTop = rowBottom - rowHeight
+        var targetY = currentY
+        if (rowBottom + rowHeight > currentY + height - obscuredBottom) {
+            targetY = rowBottom + rowHeight - height + obscuredBottom
+        } else if (rowTop - rowHeight < currentY + obscuredTop) {
+            targetY = rowTop - rowHeight - obscuredTop
+        }
+        targetY = targetY.coerceIn(0, scrollMaxY.coerceAtLeast(0))
+        if (targetY == currentY) return
+        motion.forceFinished(true)
+        if (noAnimation) {
+            motion.startScroll(offsetX, offsetY, currentX - offsetX, targetY - offsetY, 0)
+            motion.abortAnimation()
+        } else {
+            motion.startScroll(offsetX, offsetY, currentX - offsetX, targetY - offsetY)
+        }
+        invalidate()
+    }
 }
 
 private val WhitespaceMarkers = CodeEditor.FLAG_DRAW_WHITESPACE_LEADING or CodeEditor.FLAG_DRAW_WHITESPACE_INNER or
