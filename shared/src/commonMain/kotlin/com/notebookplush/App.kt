@@ -39,6 +39,19 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notebookplush.model.Document
@@ -63,13 +76,21 @@ fun App(
     wordWrap: Boolean,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
-    onWrapChanged: () -> Unit,
+    onWrapChanged: (Boolean) -> Unit,
+    showRedo: Boolean,
+    onShowRedoChanged: (Boolean) -> Unit,
     onOpen: () -> Unit,
+    onSave: () -> Unit,
     onSaveAs: () -> Unit,
     onNew: () -> Unit,
     onSelect: (Long) -> Unit,
     onCloseTabs: (Set<Long>, Long?, (Long) -> Unit) -> Unit,
     onRename: (Long, String) -> Unit,
+    searchQuery: String?,
+    searchStatus: String,
+    onSearchChanged: (String?) -> Unit,
+    onSearchNext: () -> Unit,
+    onSearchPrevious: () -> Unit,
     showIndentGuides: Boolean,
     showWhitespace: Boolean,
     onIndentGuidesChanged: (Boolean) -> Unit,
@@ -125,7 +146,8 @@ fun App(
                 .windowInsetsBottomHeight(keyboardInsets).background(Color.Black))
             Box(Modifier.fillMaxSize().windowInsetsPadding(chromeInsets).windowInsetsPadding(keyboardInsets)) {
                 // Draw chrome over the full editor viewport so text scrolls beneath both bars.
-                if (showingSettings) EditorSettings(showIndentGuides, showWhitespace,
+                if (showingSettings) EditorSettings(wordWrap, onWrapChanged, showRedo, onShowRedoChanged,
+                    showIndentGuides, showWhitespace,
                     onIndentGuidesChanged, onWhitespaceChanged, fullScreen, onFullScreenChanged,
                     tabSize, onTabSizeChanged, automaticUpdates, onAutomaticUpdatesChanged,
                     updateCheckReady, onCheckUpdates)
@@ -158,23 +180,43 @@ fun App(
                         .background(toolbarColor())
                         .padding(horizontal = 12.dp),
                 ) {
-                    val showPosition = maxWidth >= 416.dp && !showingSettings
+                    val searching = searchQuery != null && !showingSettings
+                    val wide = maxWidth >= 600.dp
+                    val showPosition = maxWidth >= 416.dp && !showingSettings && !searching
+                    // Tools sit at the right edge so line starts stay readable through the translucent bar.
                     Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                        Tool(EditorIcons.Open, "Open file", { showingSettings = false; onOpen() })
-                        Tool(EditorIcons.Save, "Save as", onSaveAs, !showingSettings)
-                        Spacer(Modifier.width(8.dp))
-                        Tool(EditorIcons.Undo, "Undo", onUndo, canUndo && !showingSettings)
-                        Tool(EditorIcons.Redo, "Redo", onRedo, canRedo && !showingSettings)
-                        Tool(EditorIcons.Wrap, "Word wrap", onWrapChanged, !showingSettings, active = wordWrap)
-                        Spacer(Modifier.width(8.dp))
-                        Text(saveStatus, color = muted, fontSize = 11.sp, maxLines = 1,
-                            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                        Spacer(Modifier.width(8.dp))
-                        if (showPosition) {
-                            Text(position, color = muted, fontSize = 11.sp)
+                        if (searching) {
+                            SearchField(searchQuery.orEmpty(), onSearchChanged, onSearchNext, onSearchPrevious,
+                                onClose = { onSearchChanged(null) }, Modifier.weight(1f))
+                            Spacer(Modifier.width(8.dp))
+                            Text(searchStatus, color = muted, fontSize = 11.sp, maxLines = 1)
+                            Spacer(Modifier.width(4.dp))
+                            Tool(EditorIcons.Previous, "Previous match", onSearchPrevious, searchQuery.orEmpty().isNotEmpty())
+                            Tool(EditorIcons.Next, "Next match", onSearchNext, searchQuery.orEmpty().isNotEmpty())
+                        } else {
+                            Text(saveStatus, color = muted, fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.End,
+                                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                            Spacer(Modifier.width(8.dp))
+                            if (showPosition) {
+                                Text(position, color = muted, fontSize = 11.sp)
+                                Spacer(Modifier.width(8.dp))
+                            }
+                        }
+                        // While searching on narrow screens, the search controls take the whole bar.
+                        if (!searching || wide) {
+                            if (searching) Spacer(Modifier.width(8.dp))
+                            Tool(EditorIcons.Open, "Open file", { showingSettings = false; onOpen() })
+                            // Tap saves over the original file; long press picks a new name or location.
+                            Tool(EditorIcons.Save, "Save", onSave, !showingSettings,
+                                onLongClick = onSaveAs, onLongClickLabel = "Save as")
+                            Spacer(Modifier.width(8.dp))
+                            Tool(EditorIcons.Undo, "Undo", onUndo, canUndo && !showingSettings)
+                            if (showRedo) Tool(EditorIcons.Redo, "Redo", onRedo, canRedo && !showingSettings)
                             Spacer(Modifier.width(8.dp))
                         }
-                        Tool(EditorIcons.Settings, "Settings", {
+                        Tool(EditorIcons.Search, if (searching) "Close search" else "Search",
+                            { onSearchChanged(if (searchQuery == null) "" else null) }, !showingSettings, active = searching)
+                        if (!searching || wide) Tool(EditorIcons.Settings, "Settings", {
                             settingsOpen = true
                             showingSettings = true
                         }, active = showingSettings)
@@ -186,8 +228,8 @@ fun App(
             onDismissRequest = onCancelClose,
             title = { Text(if (closing.size == 1) "Close ${closing.single().name.ifBlank { "untitled.json" }}?" else "Close ${closing.size} tabs?") },
             text = { Text(if (closing.size == 1)
-                "This file has changes that have not been exported. Closing it removes its local draft. Use Save as to keep a file copy."
-                else "${closing.count { it.modified }} of these files have changes that have not been exported. Closing the tabs removes their local drafts. Use Save as to keep file copies.") },
+                "This file has changes that have not been exported. Closing it removes its local draft. Use Save to keep a file copy."
+                else "${closing.count { it.modified }} of these files have changes that have not been exported. Closing the tabs removes their local drafts. Use Save to keep file copies.") },
             confirmButton = { TextButton(onClick = onConfirmClose) { Text(if (closing.size == 1) "Close file" else "Close tabs") } },
             dismissButton = { TextButton(onClick = onCancelClose) { Text("Keep open") } },
         )
@@ -356,9 +398,13 @@ private fun RenameDialog(document: Document, onDismiss: () -> Unit, onRename: (S
 }
 
 @Composable
-private fun Tool(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true, active: Boolean = false) {
-    IconButton(onClick = onClick, enabled = enabled,
-        modifier = Modifier.size(44.dp).semantics { selected = active }) {
+private fun Tool(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true, active: Boolean = false,
+    onLongClick: (() -> Unit)? = null, onLongClickLabel: String? = null) {
+    Box(Modifier.size(44.dp).semantics { selected = active }
+        .combinedClickable(enabled = enabled, role = Role.Button,
+            interactionSource = null, indication = ripple(bounded = false, radius = 22.dp),
+            onClick = onClick, onLongClick = onLongClick, onLongClickLabel = onLongClickLabel),
+        contentAlignment = Alignment.Center) {
         Icon(icon, label, Modifier.size(18.dp), tint = when {
             !enabled -> MaterialTheme.colors.onSurface.copy(alpha = .25f)
             active -> MaterialTheme.colors.primary
@@ -368,13 +414,46 @@ private fun Tool(icon: ImageVector, label: String, onClick: () -> Unit, enabled:
 }
 
 @Composable
+private fun SearchField(query: String, onQueryChanged: (String?) -> Unit, onNext: () -> Unit,
+    onPrevious: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
+    val colors = MaterialTheme.colors
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    BasicTextField(query, { onQueryChanged(it) },
+        modifier.height(32.dp).focusRequester(focus).semantics { contentDescription = "Search text" }
+            .onPreviewKeyEvent { event ->
+                // Hardware keyboards: Enter / Shift+Enter step through matches, Escape closes.
+                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                when (event.key) {
+                    Key.Enter, Key.NumPadEnter -> { if (event.isShiftPressed) onPrevious() else onNext(); true }
+                    Key.Escape -> { onClose(); true }
+                    else -> false
+                }
+            },
+        singleLine = true,
+        textStyle = TextStyle(color = colors.onSurface, fontSize = 14.sp),
+        cursorBrush = SolidColor(colors.primary),
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { onNext() }),
+        decorationBox = { field ->
+            Box(Modifier.fillMaxSize().background(colors.surface.copy(alpha = .85f), RoundedCornerShape(8.dp))
+                .padding(horizontal = 10.dp), contentAlignment = Alignment.CenterStart) {
+                if (query.isEmpty()) Text("Search", color = colors.onSurface.copy(alpha = .45f), fontSize = 14.sp)
+                field()
+            }
+        })
+}
+
+@Composable
 private fun toolbarColor(): Color {
     val colors = MaterialTheme.colors
     return lerp(colors.surface, Color.Black, if (colors.isLight) .1f else .22f).copy(alpha = ToolbarOpacity)
 }
 
 @Composable
-private fun EditorSettings(indentGuides: Boolean, whitespace: Boolean,
+private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Unit,
+    showRedo: Boolean, onShowRedoChanged: (Boolean) -> Unit,
+    indentGuides: Boolean, whitespace: Boolean,
     onIndentGuidesChanged: (Boolean) -> Unit, onWhitespaceChanged: (Boolean) -> Unit,
     fullScreen: Boolean, onFullScreenChanged: (Boolean) -> Unit,
     tabSize: Int, onTabSizeChanged: (Int) -> Unit,
@@ -383,9 +462,11 @@ private fun EditorSettings(indentGuides: Boolean, whitespace: Boolean,
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(start = 24.dp, end = 24.dp, top = 88.dp, bottom = 88.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SettingToggle("Word wrap", "Wrap long lines to the window width", wordWrap, onWordWrapChanged)
         SettingToggle("Indent guides", "Show guides along nested JSON blocks", indentGuides, onIndentGuidesChanged)
         SettingToggle("Show whitespace", "Mark spaces, tabs, and line endings", whitespace, onWhitespaceChanged)
         TabSizeSetting(tabSize, onTabSizeChanged)
+        SettingToggle("Show redo button", "Add Redo next to Undo in the bottom toolbar", showRedo, onShowRedoChanged)
         SettingToggle("Full screen", "Hide system bars; swipe from an edge to show them briefly", fullScreen, onFullScreenChanged)
         SettingToggle("Auto check for updates", "Check once at startup; Later pauses reminders for a week",
             automaticUpdates, onAutomaticUpdatesChanged, footer = {

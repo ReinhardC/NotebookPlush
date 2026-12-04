@@ -26,10 +26,12 @@ import com.notebookplush.update.UpdatesDialog
 import com.notebookplush.update.UpdatesViewModel
 import com.notebookplush.ui.ImmersiveSystemBars
 import io.github.rosemoe.sora.event.ContentChangeEvent
+import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.lang.EmptyLanguage
 import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.EditorSearcher
 import io.github.rosemoe.sora.widget.InsetCodeEditor
 import io.github.rosemoe.sora.widget.subscribeAlways
 
@@ -52,10 +54,16 @@ class MainActivity : ComponentActivity() {
     private var canUndo by mutableStateOf(false)
     private var canRedo by mutableStateOf(false)
     private var wordWrap by mutableStateOf(false)
+    private var showRedo by mutableStateOf(false)
     private var showIndentGuides by mutableStateOf(true)
     private var showWhitespace by mutableStateOf(false)
     private var fullScreen by mutableStateOf(false)
     private var tabSize by mutableStateOf(2)
+    /** Null while the search bar is closed. */
+    private var searchQuery by mutableStateOf<String?>(null)
+    private var searchStatus by mutableStateOf("")
+    /** Set when the query changes, so the next result jumps to the nearest match. */
+    private var jumpToMatch = false
     private data class TabCloseRequest(val documents: List<Document>, val keepId: Long?,
         val onClosed: (Long) -> Unit = {})
     private var closing by mutableStateOf<TabCloseRequest?>(null)
@@ -67,22 +75,24 @@ class MainActivity : ComponentActivity() {
         set(value) { session.exportDocument = value }
     private val save = Runnable { saveWorkspace() }
     private val openFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) readDocument(uri)
+        if (uri != null) { keepAccess(uri); readDocument(uri) }
     }
     private val saveAs = registerForActivityResult(object : ActivityResultContracts.CreateDocument("text/plain") {
         override fun createIntent(context: Context, input: String): Intent =
             super.createIntent(context, input).setType(if (input.endsWith(".json", true)) "application/json" else "text/plain")
     }) { uri ->
         val exported = exportDocument
-        if (uri != null && exported != null) writeDocument(uri, exported)
+        if (uri != null && exported != null) { keepAccess(uri); writeDocument(uri, exported) }
         exportDocument = null
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         viewIntentHandled = savedInstanceState?.getBoolean("viewIntentHandled") ?: false
+        searchQuery = savedInstanceState?.getString("searchQuery")
         enableEdgeToEdge()
         wordWrap = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("wrap", false)
+        showRedo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showRedo", false)
         showIndentGuides = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("indentGuides", true)
         showWhitespace = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("whitespace", false)
         fullScreen = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("fullScreen", false)
@@ -106,16 +116,18 @@ class MainActivity : ComponentActivity() {
                 onCheckUpdates = { updates.check() },
                 onUndo = { activeEditor()?.undo(); refreshEditorState() },
                 onRedo = { activeEditor()?.redo(); refreshEditorState() },
-                onWrapChanged = { setWordWrap(!wordWrap) },
+                onWrapChanged = { setWordWrap(it) },
+                showRedo = showRedo, onShowRedoChanged = { setShowRedo(it) },
                 onOpen = { openFile.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
-                onSaveAs = {
-                    captureEditors()
-                    exportDocument = workspace.active
-                    saveAs.launch(workspace.active.name.ifBlank { "untitled.json" })
-                },
+                onSave = { saveDocument() },
+                onSaveAs = { saveDocumentAs() },
                 onNew = { newDocument() }, onSelect = { selectDocument(it) },
                 onCloseTabs = { ids, keepId, onClosed -> requestCloseTabs(ids, keepId, onClosed) },
                 onRename = { id, name -> renameDocument(id, name) },
+                searchQuery = searchQuery, searchStatus = searchStatus,
+                onSearchChanged = { setSearchQuery(it) },
+                onSearchNext = { findMatch(forward = true) },
+                onSearchPrevious = { findMatch(forward = false) },
                 closing = closing?.documents,
                 onCancelClose = { cancelCloseTabs() },
                 onConfirmClose = { confirmCloseTabs() },
@@ -143,6 +155,8 @@ class MainActivity : ComponentActivity() {
                                             post { refreshEditorState() }
                                         }
                                         subscribeAlways<SelectionChangeEvent> { refreshEditorState() }
+                                        subscribeAlways<PublishSearchResultEvent> { onSearchResults(this) }
+                                        applySearch(this)
                                     }
                                 }
                             },
@@ -177,6 +191,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean("viewIntentHandled", viewIntentHandled)
+        outState.putString("searchQuery", searchQuery)
         super.onSaveInstanceState(outState)
     }
 
@@ -184,6 +199,8 @@ class MainActivity : ComponentActivity() {
         if (request.action != Intent.ACTION_VIEW || restoreError != null) return
         val uri = request.data ?: return
         if (uri.scheme != "content" && uri.scheme != "file") return
+        // Some file managers grant persistable access with VIEW; keep it so Save works after a restart.
+        keepAccess(uri)
         // Keep the request pending until the read completes, so rotation during I/O retries it.
         readDocument(uri, request.type) {
             if (intent.data == uri) viewIntentHandled = true
@@ -201,6 +218,11 @@ class MainActivity : ComponentActivity() {
         tabSize = size.coerceIn(1, 8)
         getSharedPreferences("notebook", MODE_PRIVATE).edit().putInt("tabSize", tabSize).apply()
         editors.values.forEach { applyDisplaySettings(it) }
+    }
+
+    internal fun setShowRedo(enabled: Boolean) {
+        showRedo = enabled
+        getSharedPreferences("notebook", MODE_PRIVATE).edit().putBoolean("showRedo", enabled).apply()
     }
 
     internal fun setWordWrap(enabled: Boolean) {
@@ -233,6 +255,53 @@ class MainActivity : ComponentActivity() {
         canUndo = editor?.canUndo() == true
         canRedo = editor?.canRedo() == true
         position = if (editor == null) "Ln 1, Col 1" else "Ln ${editor.cursor.leftLine + 1}, Col ${editor.cursor.leftColumn + 1}"
+        val searcher = editor?.searcher
+        searchStatus = if (searcher == null || !searcher.hasQuery()) "" else {
+            val count = searcher.matchedPositionCount
+            val index = searcher.currentMatchedPositionIndex
+            when {
+                count == 0 -> "No matches"
+                index >= 0 -> "${index + 1}/$count"
+                else -> "$count"
+            }
+        }
+    }
+
+    /** Opens (empty string), updates, or closes (null) the search across all open editors. */
+    internal fun setSearchQuery(query: String?) {
+        searchQuery = query
+        jumpToMatch = !query.isNullOrEmpty()
+        editors.values.forEach { applySearch(it) }
+        refreshEditorState()
+    }
+
+    private fun applySearch(editor: CodeEditor) {
+        val query = searchQuery
+        if (query.isNullOrEmpty()) {
+            if (editor.searcher.hasQuery()) editor.searcher.stopSearch()
+        } else {
+            editor.searcher.search(query, EditorSearcher.SearchOptions(EditorSearcher.SearchOptions.TYPE_NORMAL, true))
+        }
+    }
+
+    private fun onSearchResults(editor: CodeEditor) {
+        if (editor != activeEditor()) return
+        // Search as you type: select the first match at or after the cursor.
+        if (jumpToMatch && editor.searcher.hasQuery()) {
+            jumpToMatch = false
+            val start = editor.cursor.left()
+            editor.setSelection(start.line, start.column)
+            editor.searcher.gotoNext()
+        }
+        refreshEditorState()
+    }
+
+    internal fun findMatch(forward: Boolean) {
+        val searcher = activeEditor()?.searcher ?: return
+        if (!searcher.hasQuery()) return
+        jumpToMatch = false
+        if (forward) searcher.gotoNext() else searcher.gotoPrevious()
+        refreshEditorState()
     }
 
     private fun captureEditors() {
@@ -360,7 +429,30 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun writeDocument(uri: Uri, exported: Document) {
+    /** Saves over the file the tab came from, or asks for a location if it has none. */
+    internal fun saveDocument() {
+        captureEditors()
+        val document = workspace.active
+        val uri = document.sourceUri?.let(Uri::parse)
+        if (uri == null) saveDocumentAs(document) else writeDocument(uri, document, saveAsOnFailure = true)
+    }
+
+    internal fun saveDocumentAs(document: Document? = null) {
+        captureEditors()
+        val exported = document ?: workspace.active
+        exportDocument = exported
+        saveAs.launch(exported.name.ifBlank { "untitled.json" })
+    }
+
+    /** Keeps read/write access to a picked or shared file across restarts, where the provider allows it. */
+    private fun keepAccess(uri: Uri) {
+        if (uri.scheme != "content") return
+        val readWrite = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+        runCatching { contentResolver.takePersistableUriPermission(uri, readWrite) }
+            .recoverCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+    }
+
+    private fun writeDocument(uri: Uri, exported: Document, saveAsOnFailure: Boolean = false) {
         fileWorker.execute {
             val result = runCatching {
                 requireNotNull(contentResolver.openOutputStream(uri, "wt")).writer(Charsets.UTF_8).use { it.write(exported.text) }
@@ -377,7 +469,14 @@ class MainActivity : ComponentActivity() {
                         change(workspace.update(exported.id) { it.copy(name = name, sourceUri = uri.toString(), savedText = exported.text) })
                         applyLanguage(exported.id)
                     }
-                    Toast.makeText(this, result.fold({ "File saved" }, { "Could not save file: ${it.localizedMessage}" }), Toast.LENGTH_LONG).show()
+                    if (result.isFailure && saveAsOnFailure && workspace.documents.any { it.id == exported.id }) {
+                        // The original is read-only to us (or gone), so let the user pick a location instead.
+                        Toast.makeText(this, "Can't write to the original file. Choose where to save it.", Toast.LENGTH_LONG).show()
+                        saveDocumentAs(workspace.documents.first { it.id == exported.id })
+                    } else {
+                        Toast.makeText(this, result.fold({ "File saved" }, { "Could not save file: ${it.localizedMessage}" }),
+                            if (result.isSuccess) Toast.LENGTH_SHORT else Toast.LENGTH_LONG).show()
+                    }
                 }
             }
         }

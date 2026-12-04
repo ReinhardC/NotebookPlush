@@ -51,11 +51,15 @@ internal object EditorIcons {
         moveTo(16f, 5f); lineTo(21f, 10f); lineTo(16f, 15f); moveTo(21f, 10f); lineTo(9f, 10f)
         curveTo(1f, 10f, 1f, 21f, 10f, 21f)
     }
-    val Wrap = icon("Word wrap") {
-        moveTo(3f, 6f); lineTo(21f, 6f); moveTo(3f, 12f); lineTo(17f, 12f)
-        curveTo(23f, 12f, 23f, 20f, 17f, 20f); lineTo(12f, 20f)
-        moveTo(15f, 17f); lineTo(12f, 20f); lineTo(15f, 23f); moveTo(3f, 18f); lineTo(8f, 18f)
+    val Search = icon("Search") {
+        moveTo(17f, 10f)
+        arcToRelative(7f, 7f, 0f, false, true, -14f, 0f)
+        arcToRelative(7f, 7f, 0f, false, true, 14f, 0f)
+        close()
+        moveTo(15f, 15f); lineTo(21f, 21f)
     }
+    val Previous = icon("Previous match") { moveTo(6f, 15f); lineTo(12f, 9f); lineTo(18f, 15f) }
+    val Next = icon("Next match") { moveTo(6f, 9f); lineTo(12f, 15f); lineTo(18f, 9f) }
     val File = icon("Text file") {
         moveTo(5f, 2f); lineTo(14f, 2f); lineTo(20f, 8f); lineTo(20f, 22f); lineTo(5f, 22f); close()
         moveTo(14f, 2f); lineTo(14f, 8f); lineTo(20f, 8f)
