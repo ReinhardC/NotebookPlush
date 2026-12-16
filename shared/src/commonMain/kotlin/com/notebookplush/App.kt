@@ -73,6 +73,29 @@ import org.jetbrains.compose.resources.painterResource
 
 // Toolbars: 70% chrome, with 30% of the scrolling text showing through.
 private const val ToolbarOpacity = .7f
+/** Space inside the find tab either side of its buttons and field. */
+private val TabInset = 6.dp
+/** Width of the concave curves that join the find tab's sides to the toolbar. */
+private val TabFlare = 8.dp
+
+/**
+ * A tab header standing on the bar below: rounded top corners, and sides that flare out
+ * into the bar with concave curves, so the two read as one continuous surface.
+ */
+private fun tabHeaderPath(size: androidx.compose.ui.geometry.Size, flare: Float, corner: Float) =
+    androidx.compose.ui.graphics.Path().apply {
+        val w = size.width
+        val h = size.height
+        moveTo(0f, h)
+        quadraticTo(flare, h, flare, h - flare)
+        lineTo(flare, corner)
+        quadraticTo(flare, 0f, flare + corner, 0f)
+        lineTo(w - flare - corner, 0f)
+        quadraticTo(w - flare, 0f, w - flare, corner)
+        lineTo(w - flare, h - flare)
+        quadraticTo(w - flare, h, w, h)
+        close()
+    }
 
 @Composable
 fun App(
@@ -114,6 +137,9 @@ fun App(
     /** Replace the selected match, then step; the flag works as for [onSearchNext]. */
     onReplaceNext: (Boolean) -> Unit,
     onReplacePrevious: (Boolean) -> Unit,
+    /** Matches of the current query in the active file, for the Replace all confirmation. */
+    matchCount: Int,
+    onReplaceAll: () -> Unit,
     showIndentGuides: Boolean,
     showWhitespace: Boolean,
     onIndentGuidesChanged: (Boolean) -> Unit,
@@ -148,6 +174,7 @@ fun App(
         var lastDocumentId by rememberSaveable { mutableStateOf(workspace.activeId) }
         var renamingId by rememberSaveable { mutableStateOf<Long?>(null) }
         var reloadingId by rememberSaveable { mutableStateOf<Long?>(null) }
+        var confirmReplaceAll by rememberSaveable { mutableStateOf(false) }
         LaunchedEffect(workspace.activeId) {
             if (lastDocumentId != workspace.activeId) showingSettings = false
             lastDocumentId = workspace.activeId
@@ -243,17 +270,18 @@ fun App(
                             ImeAction.Search, Modifier.width(searchFieldWidth))
                     }
                     Column(Modifier.fillMaxWidth()) {
-                        // Replace lifts find into a second row that slides up from behind the toolbar,
-                        // and its field takes the find field's place below.
-                        if (replaceReveal > 0.dp) Box(Modifier.fillMaxWidth().height(replaceReveal).clipToBounds()
-                            .background(toolbarColor())) {
-                            Row(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(46.dp)
-                                .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Spacer(Modifier.weight(1f))
+                        // Replace lifts find into a tab that rises out of the toolbar over the replace group,
+                        // and the replace field takes the find field's place below.
+                        // Its end clears the bar's 12 dp padding plus the magnifier and Settings, less the tab's
+                        // inset and flare, so the two fields line up.
+                        if (replaceReveal > 0.dp) Box(Modifier.align(Alignment.End).padding(end = 100.dp - TabInset - TabFlare)
+                            .height(replaceReveal).clipToBounds()) {
+                            val barColor = toolbarColor()
+                            Row(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).height(46.dp)
+                                .drawBehind { drawPath(tabHeaderPath(size, TabFlare.toPx(), 12.dp.toPx()), barColor) }
+                                .padding(horizontal = TabFlare + TabInset), verticalAlignment = Alignment.CenterVertically) {
                                 // Only the live copy takes focus, not one still sliding shut.
                                 findGroup(replacing)
-                                // Clear of the magnifier and Settings below, so the two fields line up.
-                                Spacer(Modifier.width(88.dp))
                             }
                         }
                         // Tools sit at the right edge so line starts stay readable through the translucent bar.
@@ -287,8 +315,11 @@ fun App(
                                     if (replacing) {
                                         Tool(EditorIcons.ReplacePrevious, "Replace, then previous match", { onReplacePrevious(true) },
                                             !searchQuery.isNullOrEmpty())
+                                        // Long press replaces every match, after a confirmation.
                                         Tool(EditorIcons.ReplaceNext, "Replace, then next match", { onReplaceNext(true) },
-                                            !searchQuery.isNullOrEmpty())
+                                            !searchQuery.isNullOrEmpty(),
+                                            onLongClick = { if (matchCount > 0) confirmReplaceAll = true },
+                                            onLongClickLabel = "Replace all")
                                         Spacer(Modifier.width(4.dp))
                                         SearchField("Replace", "Replace text", true, pendingFocus == SearchFocus.Replace,
                                             { pendingFocus = null }, replaceText.orEmpty(), "", { onReplaceChanged(it) },
@@ -320,6 +351,24 @@ fun App(
             confirmButton = { TextButton(onClick = onConfirmClose) { Text(if (closing.size == 1) "Close file" else "Close tabs") } },
             dismissButton = { TextButton(onClick = onCancelClose) { Text("Keep open") } },
         )
+        if (confirmReplaceAll) {
+            val query = searchQuery
+            val replacement = replaceText
+            if (query.isNullOrEmpty() || replacement == null || matchCount == 0) confirmReplaceAll = false
+            else AlertDialog(
+                onDismissRequest = { confirmReplaceAll = false },
+                title = { Text("Replace all?") },
+                text = {
+                    val matches = if (matchCount == 1) "the 1 match" else "all $matchCount matches"
+                    Text(if (replacement.isEmpty()) "Delete $matches of \u201c$query\u201d (any case)? Undo restores them in one step."
+                        else "Replace $matches of \u201c$query\u201d (any case) with \u201c$replacement\u201d? Undo restores them in one step.")
+                },
+                confirmButton = { TextButton(onClick = { confirmReplaceAll = false; onReplaceAll() }) {
+                    Text(if (replacement.isEmpty()) "Delete all" else "Replace all")
+                } },
+                dismissButton = { TextButton(onClick = { confirmReplaceAll = false }) { Text("Cancel") } },
+            )
+        }
         workspace.documents.firstOrNull { it.id == reloadingId }?.let { document ->
             AlertDialog(
                 onDismissRequest = { reloadingId = null },

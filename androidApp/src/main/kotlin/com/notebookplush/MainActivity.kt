@@ -66,6 +66,7 @@ class MainActivity : ComponentActivity() {
     /** Null while the search bar is closed. */
     private var searchQuery by mutableStateOf<String?>(null)
     private var searchStatus by mutableStateOf("")
+    private var matchCount by mutableStateOf(0)
     private var searchFocusRequest by mutableStateOf(0)
     /** Set when the query changes, so the next result jumps to the nearest match. */
     private var jumpToMatch = false
@@ -150,6 +151,7 @@ class MainActivity : ComponentActivity() {
                 replaceFocusRequest = replaceFocusRequest,
                 onReplaceNext = { replaceMatch(forward = true, focusEditor = it) },
                 onReplacePrevious = { replaceMatch(forward = false, focusEditor = it) },
+                matchCount = matchCount, onReplaceAll = { replaceAll() },
                 closing = closing?.documents,
                 onCancelClose = { cancelCloseTabs() },
                 onConfirmClose = { confirmCloseTabs() },
@@ -346,6 +348,7 @@ class MainActivity : ComponentActivity() {
         canRedo = editor?.canRedo() == true
         position = if (editor == null) "Ln 1, Col 1" else "Ln ${editor.cursor.leftLine + 1}, Col ${editor.cursor.leftColumn + 1}"
         val searcher = editor?.searcher
+        matchCount = if (searcher == null || !searcher.hasQuery()) 0 else searcher.matchedPositionCount
         searchStatus = if (searcher == null || !searcher.hasQuery()) "" else {
             val count = searcher.matchedPositionCount
             val index = searcher.currentMatchedPositionIndex
@@ -446,6 +449,15 @@ class MainActivity : ComponentActivity() {
             editor.withoutTakingFocus { step() }
         }
         refreshEditorState()
+    }
+
+    /** Replaces every match in the active file as a single edit, so one Undo restores them. */
+    internal fun replaceAll() {
+        val editor = activeEditor() ?: return
+        val replacement = replaceText ?: return
+        if (!editor.searcher.hasQuery() || pendingReplaceStep != null) return
+        jumpToMatch = false
+        editor.searcher.replaceAll(replacement) { refreshEditorState() }
     }
 
     /**
