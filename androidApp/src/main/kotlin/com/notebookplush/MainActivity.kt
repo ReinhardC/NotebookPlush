@@ -162,7 +162,7 @@ class MainActivity : ComponentActivity() {
                 onSearchNext = { findMatch(forward = true, focusEditor = it) },
                 onSearchPrevious = { findMatch(forward = false, focusEditor = it) },
                 replaceText = replaceText,
-                onReplaceChanged = { setReplaceText(it) },
+                onReplaceChanged = { changeReplaceText(it) },
                 onOpenReplace = { openReplace() },
                 replaceFocusRequest = replaceFocusRequest,
                 onReplaceNext = { replaceMatch(forward = true, focusEditor = it) },
@@ -387,7 +387,7 @@ class MainActivity : ComponentActivity() {
         if (query == null) {
             // Closing keeps both fields' text for next time, and remembers it in their histories.
             searchQuery?.let { searchDraft = it; recordFind() }
-            setReplaceText(null)
+            changeReplaceText(null)
             pendingReplaceStep = null
         } else if (searchQuery == null && query.isEmpty()) {
             query = searchDraft
@@ -399,7 +399,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Closing the replace row (null) keeps its text for next time, as closing search does. */
-    private fun setReplaceText(value: String?) {
+    private fun changeReplaceText(value: String?) {
         if (value == null) replaceText?.let { replaceDraft = it; recordReplace() }
         replaceText = value
     }
