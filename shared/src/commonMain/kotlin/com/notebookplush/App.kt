@@ -69,6 +69,13 @@ import com.notebookplush.resources.plush_notebook
 import com.notebookplush.ui.EditorIcons
 import com.notebookplush.ui.CloseAllTabsIcon
 import com.notebookplush.ui.CloseOtherTabsIcon
+import com.notebookplush.ui.EraserButton
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.window.PopupProperties
 import org.jetbrains.compose.resources.painterResource
 
 // Toolbars: 70% chrome, with 30% of the scrolling text showing through.
@@ -140,6 +147,15 @@ fun App(
     /** Matches of the current query in the active file, for the Replace all confirmation. */
     matchCount: Int,
     onReplaceAll: () -> Unit,
+    matchCase: Boolean,
+    onMatchCaseChanged: (Boolean) -> Unit,
+    wholeWord: Boolean,
+    onWholeWordChanged: (Boolean) -> Unit,
+    /** Newest first; each field's popup lists the entries containing what is typed. */
+    findHistory: List<String>,
+    replaceHistory: List<String>,
+    onDeleteFindHistory: (String) -> Unit,
+    onDeleteReplaceHistory: (String) -> Unit,
     showIndentGuides: Boolean,
     showWhitespace: Boolean,
     onIndentGuidesChanged: (Boolean) -> Unit,
@@ -267,7 +283,10 @@ fun App(
                         SearchField("Search", "Search text", searching, takesFocus && pendingFocus == SearchFocus.Find,
                             { pendingFocus = null }, searchQuery.orEmpty(), searchStatus, { onSearchChanged(it) },
                             { onSearchNext(false) }, { onSearchPrevious(false) }, onClose = closeSearch,
-                            ImeAction.Search, Modifier.width(searchFieldWidth))
+                            ImeAction.Search, findHistory, onDeleteFindHistory, Modifier.width(searchFieldWidth)) {
+                            SearchToggle("Aa", "Match case", matchCase, onMatchCaseChanged)
+                            SearchToggle("ab", "Whole word", wholeWord, onWholeWordChanged, bracketed = true)
+                        }
                     }
                     Column(Modifier.fillMaxWidth()) {
                         // Replace lifts find into a tab that rises out of the toolbar over the replace group,
@@ -324,7 +343,7 @@ fun App(
                                         SearchField("Replace", "Replace text", true, pendingFocus == SearchFocus.Replace,
                                             { pendingFocus = null }, replaceText.orEmpty(), "", { onReplaceChanged(it) },
                                             { onReplaceNext(false) }, { onReplacePrevious(false) }, onClose = closeReplace,
-                                            ImeAction.Done, Modifier.width(searchFieldWidth))
+                                            ImeAction.Done, replaceHistory, onDeleteReplaceHistory, Modifier.width(searchFieldWidth))
                                     } else findGroup(true)
                                 }
                             }
@@ -360,8 +379,10 @@ fun App(
                 title = { Text("Replace all?") },
                 text = {
                     val matches = if (matchCount == 1) "the 1 match" else "all $matchCount matches"
-                    Text(if (replacement.isEmpty()) "Delete $matches of \u201c$query\u201d (any case)? Undo restores them in one step."
-                        else "Replace $matches of \u201c$query\u201d (any case) with \u201c$replacement\u201d? Undo restores them in one step.")
+                    val how = listOfNotNull(if (matchCase) null else "any case", if (wholeWord) "whole words" else null)
+                        .joinToString(", ").let { if (it.isEmpty()) "" else " ($it)" }
+                    Text(if (replacement.isEmpty()) "Delete $matches of \u201c$query\u201d$how? Undo restores them in one step."
+                        else "Replace $matches of \u201c$query\u201d$how with \u201c$replacement\u201d? Undo restores them in one step.")
                 },
                 confirmButton = { TextButton(onClick = { confirmReplaceAll = false; onReplaceAll() }) {
                     Text(if (replacement.isEmpty()) "Delete all" else "Replace all")
@@ -564,13 +585,23 @@ private fun Tool(icon: ImageVector, label: String, onClick: () -> Unit, enabled:
 
 private enum class SearchFocus { Find, Replace }
 
+/** Rows the history popup is tall before it scrolls, and the height of each. */
+private const val HistoryMenuRows = 6
+private val HistoryMenuRowHeight = 42.dp
+/** The most matches the popup lists; typing narrows them. */
+private const val HistoryMenuLimit = 50
+
 @Composable
 private fun SearchField(placeholder: String, description: String, open: Boolean, wantFocus: Boolean, onFocused: () -> Unit,
     query: String, status: String, onQueryChanged: (String) -> Unit,
-    onNext: () -> Unit, onPrevious: () -> Unit, onClose: () -> Unit, imeAction: ImeAction, modifier: Modifier) {
+    onNext: () -> Unit, onPrevious: () -> Unit, onClose: () -> Unit, imeAction: ImeAction,
+    history: List<String>, onDeleteHistory: (String) -> Unit, modifier: Modifier,
+    toggles: @Composable () -> Unit = {}) {
     val colors = MaterialTheme.colors
     val focus = remember { FocusRequester() }
     var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
+    var focused by remember { mutableStateOf(false) }
+    var historyOpen by remember { mutableStateOf(false) }
     // A query set from outside (Ctrl+F with a selection) arrives fully selected, ready to retype.
     if (field.text != query) field = TextFieldValue(query, TextRange(0, query.length))
     LaunchedEffect(wantFocus) {
@@ -580,35 +611,141 @@ private fun SearchField(placeholder: String, description: String, open: Boolean,
             onFocused()
         }
     }
-    BasicTextField(field, { field = it; if (open && it.text != query) onQueryChanged(it.text) },
-        modifier.height(32.dp).focusRequester(focus).semantics { contentDescription = description }
-            .onPreviewKeyEvent { event ->
-                // Hardware keyboards: Enter / Shift+Enter step (find) or replace and step, Escape closes.
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                when (event.key) {
-                    Key.Enter, Key.NumPadEnter -> { if (event.isShiftPressed) onPrevious() else onNext(); true }
-                    Key.Escape -> { onClose(); true }
-                    else -> false
+    val matches = remember(history, query) {
+        val needle = query.trim()
+        history.asSequence().filter { needle.isEmpty() || it.contains(needle, ignoreCase = true) }
+            .take(HistoryMenuLimit).toList()
+    }
+    Box(modifier) {
+        BasicTextField(field, {
+            val edited = it.text != field.text
+            field = it
+            if (open && edited) { historyOpen = true; onQueryChanged(it.text) }
+        },
+            Modifier.fillMaxWidth().height(32.dp).focusRequester(focus).semantics { contentDescription = description }
+                // The popup does not take focus, so tapping the field can count as an outside dismissal
+                // without another focus change. Watch the first touch, unconsumed, and reopen it.
+                .pointerInput(Unit) {
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        historyOpen = true
+                    }
                 }
+                .onFocusChanged { state ->
+                    focused = state.isFocused
+                    historyOpen = when {
+                        !state.isFocused -> false
+                        field.text.isEmpty() -> true
+                        else -> historyOpen
+                    }
+                }
+                .onPreviewKeyEvent { event ->
+                    // Hardware keyboards: Enter / Shift+Enter step (find) or replace and step, Escape closes.
+                    if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
+                    when (event.key) {
+                        Key.Enter, Key.NumPadEnter -> { historyOpen = false; if (event.isShiftPressed) onPrevious() else onNext(); true }
+                        Key.Escape -> { if (historyOpen && matches.isNotEmpty()) historyOpen = false else onClose(); true }
+                        else -> false
+                    }
+                },
+            singleLine = true,
+            textStyle = TextStyle(color = colors.onSurface, fontSize = 14.sp),
+            cursorBrush = SolidColor(colors.primary),
+            keyboardOptions = KeyboardOptions(imeAction = imeAction),
+            keyboardActions = KeyboardActions(onSearch = { historyOpen = false; onNext() }, onDone = { historyOpen = false; onNext() }),
+            decorationBox = { inner ->
+                Row(Modifier.fillMaxSize().background(colors.surface.copy(alpha = .55f), RoundedCornerShape(8.dp))
+                    .padding(start = 10.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                        if (query.isEmpty()) Text(placeholder, color = colors.onSurface.copy(alpha = .45f), fontSize = 14.sp, maxLines = 1)
+                        inner()
+                    }
+                    if (status.isNotEmpty()) {
+                        Spacer(Modifier.width(6.dp))
+                        Text(status, color = colors.onSurface.copy(alpha = .6f), fontSize = 11.sp, maxLines = 1)
+                    }
+                    // Runs after the field's watcher above, so a toggle tap leaves the history shut.
+                    Row(Modifier.pointerInput(Unit) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                            historyOpen = false
+                        }
+                    }, verticalAlignment = Alignment.CenterVertically) { toggles() }
+                    if (query.isNotEmpty()) EraserButton("Clear ${placeholder.lowercase()} text", {
+                        field = TextFieldValue("")
+                        historyOpen = true
+                        onQueryChanged("")
+                    }, height = 32.dp)
+                    else Spacer(Modifier.width(6.dp))
+                }
+            })
+        HistoryMenu(focused && historyOpen && matches.isNotEmpty(), matches, placeholder,
+            onDismiss = { historyOpen = false },
+            onSelect = { value ->
+                historyOpen = false
+                field = TextFieldValue(value, TextRange(value.length))
+                onQueryChanged(value)
             },
-        singleLine = true,
-        textStyle = TextStyle(color = colors.onSurface, fontSize = 14.sp),
-        cursorBrush = SolidColor(colors.primary),
-        keyboardOptions = KeyboardOptions(imeAction = imeAction),
-        keyboardActions = KeyboardActions(onSearch = { onNext() }, onDone = { onNext() }),
-        decorationBox = { field ->
-            Row(Modifier.fillMaxSize().background(colors.surface.copy(alpha = .55f), RoundedCornerShape(8.dp))
-                .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) Text(placeholder, color = colors.onSurface.copy(alpha = .45f), fontSize = 14.sp, maxLines = 1)
-                    field()
-                }
-                if (status.isNotEmpty()) {
-                    Spacer(Modifier.width(6.dp))
-                    Text(status, color = colors.onSurface.copy(alpha = .6f), fontSize = 11.sp, maxLines = 1)
+            onDelete = onDeleteHistory)
+    }
+}
+
+/**
+ * A field's earlier values, newest first, as in Easynews: six rows tall and scrolling past that,
+ * each with an eraser that forgets it. It never takes focus, so typing carries on in the field.
+ */
+@Composable
+private fun HistoryMenu(expanded: Boolean, matches: List<String>, label: String, onDismiss: () -> Unit,
+    onSelect: (String) -> Unit, onDelete: (String) -> Unit) {
+    val colors = MaterialTheme.colors
+    MaterialTheme(colors = colors.copy(surface = lerp(colors.surface, Color.White, if (colors.isLight) 0f else .04f).copy(alpha = .9f)),
+        shapes = MaterialTheme.shapes.copy(medium = RoundedCornerShape(12.dp), small = RoundedCornerShape(12.dp))) {
+        DropdownMenu(expanded, onDismiss, Modifier.widthIn(min = 220.dp, max = 420.dp),
+            properties = PopupProperties(focusable = false)) {
+            Column(Modifier.heightIn(max = HistoryMenuRowHeight * HistoryMenuRows).verticalScroll(rememberScrollState())) {
+                matches.forEach { value ->
+                    key(value) {
+                        DropdownMenuItem({ onSelect(value) }, Modifier.height(HistoryMenuRowHeight),
+                            contentPadding = PaddingValues(start = 16.dp, end = 6.dp)) {
+                            Text(value, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
+                            Spacer(Modifier.width(8.dp))
+                            EraserButton("Remove $value from ${label.lowercase()} history", { onDelete(value) },
+                                height = HistoryMenuRowHeight)
+                        }
+                    }
                 }
             }
-        })
+        }
+    }
+}
+
+/** A compact on/off option inside the find field, tinted and backed when on. */
+@Composable
+private fun SearchToggle(text: String, label: String, checked: Boolean, onChanged: (Boolean) -> Unit, bracketed: Boolean = false) {
+    val colors = MaterialTheme.colors
+    val tint = if (checked) colors.primary else colors.onSurface.copy(alpha = .45f)
+    Box(Modifier.width(24.dp).height(32.dp)
+        .toggleable(checked, role = Role.Checkbox, onValueChange = onChanged)
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        Box(Modifier.size(22.dp).background(if (checked) colors.primary.copy(alpha = .16f) else Color.Transparent,
+            RoundedCornerShape(5.dp))
+            .drawBehind {
+                // Whole word: a bracket under the letters, the word's edges.
+                if (bracketed) {
+                    val y = size.height - 4.dp.toPx()
+                    val left = 4.dp.toPx()
+                    val right = size.width - 4.dp.toPx()
+                    val rise = 2.5.dp.toPx()
+                    val stroke = 1.2.dp.toPx()
+                    drawLine(tint, Offset(left, y), Offset(right, y), stroke)
+                    drawLine(tint, Offset(left, y - rise), Offset(left, y), stroke)
+                    drawLine(tint, Offset(right, y - rise), Offset(right, y), stroke)
+                }
+            }, contentAlignment = Alignment.Center) {
+            Text(text, color = tint, fontSize = 11.sp, fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium,
+                modifier = if (bracketed) Modifier.offset(y = (-2).dp) else Modifier)
+        }
+    }
 }
 
 /**

@@ -78,6 +78,14 @@ class MainActivity : ComponentActivity() {
      * next (true) or previous (false) match waits here, with its editor, for those results.
      */
     private var pendingReplaceStep: Pair<CodeEditor, Boolean>? = null
+    private var matchCase by mutableStateOf(false)
+    private var wholeWord by mutableStateOf(false)
+    /** Newest first, for each field's history popup. */
+    private var findHistory by mutableStateOf(emptyList<String>())
+    private var replaceHistory by mutableStateOf(emptyList<String>())
+    /** What each field held when last closed, so reopening it brings the text back. */
+    private var searchDraft = ""
+    private var replaceDraft = ""
     private data class TabCloseRequest(val documents: List<Document>, val keepId: Long?,
         val onClosed: (Long) -> Unit = {})
     private var closing by mutableStateOf<TabCloseRequest?>(null)
@@ -112,6 +120,14 @@ class MainActivity : ComponentActivity() {
         showWhitespace = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("whitespace", false)
         fullScreen = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("fullScreen", false)
         tabSize = getSharedPreferences("notebook", MODE_PRIVATE).getInt("tabSize", 2).coerceIn(1, 8)
+        getSharedPreferences("notebook", MODE_PRIVATE).let { prefs ->
+            matchCase = prefs.getBoolean("matchCase", false)
+            wholeWord = prefs.getBoolean("wholeWord", false)
+            findHistory = SearchHistory.decode(prefs.getString("findHistory", null))
+            replaceHistory = SearchHistory.decode(prefs.getString("replaceHistory", null))
+            searchDraft = prefs.getString("searchDraft", "").orEmpty()
+            replaceDraft = prefs.getString("replaceDraft", "").orEmpty()
+        }
         JsonHighlighting.initialize(applicationContext)
         setContent {
             // Keep full screen at the root, across file tabs, Settings, and overlays.
@@ -146,12 +162,17 @@ class MainActivity : ComponentActivity() {
                 onSearchNext = { findMatch(forward = true, focusEditor = it) },
                 onSearchPrevious = { findMatch(forward = false, focusEditor = it) },
                 replaceText = replaceText,
-                onReplaceChanged = { replaceText = it },
+                onReplaceChanged = { setReplaceText(it) },
                 onOpenReplace = { openReplace() },
                 replaceFocusRequest = replaceFocusRequest,
                 onReplaceNext = { replaceMatch(forward = true, focusEditor = it) },
                 onReplacePrevious = { replaceMatch(forward = false, focusEditor = it) },
                 matchCount = matchCount, onReplaceAll = { replaceAll() },
+                matchCase = matchCase, onMatchCaseChanged = { setSearchOptions(it, wholeWord) },
+                wholeWord = wholeWord, onWholeWordChanged = { setSearchOptions(matchCase, it) },
+                findHistory = findHistory, replaceHistory = replaceHistory,
+                onDeleteFindHistory = { value -> findHistory = SearchHistory.remove(findHistory, value); saveHistories() },
+                onDeleteReplaceHistory = { value -> replaceHistory = SearchHistory.remove(replaceHistory, value); saveHistories() },
                 closing = closing?.documents,
                 onCancelClose = { cancelCloseTabs() },
                 onConfirmClose = { confirmCloseTabs() },
@@ -256,7 +277,7 @@ class MainActivity : ComponentActivity() {
      */
     internal fun openReplace() {
         if (searchQuery == null) seedSearch()
-        if (replaceText == null) replaceText = ""
+        if (replaceText == null) replaceText = replaceDraft
         replaceFocusRequest++
     }
 
@@ -361,10 +382,35 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Opens (empty string), updates, or closes (null) the search across all open editors. */
-    internal fun setSearchQuery(query: String?) {
+    internal fun setSearchQuery(value: String?) {
+        var query = value
+        if (query == null) {
+            // Closing keeps both fields' text for next time, and remembers it in their histories.
+            searchQuery?.let { searchDraft = it; recordFind() }
+            setReplaceText(null)
+            pendingReplaceStep = null
+        } else if (searchQuery == null && query.isEmpty()) {
+            query = searchDraft
+        }
         searchQuery = query
-        if (query == null) { replaceText = null; pendingReplaceStep = null }
         jumpToMatch = !query.isNullOrEmpty()
+        editors.values.forEach { applySearch(it) }
+        refreshEditorState()
+    }
+
+    /** Closing the replace row (null) keeps its text for next time, as closing search does. */
+    private fun setReplaceText(value: String?) {
+        if (value == null) replaceText?.let { replaceDraft = it; recordReplace() }
+        replaceText = value
+    }
+
+    internal fun setSearchOptions(caseSensitive: Boolean, wholeWords: Boolean) {
+        matchCase = caseSensitive
+        wholeWord = wholeWords
+        getSharedPreferences("notebook", MODE_PRIVATE).edit()
+            .putBoolean("matchCase", caseSensitive).putBoolean("wholeWord", wholeWords).apply()
+        // The selected match may no longer be one; settle on the nearest under the new rules.
+        jumpToMatch = !searchQuery.isNullOrEmpty()
         editors.values.forEach { applySearch(it) }
         refreshEditorState()
     }
@@ -374,8 +420,30 @@ class MainActivity : ComponentActivity() {
         if (query.isNullOrEmpty()) {
             if (editor.searcher.hasQuery()) editor.searcher.stopSearch()
         } else {
-            editor.searcher.search(query, EditorSearcher.SearchOptions(EditorSearcher.SearchOptions.TYPE_NORMAL, true))
+            val type = if (wholeWord) EditorSearcher.SearchOptions.TYPE_WHOLE_WORD else EditorSearcher.SearchOptions.TYPE_NORMAL
+            editor.searcher.search(query, EditorSearcher.SearchOptions(type, !matchCase))
         }
+    }
+
+    /** Values become history once used: stepped through, replaced with, or left in a field at closing. */
+    private fun recordFind() {
+        val query = searchQuery
+        if (query.isNullOrBlank()) return
+        findHistory = SearchHistory.record(findHistory, query)
+        saveHistories()
+    }
+
+    private fun recordReplace() {
+        val text = replaceText
+        if (text.isNullOrBlank()) return
+        replaceHistory = SearchHistory.record(replaceHistory, text)
+        saveHistories()
+    }
+
+    private fun saveHistories() {
+        getSharedPreferences("notebook", MODE_PRIVATE).edit()
+            .putString("findHistory", SearchHistory.encode(findHistory))
+            .putString("replaceHistory", SearchHistory.encode(replaceHistory)).apply()
     }
 
     private fun onSearchResults(editor: CodeEditor) {
@@ -408,6 +476,7 @@ class MainActivity : ComponentActivity() {
         val searcher = editor.searcher
         if (!searcher.hasQuery()) return
         jumpToMatch = false
+        recordFind()
         if (focusEditor) {
             val keyboardShown = ViewCompat.getRootWindowInsets(editor)?.isVisible(WindowInsetsCompat.Type.ime()) == true
             if (forward) searcher.gotoNext() else searcher.gotoPrevious()
@@ -431,6 +500,8 @@ class MainActivity : ComponentActivity() {
         // Results are stale until the search after the last replacement finishes.
         if (!searcher.hasQuery() || pendingReplaceStep != null) return
         jumpToMatch = false
+        recordFind()
+        if (searcher.isMatchedPositionSelected) recordReplace()
         val step: () -> Unit = {
             if (searcher.isMatchedPositionSelected) {
                 val start = editor.cursor.left()
@@ -457,6 +528,8 @@ class MainActivity : ComponentActivity() {
         val replacement = replaceText ?: return
         if (!editor.searcher.hasQuery() || pendingReplaceStep != null) return
         jumpToMatch = false
+        recordFind()
+        recordReplace()
         editor.searcher.replaceAll(replacement) { refreshEditorState() }
     }
 
@@ -685,6 +758,10 @@ class MainActivity : ComponentActivity() {
     override fun onPause() {
         handler.removeCallbacks(save)
         saveWorkspace()
+        // Open fields' text survives the app being closed, not only the bar being shut.
+        getSharedPreferences("notebook", MODE_PRIVATE).edit()
+            .putString("searchDraft", searchQuery ?: searchDraft)
+            .putString("replaceDraft", replaceText ?: replaceDraft).apply()
         super.onPause()
     }
 
