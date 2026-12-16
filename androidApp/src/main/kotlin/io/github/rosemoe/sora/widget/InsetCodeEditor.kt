@@ -35,8 +35,8 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
         setVerticalExtraSpaceFactor(0f)
     }
 
-    // Handle relay: the finger driving a held selection handle, and the offset from it to the
-    // single-pointer drag Sora sees (zero until a handoff).
+    // Relay: the finger driving a selection drag, and the offset from it to the single-pointer
+    // drag Sora sees (zero until a handoff). relayX/Y track that drag's position throughout.
     private var relayDriver = MotionEvent.INVALID_POINTER_ID
     private var relayDx = 0f
     private var relayDy = 0f
@@ -44,14 +44,16 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
     private var relayY = 0f
 
     /**
-     * Lets a held selection or cursor handle pass from finger to finger. A second finger landing
-     * mid-drag changes nothing; when the driving finger lifts, the drag carries on from the
-     * second at the same distance, so the caret stays put and then follows that finger's moves.
-     * It reaches column 0 without a finger at the screen edge, and gets fingers off the text.
+     * Lets a selection drag pass from finger to finger: a held selection or cursor handle, or the
+     * drag-select that follows a long press. A second finger landing mid-drag changes nothing;
+     * when the driving finger lifts, the drag carries on from the second at the same distance,
+     * so the caret stays put and then follows that finger's moves. It reaches column 0 without
+     * a finger at the screen edge, and gets fingers off the text.
      *
-     * Sora reads only the first pointer and ignores pointer up/down, so on its own the caret
-     * jumped to the other finger. Here it is fed one continuous single-pointer drag instead.
-     * Pinch zoom is already off while a handle is held; everything else passes through as is.
+     * Sora reads only the first pointer and ignores pointer up/down, so on its own a handle
+     * jumped to the other finger, and a long-press drag turned into pinch zoom and then a
+     * scroll. Here Sora is fed one continuous single-pointer drag instead, so its zoom and
+     * scroll detectors never see the second finger. Everything else passes through as is.
      */
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -60,11 +62,15 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
             relayDriver = event.getPointerId(0)
             relayDx = 0f
             relayDy = 0f
-            relayX = event.x
-            relayY = event.y
-            return super.onTouchEvent(event)
         }
-        if (eventHandler.touchedHandleType == -1) return super.onTouchEvent(event)
+        val index = event.findPointerIndex(relayDriver)
+        if (index >= 0) {
+            relayX = event.getX(index) + relayDx
+            relayY = event.getY(index) + relayDy
+        }
+        // Drag-select starts mid-gesture, at the long press, so the position is tracked above regardless.
+        val selecting = eventHandler.touchedHandleType != -1 || eventHandler.isDragSelecting
+        if (!selecting || event.actionMasked == MotionEvent.ACTION_DOWN) return super.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_POINTER_DOWN -> return true
             MotionEvent.ACTION_POINTER_UP -> {
@@ -78,13 +84,8 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
             }
             MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 // One finger that never handed off: Sora's own event, untouched.
-                if (event.pointerCount == 1 && relayDx == 0f && relayDy == 0f &&
-                    event.getPointerId(0) == relayDriver) return super.onTouchEvent(event)
-                val index = event.findPointerIndex(relayDriver)
-                if (index >= 0) {
-                    relayX = event.getX(index) + relayDx
-                    relayY = event.getY(index) + relayDy
-                } else if (event.actionMasked == MotionEvent.ACTION_MOVE) return true
+                if (event.pointerCount == 1 && index == 0 && relayDx == 0f && relayDy == 0f) return super.onTouchEvent(event)
+                if (index < 0 && event.actionMasked == MotionEvent.ACTION_MOVE) return true
                 val single = MotionEvent.obtain(event.downTime, event.eventTime, event.actionMasked,
                     relayX, relayY, event.metaState)
                 single.source = event.source
