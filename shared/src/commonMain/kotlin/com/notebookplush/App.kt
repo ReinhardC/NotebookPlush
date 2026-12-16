@@ -104,6 +104,16 @@ fun App(
     /** The flag is true when the editor should take focus (toolbar buttons), false from the search field. */
     onSearchNext: (Boolean) -> Unit,
     onSearchPrevious: (Boolean) -> Unit,
+    /** Null while the replace row is closed. */
+    replaceText: String?,
+    onReplaceChanged: (String?) -> Unit,
+    /** Opens search with the replace row, seeding the query from a selection when search was closed. */
+    onOpenReplace: () -> Unit,
+    /** Bumped by Ctrl+H: leave Settings and focus the replace field (or find, while it is empty). */
+    replaceFocusRequest: Int,
+    /** Replace the selected match, then step; the flag works as for [onSearchNext]. */
+    onReplaceNext: (Boolean) -> Unit,
+    onReplacePrevious: (Boolean) -> Unit,
     showIndentGuides: Boolean,
     showWhitespace: Boolean,
     onIndentGuidesChanged: (Boolean) -> Unit,
@@ -142,7 +152,21 @@ fun App(
             if (lastDocumentId != workspace.activeId) showingSettings = false
             lastDocumentId = workspace.activeId
         }
-        LaunchedEffect(searchFocusRequest) { if (searchFocusRequest > 0) showingSettings = false }
+        val searching = searchQuery != null && !showingSettings
+        val replacing = searching && replaceText != null
+        // The field that should take focus once it is composed; the find field moves between rows.
+        var pendingFocus by remember { mutableStateOf<SearchFocus?>(null) }
+        LaunchedEffect(searching) { if (searching) pendingFocus = SearchFocus.Find }
+        LaunchedEffect(replacing) { if (!replacing && searching) pendingFocus = SearchFocus.Find }
+        LaunchedEffect(searchFocusRequest) {
+            if (searchFocusRequest > 0) { showingSettings = false; pendingFocus = SearchFocus.Find }
+        }
+        LaunchedEffect(replaceFocusRequest) {
+            if (replaceFocusRequest > 0) {
+                showingSettings = false
+                pendingFocus = if (searchQuery.isNullOrEmpty()) SearchFocus.Find else SearchFocus.Replace
+            }
+        }
         val muted = colors.onSurface.copy(alpha = .6f)
         // Immersive chrome draws through the cutout area.
         val chromeInsets = if (fullScreen) WindowInsets.statusBars.union(WindowInsets.navigationBars)
@@ -195,61 +219,94 @@ fun App(
                             lastDocumentId = it; showingSettings = true
                         }
                     })
-                BoxWithConstraints(
-                    Modifier.align(Alignment.BottomStart).fillMaxWidth().height(46.dp)
-                        .background(toolbarColor())
-                        .padding(horizontal = 12.dp),
-                ) {
-                    val searching = searchQuery != null && !showingSettings
-                    val showPosition = maxWidth >= 416.dp && !showingSettings && !searching
+                BoxWithConstraints(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
+                    val barWidth = maxWidth - 24.dp
+                    val showPosition = barWidth >= 416.dp && !showingSettings && !searching
                     // Prev + next + field; the field fills what is left beside the magnifier and Settings.
-                    val searchFieldWidth = (maxWidth - 196.dp).coerceIn(96.dp, 240.dp)
+                    val searchFieldWidth = (barWidth - 196.dp).coerceIn(96.dp, 240.dp)
                     val searchGroupWidth = searchFieldWidth + 92.dp
                     val searchReveal by animateDpAsState(if (searching) searchGroupWidth else 0.dp,
                         tween(250, easing = FastOutSlowInEasing), label = "searchReveal")
+                    val replaceReveal by animateDpAsState(if (replacing) 46.dp else 0.dp,
+                        tween(250, easing = FastOutSlowInEasing), label = "replaceReveal")
                     val focusManager = LocalFocusManager.current
                     val closeSearch = { focusManager.clearFocus(); onSearchChanged(null) }
+                    val closeReplace = { onReplaceChanged(null) }
                     val fileToolsWidth = 44.dp * (if (showRedo) 4 else 3)
-                    // Tools sit at the right edge so line starts stay readable through the translucent bar.
-                    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                        // As search opens, these slide left, and off the left edge when space runs out.
-                        RightAnchored(fileToolsWidth, Modifier.weight(1f).fillMaxHeight()) {
-                            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(saveStatus, color = muted, fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.End,
-                                    overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                Spacer(Modifier.width(8.dp))
-                                if (showPosition) {
-                                    Text(position, color = muted, fontSize = 11.sp)
+                    val findGroup = @Composable { takesFocus: Boolean ->
+                        Tool(EditorIcons.Previous, "Previous match", { onSearchPrevious(true) }, !searchQuery.isNullOrEmpty())
+                        Tool(EditorIcons.Next, "Next match", { onSearchNext(true) }, !searchQuery.isNullOrEmpty())
+                        Spacer(Modifier.width(4.dp))
+                        SearchField("Search", "Search text", searching, takesFocus && pendingFocus == SearchFocus.Find,
+                            { pendingFocus = null }, searchQuery.orEmpty(), searchStatus, { onSearchChanged(it) },
+                            { onSearchNext(false) }, { onSearchPrevious(false) }, onClose = closeSearch,
+                            ImeAction.Search, Modifier.width(searchFieldWidth))
+                    }
+                    Column(Modifier.fillMaxWidth()) {
+                        // Replace lifts find into a second row that slides up from behind the toolbar,
+                        // and its field takes the find field's place below.
+                        if (replaceReveal > 0.dp) Box(Modifier.fillMaxWidth().height(replaceReveal).clipToBounds()
+                            .background(toolbarColor())) {
+                            Row(Modifier.fillMaxWidth().wrapContentHeight(Alignment.Top, unbounded = true).height(46.dp)
+                                .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.weight(1f))
+                                // Only the live copy takes focus, not one still sliding shut.
+                                findGroup(replacing)
+                                // Clear of the magnifier and Settings below, so the two fields line up.
+                                Spacer(Modifier.width(88.dp))
+                            }
+                        }
+                        // Tools sit at the right edge so line starts stay readable through the translucent bar.
+                        Row(Modifier.fillMaxWidth().height(46.dp).background(toolbarColor()).padding(horizontal = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            // As search opens, these slide left, and off the left edge when space runs out.
+                            RightAnchored(fileToolsWidth, Modifier.weight(1f).fillMaxHeight()) {
+                                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(saveStatus, color = muted, fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.End,
+                                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                                     Spacer(Modifier.width(8.dp))
+                                    if (showPosition) {
+                                        Text(position, color = muted, fontSize = 11.sp)
+                                        Spacer(Modifier.width(8.dp))
+                                    }
+                                    Tool(EditorIcons.Open, "Open file", { showingSettings = false; onOpen() })
+                                    // Tap saves over the original file; long press picks a new name or location.
+                                    Tool(EditorIcons.Save, "Save", onSave, !showingSettings,
+                                        onLongClick = onSaveAs, onLongClickLabel = "Save as")
+                                    // With Redo hidden, long press Undo redoes.
+                                    // Greyed out when there is nothing to undo, yet still pressable for that long press.
+                                    Tool(EditorIcons.Undo, "Undo", onUndo, (canUndo || (!showRedo && canRedo)) && !showingSettings,
+                                        dimmed = !canUndo, onLongClick = if (showRedo) null else ({ if (canRedo) onRedo() }),
+                                        onLongClickLabel = if (showRedo) null else "Redo")
+                                    if (showRedo) Tool(EditorIcons.Redo, "Redo", onRedo, canRedo && !showingSettings)
                                 }
-                                Tool(EditorIcons.Open, "Open file", { showingSettings = false; onOpen() })
-                                // Tap saves over the original file; long press picks a new name or location.
-                                Tool(EditorIcons.Save, "Save", onSave, !showingSettings,
-                                    onLongClick = onSaveAs, onLongClickLabel = "Save as")
-                                // With Redo hidden, long press Undo redoes.
-                                // Greyed out when there is nothing to undo, yet still pressable for that long press.
-                                Tool(EditorIcons.Undo, "Undo", onUndo, (canUndo || (!showRedo && canRedo)) && !showingSettings,
-                                    dimmed = !canUndo, onLongClick = if (showRedo) null else ({ if (canRedo) onRedo() }),
-                                    onLongClickLabel = if (showRedo) null else "Redo")
-                                if (showRedo) Tool(EditorIcons.Redo, "Redo", onRedo, canRedo && !showingSettings)
                             }
-                        }
-                        // Kept composed while it slides shut, so closing animates too.
-                        if (searchReveal > 0.dp) RightAnchored(searchGroupWidth, Modifier.width(searchReveal).fillMaxHeight()) {
-                            Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                                Tool(EditorIcons.Previous, "Previous match", { onSearchPrevious(true) }, !searchQuery.isNullOrEmpty())
-                                Tool(EditorIcons.Next, "Next match", { onSearchNext(true) }, !searchQuery.isNullOrEmpty())
-                                Spacer(Modifier.width(4.dp))
-                                SearchField(searching, searchFocusRequest, searchQuery.orEmpty(), searchStatus, onSearchChanged, { onSearchNext(false) },
-                                    { onSearchPrevious(false) }, onClose = closeSearch, Modifier.width(searchFieldWidth))
+                            // Kept composed while it slides shut, so closing animates too.
+                            if (searchReveal > 0.dp) RightAnchored(searchGroupWidth, Modifier.width(searchReveal).fillMaxHeight()) {
+                                Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+                                    if (replacing) {
+                                        Tool(EditorIcons.ReplacePrevious, "Replace, then previous match", { onReplacePrevious(true) },
+                                            !searchQuery.isNullOrEmpty())
+                                        Tool(EditorIcons.ReplaceNext, "Replace, then next match", { onReplaceNext(true) },
+                                            !searchQuery.isNullOrEmpty())
+                                        Spacer(Modifier.width(4.dp))
+                                        SearchField("Replace", "Replace text", true, pendingFocus == SearchFocus.Replace,
+                                            { pendingFocus = null }, replaceText.orEmpty(), "", { onReplaceChanged(it) },
+                                            { onReplaceNext(false) }, { onReplacePrevious(false) }, onClose = closeReplace,
+                                            ImeAction.Done, Modifier.width(searchFieldWidth))
+                                    } else findGroup(true)
+                                }
                             }
+                            // Tap opens or closes search; long press opens or closes the replace row.
+                            Tool(EditorIcons.Search, if (searching) "Close search" else "Search",
+                                { if (searchQuery == null) onSearchChanged("") else closeSearch() }, !showingSettings,
+                                active = searching, onLongClick = { if (replacing) closeReplace() else onOpenReplace() },
+                                onLongClickLabel = if (replacing) "Close replace" else "Replace")
+                            Tool(EditorIcons.Settings, "Settings", {
+                                settingsOpen = true
+                                showingSettings = true
+                            }, active = showingSettings)
                         }
-                        Tool(EditorIcons.Search, if (searching) "Close search" else "Search",
-                            { if (searchQuery == null) onSearchChanged("") else closeSearch() }, !showingSettings, active = searching)
-                        Tool(EditorIcons.Settings, "Settings", {
-                            settingsOpen = true
-                            showingSettings = true
-                        }, active = showingSettings)
                     }
                 }
             }
@@ -456,24 +513,28 @@ private fun Tool(icon: ImageVector, label: String, onClick: () -> Unit, enabled:
     }
 }
 
+private enum class SearchFocus { Find, Replace }
+
 @Composable
-private fun SearchField(open: Boolean, focusRequest: Int, query: String, status: String, onQueryChanged: (String?) -> Unit,
-    onNext: () -> Unit, onPrevious: () -> Unit, onClose: () -> Unit, modifier: Modifier) {
+private fun SearchField(placeholder: String, description: String, open: Boolean, wantFocus: Boolean, onFocused: () -> Unit,
+    query: String, status: String, onQueryChanged: (String) -> Unit,
+    onNext: () -> Unit, onPrevious: () -> Unit, onClose: () -> Unit, imeAction: ImeAction, modifier: Modifier) {
     val colors = MaterialTheme.colors
     val focus = remember { FocusRequester() }
     var field by remember { mutableStateOf(TextFieldValue(query, TextRange(query.length))) }
     // A query set from outside (Ctrl+F with a selection) arrives fully selected, ready to retype.
     if (field.text != query) field = TextFieldValue(query, TextRange(0, query.length))
-    LaunchedEffect(open, focusRequest) {
-        if (open) {
+    LaunchedEffect(wantFocus) {
+        if (wantFocus) {
             field = field.copy(selection = TextRange(0, field.text.length))
             focus.requestFocus()
+            onFocused()
         }
     }
     BasicTextField(field, { field = it; if (open && it.text != query) onQueryChanged(it.text) },
-        modifier.height(32.dp).focusRequester(focus).semantics { contentDescription = "Search text" }
+        modifier.height(32.dp).focusRequester(focus).semantics { contentDescription = description }
             .onPreviewKeyEvent { event ->
-                // Hardware keyboards: Enter / Shift+Enter step through matches, Escape closes.
+                // Hardware keyboards: Enter / Shift+Enter step (find) or replace and step, Escape closes.
                 if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
                 when (event.key) {
                     Key.Enter, Key.NumPadEnter -> { if (event.isShiftPressed) onPrevious() else onNext(); true }
@@ -484,13 +545,13 @@ private fun SearchField(open: Boolean, focusRequest: Int, query: String, status:
         singleLine = true,
         textStyle = TextStyle(color = colors.onSurface, fontSize = 14.sp),
         cursorBrush = SolidColor(colors.primary),
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { onNext() }),
+        keyboardOptions = KeyboardOptions(imeAction = imeAction),
+        keyboardActions = KeyboardActions(onSearch = { onNext() }, onDone = { onNext() }),
         decorationBox = { field ->
             Row(Modifier.fillMaxSize().background(colors.surface.copy(alpha = .55f), RoundedCornerShape(8.dp))
                 .padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                    if (query.isEmpty()) Text("Search", color = colors.onSurface.copy(alpha = .45f), fontSize = 14.sp, maxLines = 1)
+                    if (query.isEmpty()) Text(placeholder, color = colors.onSurface.copy(alpha = .45f), fontSize = 14.sp, maxLines = 1)
                     field()
                 }
                 if (status.isNotEmpty()) {

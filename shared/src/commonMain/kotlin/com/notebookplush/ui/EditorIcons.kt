@@ -66,6 +66,15 @@ internal object EditorIcons {
     }
     val Previous = icon("Previous match") { moveTo(6f, 15f); lineTo(12f, 9f); lineTo(18f, 15f) }
     val Next = icon("Next match") { moveTo(6f, 9f); lineTo(12f, 15f); lineTo(18f, 9f) }
+    /** The find chevrons, raised over a bar for the text that goes in. */
+    val ReplacePrevious = icon("Replace, then previous match") {
+        moveTo(6f, 12f); lineTo(12f, 6f); lineTo(18f, 12f)
+        moveTo(5f, 18f); lineTo(19f, 18f)
+    }
+    val ReplaceNext = icon("Replace, then next match") {
+        moveTo(6f, 6f); lineTo(12f, 12f); lineTo(18f, 6f)
+        moveTo(5f, 18f); lineTo(19f, 18f)
+    }
     val File = icon("Text file") {
         moveTo(5f, 2f); lineTo(14f, 2f); lineTo(20f, 8f); lineTo(20f, 22f); lineTo(5f, 22f); close()
         moveTo(14f, 2f); lineTo(14f, 8f); lineTo(20f, 8f)

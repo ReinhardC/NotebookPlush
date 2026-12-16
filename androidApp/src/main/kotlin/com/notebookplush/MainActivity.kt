@@ -69,6 +69,14 @@ class MainActivity : ComponentActivity() {
     private var searchFocusRequest by mutableStateOf(0)
     /** Set when the query changes, so the next result jumps to the nearest match. */
     private var jumpToMatch = false
+    /** Null while the replace row is closed. */
+    private var replaceText by mutableStateOf<String?>(null)
+    private var replaceFocusRequest by mutableStateOf(0)
+    /**
+     * After a replacement Sora re-runs the search on a background thread; the step to the
+     * next (true) or previous (false) match waits here, with its editor, for those results.
+     */
+    private var pendingReplaceStep: Pair<CodeEditor, Boolean>? = null
     private data class TabCloseRequest(val documents: List<Document>, val keepId: Long?,
         val onClosed: (Long) -> Unit = {})
     private var closing by mutableStateOf<TabCloseRequest?>(null)
@@ -95,6 +103,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         viewIntentHandled = savedInstanceState?.getBoolean("viewIntentHandled") ?: false
         searchQuery = savedInstanceState?.getString("searchQuery")
+        replaceText = savedInstanceState?.getString("replaceText")
         enableEdgeToEdge()
         wordWrap = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("wrap", false)
         showRedo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showRedo", false)
@@ -135,6 +144,12 @@ class MainActivity : ComponentActivity() {
                 searchFocusRequest = searchFocusRequest,
                 onSearchNext = { findMatch(forward = true, focusEditor = it) },
                 onSearchPrevious = { findMatch(forward = false, focusEditor = it) },
+                replaceText = replaceText,
+                onReplaceChanged = { replaceText = it },
+                onOpenReplace = { openReplace() },
+                replaceFocusRequest = replaceFocusRequest,
+                onReplaceNext = { replaceMatch(forward = true, focusEditor = it) },
+                onReplacePrevious = { replaceMatch(forward = false, focusEditor = it) },
                 closing = closing?.documents,
                 onCancelClose = { cancelCloseTabs() },
                 onConfirmClose = { confirmCloseTabs() },
@@ -149,7 +164,7 @@ class MainActivity : ComponentActivity() {
                                         contentDescription = "Code editor"
                                         // The file bar (52dp) and bottom toolbar (46dp) in App overlay the editor.
                                         obscuredTop = (52 * resources.displayMetrics.density).toInt()
-                                        obscuredBottom = (46 * resources.displayMetrics.density).toInt()
+                                        obscuredBottom = bottomBarsHeight()
                                         typefaceText = Typeface.MONOSPACE
                                         setTextSize(16f)
                                         isLineNumberEnabled = true
@@ -171,6 +186,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             update = { view ->
+                                (view as? InsetCodeEditor)?.obscuredBottom = bottomBarsHeight()
                                 applyDisplaySettings(view)
                                 view.setWordwrap(wordWrap)
                                 if (view.tag != dark) JsonHighlighting.applyTheme(view, dark)
@@ -194,7 +210,7 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Hardware keyboard shortcuts (DeX), handled before the focused view so they work from
-     * both the editor and the search field: Ctrl+S save, Ctrl+Shift+S save as, Ctrl+F search,
+     * both the editor and the search field: Ctrl+S save, Ctrl+Shift+S save as, Ctrl+F search, Ctrl+H replace,
      * F3 / Shift+F3 next / previous match.
      */
     // androidx.core's ComponentActivity marks its override of the public Activity method @RestrictTo,
@@ -215,6 +231,9 @@ class MainActivity : ComponentActivity() {
             ctrl && !event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_F -> {
                 if (event.repeatCount == 0) openSearch()
             }
+            ctrl && !event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_H -> {
+                if (event.repeatCount == 0) openReplace()
+            }
             plain && event.keyCode == KeyEvent.KEYCODE_F3 -> {
                 if (searchQuery.isNullOrEmpty()) openSearch() else findMatch(forward = !event.isShiftPressed)
             }
@@ -225,14 +244,32 @@ class MainActivity : ComponentActivity() {
 
     /** Opens or refocuses search, seeding it from a single-line selection in the editor. */
     internal fun openSearch() {
+        seedSearch()
+        searchFocusRequest++
+    }
+
+    /**
+     * Opens or refocuses the replace row. An open search keeps its query, since the selection
+     * is then usually its current match; a closed one is seeded from the selection.
+     */
+    internal fun openReplace() {
+        if (searchQuery == null) seedSearch()
+        if (replaceText == null) replaceText = ""
+        replaceFocusRequest++
+    }
+
+    private fun seedSearch() {
         val cursor = activeEditor()?.cursor
         val selected = if (cursor != null && cursor.isSelected && cursor.leftLine == cursor.rightLine) {
             activeEditor()?.text?.subSequence(cursor.left, cursor.right)?.toString()
         } else null
         if (!selected.isNullOrEmpty()) setSearchQuery(selected)
         else if (searchQuery == null) setSearchQuery("")
-        searchFocusRequest++
     }
+
+    /** The bottom toolbar, plus the find row above it while replacing. */
+    private fun bottomBarsHeight() =
+        ((if (searchQuery != null && replaceText != null) 92 else 46) * resources.displayMetrics.density).toInt()
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -244,6 +281,7 @@ class MainActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putBoolean("viewIntentHandled", viewIntentHandled)
         outState.putString("searchQuery", searchQuery)
+        outState.putString("replaceText", replaceText)
         super.onSaveInstanceState(outState)
     }
 
@@ -322,6 +360,7 @@ class MainActivity : ComponentActivity() {
     /** Opens (empty string), updates, or closes (null) the search across all open editors. */
     internal fun setSearchQuery(query: String?) {
         searchQuery = query
+        if (query == null) { replaceText = null; pendingReplaceStep = null }
         jumpToMatch = !query.isNullOrEmpty()
         editors.values.forEach { applySearch(it) }
         refreshEditorState()
@@ -337,6 +376,13 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun onSearchResults(editor: CodeEditor) {
+        pendingReplaceStep?.let { (replaced, forward) ->
+            if (replaced != editor) return@let
+            pendingReplaceStep = null
+            if (editor.searcher.hasQuery()) {
+                editor.withoutTakingFocus { if (forward) editor.searcher.gotoNext() else editor.searcher.gotoPrevious() }
+            }
+        }
         if (editor != activeEditor()) return
         // Search as you type: select the first match at or after the cursor.
         if (jumpToMatch && editor.searcher.hasQuery()) {
@@ -367,6 +413,37 @@ class MainActivity : ComponentActivity() {
             if (keyboardShown) editor.showSoftInput()
         } else {
             editor.withoutTakingFocus { if (forward) searcher.gotoNext() else searcher.gotoPrevious() }
+        }
+        refreshEditorState()
+    }
+
+    /**
+     * Replaces the selected match and steps on to the next or previous one. When the selection
+     * is not a match, it only steps, so the first press finds and the next replaces.
+     */
+    internal fun replaceMatch(forward: Boolean, focusEditor: Boolean = false) {
+        val editor = activeEditor() ?: return
+        val searcher = editor.searcher
+        val replacement = replaceText ?: return
+        // Results are stale until the search after the last replacement finishes.
+        if (!searcher.hasQuery() || pendingReplaceStep != null) return
+        jumpToMatch = false
+        val step: () -> Unit = {
+            if (searcher.isMatchedPositionSelected) {
+                val start = editor.cursor.left()
+                pendingReplaceStep = editor to forward
+                searcher.replaceCurrentMatch(replacement)
+                // Search back from the replacement's start, so it can't match itself.
+                if (!forward) editor.setSelection(start.line, start.column)
+            } else if (forward) searcher.gotoNext() else searcher.gotoPrevious()
+        }
+        if (focusEditor) {
+            val keyboardShown = ViewCompat.getRootWindowInsets(editor)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+            step()
+            editor.requestFocus()
+            if (keyboardShown) editor.showSoftInput()
+        } else {
+            editor.withoutTakingFocus { step() }
         }
         refreshEditorState()
     }
