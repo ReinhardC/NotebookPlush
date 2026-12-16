@@ -27,6 +27,15 @@ The supplied blue plush notebook artwork sits at the upper-left corner at 80 dp,
 
 In full screen, the toolbars reach the window's top and bottom edges, drawing through the display cutout area. A docked keyboard lifts the bottom bar above it; a floating DeX keyboard does not reserve an empty strip below the editor. The docked keyboard area has a black backdrop, so Samsung's transparent strip below its keys does not show the blue editor background. Samsung still controls the keyboard's size and reserved space.
 
+## Search and replace
+
+- **Search:** tap the magnifier in the bottom bar (or press **Ctrl+F**; a single-line selection becomes the query). Matches are found as you type, and the nearest one at or after the cursor is selected; the field shows its position and the total, such as `3/12`. Step with the arrow buttons, **Enter** / **Shift+Enter**, or **F3** / **Shift+F3**. **Escape** or the magnifier closes search.
+- **Options:** **Aa** in the search field matches case, and **ab** matches whole words only. Both apply to replacing too and are remembered across launches.
+- **Replace:** hold the magnifier (or press **Ctrl+H**), whether search is open or not. The search field and its arrows rise into a tab above the toolbar, and the replace field takes their place with its own arrows: replace the selected match, then step to the next or previous one. When the selection is not a match, the first press only finds one. An empty replacement deletes the match. Hold the magnifier again to close just the replace row.
+- **Replace all:** hold the replace-next arrow. After a confirmation that names the count and options, every match is replaced in a single edit, so one Undo restores them all.
+- **History:** each field has its own history popup, newest first and filtered by what is typed. It opens when the field is focused empty, while typing, or when the field is tapped; pick an entry to use it, or press its eraser to forget it. A value is remembered once used: stepping through matches, replacing, or leaving it in the field when closing. The eraser inside a field clears it.
+- Closing search or the replace row keeps both fields' text, and reopening brings it back, including after the app restarts.
+
 ## Hosted updates
 
 Signed release builds check the NotebookPlush feed at `https://clausbilder.de/notebookplush/` once at startup, show a prompt only for newer builds, and support a seven-day Later reminder. **Settings → Auto check for updates** enables or disables startup checks and is saved across restarts (default on). **Check now**, inside the same settings card, opens the update dialog and checks immediately, even with automatic checks disabled or reminders postponed; the button is disabled during updater initialization or an existing operation. Downloads are verified against their size, SHA-256, package, version, and the installed app's signing certificate before Android asks for installation confirmation.
