@@ -30,6 +30,7 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
     init {
         // Equal explicit margins replace Sora's default extra half-screen below the last line.
         setVerticalExtraSpaceFactor(0f)
+        setSelectionHandleStyle(EdgeFlipHandleStyle(this))
     }
 
     override fun createLayout(clearWordwrapCache: Boolean) {
