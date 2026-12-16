@@ -75,7 +75,15 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import org.jetbrains.compose.resources.painterResource
 
 // Toolbars: 70% chrome, with 30% of the scrolling text showing through.
@@ -343,7 +351,9 @@ fun App(
                                         SearchField("Replace", "Replace text", true, pendingFocus == SearchFocus.Replace,
                                             { pendingFocus = null }, replaceText.orEmpty(), "", { onReplaceChanged(it) },
                                             { onReplaceNext(false) }, { onReplacePrevious(false) }, onClose = closeReplace,
-                                            ImeAction.Done, replaceHistory, onDeleteReplaceHistory, Modifier.width(searchFieldWidth))
+                                            ImeAction.Done, replaceHistory, onDeleteReplaceHistory, Modifier.width(searchFieldWidth),
+                                            // Over the find tab, rather than covering it.
+                                            historyGap = FieldToBarTop + 46.dp)
                                     } else findGroup(true)
                                 }
                             }
@@ -596,6 +606,8 @@ private fun SearchField(placeholder: String, description: String, open: Boolean,
     query: String, status: String, onQueryChanged: (String) -> Unit,
     onNext: () -> Unit, onPrevious: () -> Unit, onClose: () -> Unit, imeAction: ImeAction,
     history: List<String>, onDeleteHistory: (String) -> Unit, modifier: Modifier,
+    /** From the field's top to the edge its history popup stands on: the bar's, or the find tab's. */
+    historyGap: Dp = FieldToBarTop,
     toggles: @Composable () -> Unit = {}) {
     val colors = MaterialTheme.colors
     val focus = remember { FocusRequester() }
@@ -655,7 +667,7 @@ private fun SearchField(placeholder: String, description: String, open: Boolean,
             keyboardActions = KeyboardActions(onSearch = { historyOpen = false; onNext() }, onDone = { historyOpen = false; onNext() }),
             decorationBox = { inner ->
                 Row(Modifier.fillMaxSize().background(colors.surface.copy(alpha = .55f), RoundedCornerShape(8.dp))
-                    .padding(start = 10.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    .padding(start = 10.dp, end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                         if (query.isEmpty()) Text(placeholder, color = colors.onSurface.copy(alpha = .45f), fontSize = 14.sp, maxLines = 1)
                         inner()
@@ -676,10 +688,10 @@ private fun SearchField(placeholder: String, description: String, open: Boolean,
                         historyOpen = true
                         onQueryChanged("")
                     }, height = 32.dp)
-                    else Spacer(Modifier.width(6.dp))
+                    else Spacer(Modifier.width(8.dp))
                 }
             })
-        HistoryMenu(focused && historyOpen && matches.isNotEmpty(), matches, placeholder,
+        HistoryMenu(focused && historyOpen && matches.isNotEmpty(), matches, placeholder, historyGap,
             onDismiss = { historyOpen = false },
             onSelect = { value ->
                 historyOpen = false
@@ -690,24 +702,39 @@ private fun SearchField(placeholder: String, description: String, open: Boolean,
     }
 }
 
+/** The 32 dp fields sit centred in 46 dp rows, this far below the row's top edge. */
+private val FieldToBarTop = 7.dp
+
 /**
  * A field's earlier values, newest first, as in Easynews: six rows tall and scrolling past that,
  * each with an eraser that forgets it. It never takes focus, so typing carries on in the field.
+ * A plain popup rather than a DropdownMenu: that keeps 48 dp clear of the window's bottom edge,
+ * which left a sliver of editor between it and the bar.
  */
 @Composable
-private fun HistoryMenu(expanded: Boolean, matches: List<String>, label: String, onDismiss: () -> Unit,
+private fun BoxScope.HistoryMenu(expanded: Boolean, matches: List<String>, label: String, gap: Dp, onDismiss: () -> Unit,
     onSelect: (String) -> Unit, onDelete: (String) -> Unit) {
     val colors = MaterialTheme.colors
-    MaterialTheme(colors = colors.copy(surface = lerp(colors.surface, Color.White, if (colors.isLight) 0f else .04f).copy(alpha = .9f)),
-        shapes = MaterialTheme.shapes.copy(medium = RoundedCornerShape(12.dp), small = RoundedCornerShape(12.dp))) {
-        DropdownMenu(expanded, onDismiss, Modifier.widthIn(min = 220.dp, max = 420.dp),
-            properties = PopupProperties(focusable = false)) {
-            Column(Modifier.heightIn(max = HistoryMenuRowHeight * HistoryMenuRows).verticalScroll(rememberScrollState())) {
+    val density = LocalDensity.current
+    // Room above the field, so a short window (landscape, keyboard up) scrolls the list rather than covering it.
+    var anchorTop by remember { mutableStateOf(Float.MAX_VALUE) }
+    Box(Modifier.matchParentSize().onGloballyPositioned { anchorTop = it.positionInWindow().y })
+    if (!expanded) return
+    val gapPx = with(density) { gap.roundToPx() }
+    val room = with(density) { (anchorTop - gapPx).toDp() } - 8.dp
+    Popup(remember(gapPx) { StandOnEdgeAbove(gapPx) }, onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = false)) {
+        Surface(shape = RoundedCornerShape(12.dp), elevation = 8.dp,
+            color = lerp(colors.surface, Color.White, if (colors.isLight) 0f else .04f).copy(alpha = .9f)) {
+            Column(Modifier.widthIn(min = 220.dp, max = 420.dp).width(IntrinsicSize.Max)
+                .heightIn(max = minOf(HistoryMenuRowHeight * HistoryMenuRows + 16.dp, room.coerceAtLeast(HistoryMenuRowHeight)))
+                .verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
                 matches.forEach { value ->
                     key(value) {
-                        DropdownMenuItem({ onSelect(value) }, Modifier.height(HistoryMenuRowHeight),
-                            contentPadding = PaddingValues(start = 16.dp, end = 6.dp)) {
-                            Text(value, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
+                        Row(Modifier.fillMaxWidth().height(HistoryMenuRowHeight).clickable { onSelect(value) }
+                            .padding(start = 16.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(value, Modifier.weight(1f), color = colors.onSurface, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
                             Spacer(Modifier.width(8.dp))
                             EraserButton("Remove $value from ${label.lowercase()} history", { onDelete(value) },
                                 height = HistoryMenuRowHeight)
@@ -716,6 +743,16 @@ private fun HistoryMenu(expanded: Boolean, matches: List<String>, label: String,
                 }
             }
         }
+    }
+}
+
+/** Bottom edge [gap] above the anchor's top; left-aligned with it, or right-aligned when that runs off screen. */
+private class StandOnEdgeAbove(private val gap: Int) : PopupPositionProvider {
+    override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection,
+        popupContentSize: IntSize): IntOffset {
+        val x = if (anchorBounds.left + popupContentSize.width <= windowSize.width) anchorBounds.left
+            else (anchorBounds.right - popupContentSize.width).coerceAtLeast(0)
+        return IntOffset(x, (anchorBounds.top - gap - popupContentSize.height).coerceAtLeast(0))
     }
 }
 
