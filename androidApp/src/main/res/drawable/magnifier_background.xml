@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Overrides Sora Editor's magnifier_background (8dp corners) by resource name: a pill.
+  The radius is half of Sora's fixed 70dp magnifier height; the editor tints the fill to its background.
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <corners android:radius="35dp" />
+    <solid android:color="@android:color/white" />
+</shape>
