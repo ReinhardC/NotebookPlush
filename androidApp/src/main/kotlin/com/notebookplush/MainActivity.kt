@@ -255,7 +255,7 @@ class MainActivity : ComponentActivity() {
                 if (event.repeatCount == 0) openSearch()
             }
             ctrl && !event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_H -> {
-                if (event.repeatCount == 0) openReplace()
+                if (event.repeatCount == 0) openReplace(fromKeyboard = true)
             }
             plain && event.keyCode == KeyEvent.KEYCODE_F3 -> {
                 if (searchQuery.isNullOrEmpty()) openSearch() else findMatch(forward = !event.isShiftPressed)
@@ -273,21 +273,29 @@ class MainActivity : ComponentActivity() {
 
     /**
      * Opens or refocuses the replace row. An open search keeps its query, since the selection
-     * is then usually its current match; a closed one is seeded from the selection.
+     * is then usually its current match. A closed one opens as the search button opens it
+     * ([fromKeyboard] false), or from Ctrl+H as Ctrl+F does.
      */
-    internal fun openReplace() {
-        if (searchQuery == null) seedSearch()
+    internal fun openReplace(fromKeyboard: Boolean = false) {
+        if (searchQuery == null) if (fromKeyboard) seedSearch() else setSearchQuery("")
         if (replaceText == null) replaceText = replaceDraft
         replaceFocusRequest++
     }
 
+    /** Ctrl+F and Ctrl+H: a searchable selection replaces the query, as in desktop editors. */
     private fun seedSearch() {
-        val cursor = activeEditor()?.cursor
-        val selected = if (cursor != null && cursor.isSelected && cursor.leftLine == cursor.rightLine) {
-            activeEditor()?.text?.subSequence(cursor.left, cursor.right)?.toString()
-        } else null
-        if (!selected.isNullOrEmpty()) setSearchQuery(selected)
+        val selected = searchableSelection()
+        if (selected != null) setSearchQuery(selected)
         else if (searchQuery == null) setSearchQuery("")
+    }
+
+    /** The active editor's selection if it is worth searching for: one line, not blank, short. */
+    private fun searchableSelection(): String? {
+        val editor = activeEditor() ?: return null
+        val cursor = editor.cursor
+        if (!cursor.isSelected || cursor.leftLine != cursor.rightLine) return null
+        if (cursor.right - cursor.left > MAX_SEED_LENGTH) return null
+        return editor.text.subSequence(cursor.left, cursor.right).toString().takeIf { it.isNotBlank() }
     }
 
     /** The bottom toolbar, plus the find row above it while replacing. */
@@ -390,7 +398,8 @@ class MainActivity : ComponentActivity() {
             changeReplaceText(null)
             pendingReplaceStep = null
         } else if (searchQuery == null && query.isEmpty()) {
-            query = searchDraft
+            // Opening from the button: the text kept from last time, else a short selection.
+            query = searchDraft.ifEmpty { searchableSelection().orEmpty() }
         }
         searchQuery = query
         jumpToMatch = !query.isNullOrEmpty()
@@ -772,3 +781,6 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 }
+
+/** Longest selection that seeds the search field; longer ones are rarely what is being looked for. */
+private const val MAX_SEED_LENGTH = 100
