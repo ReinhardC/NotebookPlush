@@ -9,6 +9,7 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import io.github.rosemoe.sora.graphics.TextRowParams
 import io.github.rosemoe.sora.lang.styling.Spans
+import io.github.rosemoe.sora.widget.component.Magnifier
 import io.github.rosemoe.sora.widget.layout.Layout
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import kotlin.math.max
@@ -33,6 +34,7 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
     init {
         // Equal explicit margins replace Sora's default extra half-screen below the last line.
         setVerticalExtraSpaceFactor(0f)
+        replaceComponent(Magnifier::class.java, EdgeMagnifier(this))
     }
 
     // Relay: the finger driving a selection drag, and the offset from it to the single-pointer

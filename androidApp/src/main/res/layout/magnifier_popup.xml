@@ -2,7 +2,8 @@
 <!--
   Overrides Sora Editor's magnifier_popup by resource name, keeping its view id. Clipping to the
   pill-shaped background cuts Sora's 6dp-cornered magnified image to the same pill (Android 12+;
-  earlier versions keep the image's own corners over the pill and its shadow).
+  earlier versions keep the image's own corners over the pill and its shadow). The foreground
+  brightens the magnified text slightly.
 -->
 <ImageView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -12,4 +13,5 @@
     android:background="@drawable/magnifier_background"
     android:clipToOutline="true"
     android:elevation="4dp"
+    android:foreground="@drawable/magnifier_highlight"
     tools:targetApi="s" />

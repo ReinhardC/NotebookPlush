@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A 10% white wash over the magnified text, so the magnifier reads a little brighter than the page. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <corners android:radius="35dp" />
+    <solid android:color="#1AFFFFFF" />
+</shape>
