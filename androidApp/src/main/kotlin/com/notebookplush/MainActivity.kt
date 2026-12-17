@@ -382,7 +382,8 @@ class MainActivity : ComponentActivity() {
             val count = searcher.matchedPositionCount
             val index = searcher.currentMatchedPositionIndex
             when {
-                count == 0 -> "No matches"
+                // The field also turns the query red, so a bare count says it in little space.
+                count == 0 -> "0"
                 index >= 0 -> "${index + 1}/$count"
                 else -> "$count"
             }

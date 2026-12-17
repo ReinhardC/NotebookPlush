@@ -291,7 +291,9 @@ fun App(
                         SearchField("Search", "Search text", searching, takesFocus && pendingFocus == SearchFocus.Find,
                             { pendingFocus = null }, searchQuery.orEmpty(), searchStatus, { onSearchChanged(it) },
                             { onSearchNext(false) }, { onSearchPrevious(false) }, onClose = closeSearch,
-                            ImeAction.Search, findHistory, onDeleteFindHistory, Modifier.width(searchFieldWidth)) {
+                            ImeAction.Search, findHistory, onDeleteFindHistory, Modifier.width(searchFieldWidth),
+                            // A status means a query is set; a zero count with one means nothing matched.
+                            noMatches = searchStatus.isNotEmpty() && matchCount == 0) {
                             SearchToggle("Aa", "Match case", matchCase, onMatchCaseChanged)
                             SearchToggle("ab", "Whole word", wholeWord, onWholeWordChanged, bracketed = true)
                         }
@@ -608,6 +610,8 @@ private fun SearchField(placeholder: String, description: String, open: Boolean,
     history: List<String>, onDeleteHistory: (String) -> Unit, modifier: Modifier,
     /** From the field's top to the edge its history popup stands on: the bar's, or the find tab's. */
     historyGap: Dp = FieldToBarTop,
+    /** Shows the query in the error colour, in place of spelling out "No matches" in the field. */
+    noMatches: Boolean = false,
     toggles: @Composable () -> Unit = {}) {
     val colors = MaterialTheme.colors
     val focus = remember { FocusRequester() }
@@ -661,7 +665,7 @@ private fun SearchField(placeholder: String, description: String, open: Boolean,
                     }
                 },
             singleLine = true,
-            textStyle = TextStyle(color = colors.onSurface, fontSize = 14.sp),
+            textStyle = TextStyle(color = if (noMatches) colors.error else colors.onSurface, fontSize = 14.sp),
             cursorBrush = SolidColor(colors.primary),
             keyboardOptions = KeyboardOptions(imeAction = imeAction),
             keyboardActions = KeyboardActions(onSearch = { historyOpen = false; onNext() }, onDone = { historyOpen = false; onNext() }),
