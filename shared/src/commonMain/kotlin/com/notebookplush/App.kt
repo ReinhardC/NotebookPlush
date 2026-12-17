@@ -170,6 +170,8 @@ fun App(
     onWhitespaceChanged: (Boolean) -> Unit,
     fullScreen: Boolean,
     onFullScreenChanged: (Boolean) -> Unit,
+    /** The full-screen margins: the bars' insets as the window has settled them, not mid-animation. */
+    fullScreenInsets: WindowInsets,
     tabSize: Int,
     onTabSizeChanged: (Int) -> Unit,
     automaticUpdates: Boolean,
@@ -219,10 +221,8 @@ fun App(
             }
         }
         val muted = colors.onSurface.copy(alpha = .6f)
-        // Immersive chrome draws through the cutout area. Full screen hides the status bar, so its
-        // top inset is ignored: DeX briefly reports one anyway as the floating keyboard comes or
-        // goes, which flashed a strip open above the tabs.
-        val chromeInsets = if (fullScreen) WindowInsets.navigationBars.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
+        // Immersive chrome draws through the cutout area.
+        val chromeInsets = if (fullScreen) fullScreenInsets
             else WindowInsets.systemBars.union(WindowInsets.displayCutout).union(WindowInsets.waterfall)
         val density = LocalDensity.current
         // Docked-keyboard test: DeX's floating keyboard can report a small

@@ -29,6 +29,7 @@ import com.notebookplush.storage.WorkspaceSession
 import com.notebookplush.update.UpdatesDialog
 import com.notebookplush.update.UpdatesViewModel
 import com.notebookplush.ui.ImmersiveSystemBars
+import com.notebookplush.ui.settledBarInsets
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
@@ -141,6 +142,7 @@ class MainActivity : ComponentActivity() {
                 onIndentGuidesChanged = { setDisplaySettings(it, showWhitespace) },
                 onWhitespaceChanged = { setDisplaySettings(showIndentGuides, it) },
                 fullScreen = fullScreen, onFullScreenChanged = { setFullScreen(it) },
+                fullScreenInsets = settledBarInsets(window),
                 tabSize = tabSize, onTabSizeChanged = { setTabSize(it) },
                 automaticUpdates = automaticUpdates, onAutomaticUpdatesChanged = { updates.setAutomaticChecks(it) },
                 updateCheckReady = updateState.initialized && !updateState.busy,
