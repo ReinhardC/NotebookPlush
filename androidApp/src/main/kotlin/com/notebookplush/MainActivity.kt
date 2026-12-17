@@ -142,7 +142,7 @@ class MainActivity : ComponentActivity() {
                 onIndentGuidesChanged = { setDisplaySettings(it, showWhitespace) },
                 onWhitespaceChanged = { setDisplaySettings(showIndentGuides, it) },
                 fullScreen = fullScreen, onFullScreenChanged = { setFullScreen(it) },
-                fullScreenInsets = settledBarInsets(),
+                fullScreenInsets = settledBarInsets(window),
                 tabSize = tabSize, onTabSizeChanged = { setTabSize(it) },
                 automaticUpdates = automaticUpdates, onAutomaticUpdatesChanged = { updates.setAutomaticChecks(it) },
                 updateCheckReady = updateState.initialized && !updateState.busy,

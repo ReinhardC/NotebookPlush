@@ -1,13 +1,17 @@
 package com.notebookplush.ui
 
 import android.os.Build
+import android.view.View
 import android.view.Window
+import android.view.WindowInsetsAnimation
 import android.view.WindowInsetsController
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.ViewCompat
@@ -41,20 +45,49 @@ internal fun ImmersiveSystemBars(window: Window) {
 }
 
 /**
- * The status and navigation bars' insets as the window last settled them.
+ * The status and navigation bars' insets for full screen, held still while the system animates
+ * any insets.
  *
- * Compose moves every inset along with a keyboard animation, using the in-between values the
- * system sends. In DeX those briefly include a status bar even while full screen hides it, so a
- * strip flashed open above the tabs whenever the floating keyboard came or went. The window's
- * own insets only change once things settle; Compose's are read just to recompose when they move.
+ * In DeX, the floating keyboard coming or going briefly reports a status bar even though full
+ * screen hides it, and a strip flashed open above the tabs. Whatever the window reports during
+ * an inset animation is ignored; the margins catch up once the animation ends. Compose's insets
+ * are read only to recompose when they move.
  */
 @Composable
-internal fun settledBarInsets(): WindowInsets {
+internal fun settledBarInsets(window: Window): WindowInsets {
+    val animating = insetsAnimating(window)
     val density = LocalDensity.current
     WindowInsets.statusBars.getTop(density)
     WindowInsets.navigationBars.getBottom(density)
+    val held = remember { arrayOfNulls<WindowInsets>(1) }
+    held[0]?.let { if (animating) return it }
     val bars = ViewCompat.getRootWindowInsets(LocalView.current)
         ?.getInsets(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.navigationBars())
-        ?: return WindowInsets(0)
-    return WindowInsets(bars.left, bars.top, bars.right, bars.bottom)
+    return (if (bars == null) WindowInsets(0) else WindowInsets(bars.left, bars.top, bars.right, bars.bottom))
+        .also { held[0] = it }
+}
+
+/**
+ * Whether the system is animating any insets (keyboard, bars), from Android 11's animation
+ * callbacks. They are set on the content frame, above Compose's own view, and pass every
+ * animation on down so Compose still sees them.
+ */
+@Composable
+private fun insetsAnimating(window: Window): Boolean {
+    val running = remember { mutableStateListOf<Any>() }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) DisposableEffect(window) {
+        val content = window.decorView.findViewById<View>(android.R.id.content)
+        content.setWindowInsetsAnimationCallback(
+            object : WindowInsetsAnimation.Callback(WindowInsetsAnimation.Callback.DISPATCH_MODE_CONTINUE_ON_SUBTREE) {
+                // From onPrepare: the window may report the end state before the animation starts.
+                override fun onPrepare(animation: WindowInsetsAnimation) { running += animation }
+                override fun onProgress(insets: android.view.WindowInsets, animations: List<WindowInsetsAnimation>) = insets
+                override fun onEnd(animation: WindowInsetsAnimation) { running -= animation }
+            })
+        onDispose {
+            content.setWindowInsetsAnimationCallback(null)
+            running.clear()
+        }
+    }
+    return running.isNotEmpty()
 }
