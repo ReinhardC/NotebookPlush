@@ -1,15 +1,18 @@
 package com.notebookplush
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.KeyEvent
 import android.provider.OpenableColumns
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -25,9 +28,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.notebookplush.model.Document
+import com.notebookplush.model.ImageAccess
+import com.notebookplush.model.LocalImages
 import com.notebookplush.model.PreviewMode
 import com.notebookplush.model.Workspace
 import com.notebookplush.model.isMarkdownFile
+import com.notebookplush.storage.DocumentFolder
 import com.notebookplush.storage.WorkspaceSession
 import com.notebookplush.update.UpdatesDialog
 import com.notebookplush.update.UpdatesViewModel
@@ -41,6 +47,7 @@ import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.EditorSearcher
 import io.github.rosemoe.sora.widget.InsetCodeEditor
 import io.github.rosemoe.sora.widget.subscribeAlways
+import java.io.File
 
 class MainActivity : ComponentActivity() {
     private val handler = Handler(Looper.getMainLooper())
@@ -69,6 +76,10 @@ class MainActivity : ComponentActivity() {
     private var tabSize by mutableStateOf(2)
     /** For Markdown tabs: source only, source with the rendered preview, or the preview alone. */
     private var previewMode by mutableStateOf(PreviewMode.Split)
+    /** Whether the app may read shared storage, for the preview's pictures; looked up again on every return to the app. */
+    private var filesAccess by mutableStateOf(false)
+    /** "Not now" to the preview's request for that access. */
+    private var imagesDeclined by mutableStateOf(false)
     /** Null while the search bar is closed. */
     private var searchQuery by mutableStateOf<String?>(null)
     private var searchStatus by mutableStateOf("")
@@ -119,6 +130,11 @@ class MainActivity : ComponentActivity() {
         exportDocument = null
     }
 
+    /** Android 10 and earlier grant storage access in a dialog; later versions on a settings page. */
+    private val storagePermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        filesAccess = DocumentFolder.hasAccess(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         viewIntentHandled = savedInstanceState?.getBoolean("viewIntentHandled") ?: false
@@ -135,6 +151,7 @@ class MainActivity : ComponentActivity() {
         getSharedPreferences("notebook", MODE_PRIVATE).let { prefs ->
             previewMode = prefs.getString("previewMode", null)
                 ?.let { saved -> PreviewMode.entries.firstOrNull { it.name == saved } } ?: PreviewMode.Split
+            imagesDeclined = prefs.getBoolean("imagesDeclined", false)
             matchCase = prefs.getBoolean("matchCase", false)
             wholeWord = prefs.getBoolean("wholeWord", false)
             findHistory = SearchHistory.decode(prefs.getString("findHistory", null))
@@ -148,6 +165,13 @@ class MainActivity : ComponentActivity() {
             if (fullScreen) ImmersiveSystemBars(window)
             val updateState by updates.state.collectAsState()
             val automaticUpdates by updates.automaticChecks.collectAsState()
+            // Only a Markdown tab with its preview up has pictures to find.
+            val active = workspace.active
+            val previewing = active.isMarkdown && previewMode != PreviewMode.Off
+            val activeFile = remember(active.sourceUri, previewing) {
+                if (previewing) active.sourceUri?.let { DocumentFolder.candidate(this, Uri.parse(it)) } else null
+            }
+            val localImages = remember(activeFile, filesAccess, imagesDeclined) { localImages(activeFile) }
             App(
                 workspace = workspace, saveStatus = saveStatus, position = position,
                 canUndo = canUndo, canRedo = canRedo, wordWrap = wordWrap,
@@ -160,6 +184,8 @@ class MainActivity : ComponentActivity() {
                 updateCheckReady = updateState.initialized && !updateState.busy,
                 onCheckUpdates = { updates.check() },
                 previewMode = previewMode, onPreviewModeChanged = { setPreviewMode(it) },
+                localImages = localImages, onAllowLocalImages = { allowLocalImages() },
+                onDeclineLocalImages = { declineLocalImages() },
                 onUndo = { activeEditor()?.undo(); refreshEditorState() },
                 onRedo = { activeEditor()?.redo(); refreshEditorState() },
                 onWrapChanged = { setWordWrap(it) },
@@ -370,6 +396,46 @@ class MainActivity : ComponentActivity() {
     /** Search works on the source, so its shortcuts bring the editor back beside a full Markdown preview. */
     private fun showSource() {
         if (previewMode == PreviewMode.Full && workspace.active.isMarkdown) setPreviewMode(PreviewMode.Split)
+    }
+
+    /**
+     * What the preview can show of the pictures beside the document at [document], the place
+     * its link suggests. Paths resolve against that folder once the app has access to shared
+     * storage and the document is found there.
+     */
+    private fun localImages(document: File?): LocalImages {
+        val folder = document?.takeIf { filesAccess && it.isFile }?.parentFile
+        val access = when {
+            folder != null -> ImageAccess.Granted
+            filesAccess || document == null -> ImageAccess.FolderUnknown
+            imagesDeclined -> ImageAccess.Declined
+            else -> ImageAccess.Ask
+        }
+        return LocalImages(access) { path ->
+            (if (path.startsWith("/")) File(path) else folder?.let { File(it, path) })?.takeIf { it.isFile && it.canRead() }
+        }
+    }
+
+    /** Opens the system's page for this app's access to all files; the answer is read in [onResume]. */
+    internal fun allowLocalImages() {
+        saveImagesDeclined(false)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            storagePermission.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+            return
+        }
+        runCatching {
+            startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
+        }.recoverCatching {
+            // Some devices only have the list of all apps.
+            startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+        }.onFailure { Toast.makeText(this, "This device has no setting for file access", Toast.LENGTH_LONG).show() }
+    }
+
+    internal fun declineLocalImages() = saveImagesDeclined(true)
+
+    private fun saveImagesDeclined(declined: Boolean) {
+        imagesDeclined = declined
+        getSharedPreferences("notebook", MODE_PRIVATE).edit().putBoolean("imagesDeclined", declined).apply()
     }
 
     internal fun setTabSize(size: Int) {
@@ -811,6 +877,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        filesAccess = DocumentFolder.hasAccess(this)
     }
 
     override fun onPause() {

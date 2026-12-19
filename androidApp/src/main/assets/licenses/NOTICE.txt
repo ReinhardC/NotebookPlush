@@ -20,4 +20,20 @@ Copyright JetBrains s.r.o.
 License: Apache License 2.0
 Source: https://github.com/JetBrains/markdown
 
+Coil 3.6.3 (image loading for the Markdown preview)
+Copyright Coil Contributors
+License: Apache License 2.0
+Source: https://github.com/coil-kt/coil
+Artifacts: io.coil-kt.coil3:coil-compose, io.coil-kt.coil3:coil-svg and io.coil-kt.coil3:coil-network-okhttp
+
+OkHttp 4.12.0 and Okio 3.18.1 (network and file access behind Coil)
+Copyright Square, Inc.
+License: Apache License 2.0
+Source: https://github.com/square/okhttp and https://github.com/square/okio
+
+AndroidSVG 1.4 (SVG rendering behind Coil)
+Copyright Paul LeBeau, Cave Rock Software Ltd.
+License: Apache License 2.0
+Source: https://github.com/BigBadaboom/androidsvg
+
 Full license texts are alongside this notice and in the project third-party directory.

@@ -28,6 +28,9 @@ kotlin {
             implementation(libs.compose.resources)
             implementation(libs.markdown.renderer)
             implementation(libs.markdown.renderer.m2)
+            implementation(libs.coil.compose)
+            implementation(libs.coil.svg)
+            implementation(libs.coil.network.okhttp)
         }
     }
 }

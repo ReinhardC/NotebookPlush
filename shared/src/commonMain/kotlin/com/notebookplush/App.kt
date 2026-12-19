@@ -64,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notebookplush.model.Document
+import com.notebookplush.model.LocalImages
 import com.notebookplush.model.PreviewMode
 import com.notebookplush.model.Workspace
 import com.notebookplush.resources.Res
@@ -192,6 +193,10 @@ fun App(
     /** Shared by every Markdown tab; other tabs show only the editor. */
     previewMode: PreviewMode,
     onPreviewModeChanged: (PreviewMode) -> Unit,
+    /** Pictures stored beside the active Markdown file, and the answers to the preview's request to read them. */
+    localImages: LocalImages = LocalImages.None,
+    onAllowLocalImages: () -> Unit = {},
+    onDeclineLocalImages: () -> Unit = {},
     closing: List<Document>? = null,
     onCancelClose: () -> Unit = {},
     onConfirmClose: () -> Unit = {},
@@ -265,7 +270,8 @@ fun App(
                     tabSize, onTabSizeChanged, automaticUpdates, onAutomaticUpdatesChanged,
                     updateCheckReady, onCheckUpdates, showLogo, onShowLogoChanged)
                 else EditorWithPreview(preview, workspace.active.text,
-                    if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, editor)
+                    if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark,
+                    localImages, onAllowLocalImages, onDeclineLocalImages, editor)
                 FileBar(workspace,
                     onNew = { showingSettings = false; onNew() },
                     onSelect = { showingSettings = false; onSelect(it) },
@@ -466,6 +472,7 @@ private enum class Pane { Editor, Preview, Divider }
  */
 @Composable
 private fun EditorWithPreview(mode: PreviewMode, text: String, bottomBars: Dp, dark: Boolean,
+    images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit,
     editor: @Composable (Modifier, Boolean, Boolean) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val stacked = mode == PreviewMode.Split && maxWidth < SideBySideMinWidth
@@ -474,7 +481,7 @@ private fun EditorWithPreview(mode: PreviewMode, text: String, bottomBars: Dp, d
             if (mode != PreviewMode.Off) MarkdownPreview(text,
                 // Stacked, the editor above already clears the file bar and the logo.
                 topInset = if (stacked) 16.dp else PageInset, bottomInset = PageInset - ToolbarHeight + bottomBars,
-                Modifier.layoutId(Pane.Preview))
+                images, onAllowImages, onDeclineImages, Modifier.layoutId(Pane.Preview))
             if (mode == PreviewMode.Split) Box(Modifier.layoutId(Pane.Divider)
                 .background(lerp(MaterialTheme.colors.surface, MaterialTheme.colors.onSurface, .18f)))
         }, Modifier.fillMaxSize()) { measurables, constraints ->

@@ -3,10 +3,22 @@ package com.notebookplush.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.MaterialTheme
+import androidx.compose.material.Text
+import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -27,6 +39,11 @@ import com.mikepenz.markdown.m2.markdownTypography
 import com.mikepenz.markdown.model.markdownAnimations
 import com.mikepenz.markdown.model.markdownPadding
 import com.mikepenz.markdown.model.rememberMarkdownState
+import com.notebookplush.model.ImageAccess
+import com.notebookplush.model.LocalImages
+import com.notebookplush.model.hasLocalImages
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Widest the rendered text runs; a wider pane centers it. */
 private val ReadingWidth = 720.dp
@@ -35,11 +52,17 @@ private val SideMargin = 20.dp
 /**
  * The rendered form of a Markdown file, redrawn as [text] changes. [topInset] and [bottomInset]
  * are scrolling margins: the pane itself reaches under the translucent bars drawn over it.
- * Images are not loaded; everything else is GitHub-flavored Markdown.
+ * It is GitHub-flavored Markdown, with pictures from the web, from the document itself, and
+ * through [images] from the device. When the document shows pictures from the device that
+ * cannot be read, a notice above the text says why and offers [onAllowImages].
  */
 @Composable
-internal fun MarkdownPreview(text: String, topInset: Dp, bottomInset: Dp, modifier: Modifier = Modifier) {
+internal fun MarkdownPreview(text: String, topInset: Dp, bottomInset: Dp, images: LocalImages,
+    onAllowImages: () -> Unit, onDeclineImages: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colors
+    val pictures = rememberPreviewImages(images)
+    val wantsLocalImages by produceState(false, text) { value = withContext(Dispatchers.Default) { hasLocalImages(text) } }
+    val notice = images.access.takeIf { wantsLocalImages && it != ImageAccess.Granted }
     // Parsing runs off the main thread; the last rendering stays up until the next is ready.
     val state = rememberMarkdownState(text, retainState = true)
     val body = TextStyle(color = colors.onSurface, fontSize = 15.sp, lineHeight = 22.sp)
@@ -47,9 +70,14 @@ internal fun MarkdownPreview(text: String, topInset: Dp, bottomInset: Dp, modifi
     BoxWithConstraints(modifier.background(colors.surface).semantics { contentDescription = "Markdown preview" }) {
         val side = maxOf(SideMargin, (maxWidth - ReadingWidth) / 2)
         // Task-list checkboxes take Material's secondary color, which this app leaves at its default.
-        MaterialTheme(colors = colors.copy(secondary = colors.primary)) {
+        MaterialTheme(colors = colors.copy(secondary = colors.primary)) { Column(Modifier.fillMaxSize()) {
+            if (notice != null) {
+                Spacer(Modifier.height(topInset))
+                ImageNotice(notice, onAllowImages, onDeclineImages, Modifier.padding(horizontal = side))
+            }
             Markdown(
                 markdownState = state,
+                imageTransformer = pictures,
                 colors = markdownColor(
                     text = colors.onSurface,
                     codeBackground = colors.onSurface.copy(alpha = .07f),
@@ -67,18 +95,44 @@ internal fun MarkdownPreview(text: String, topInset: Dp, bottomInset: Dp, modifi
                     textLink = TextLinkStyles(SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline)),
                     alertTitle = body.copy(fontWeight = FontWeight.Bold),
                 ),
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 padding = markdownPadding(block = 6.dp),
-                // The default size animation is for images arriving; here it would clip text
-                // to its old bounds whenever the pane is resized or a paragraph is retyped.
+                // The default size animation would clip text to its old bounds whenever the
+                // pane is resized or a paragraph is retyped.
                 animations = markdownAnimations(animateTextSize = { this }),
                 success = { parsed, components, fill ->
                     LazyMarkdownSuccess(parsed, components, fill,
-                        PaddingValues(start = side, end = side, top = topInset, bottom = bottomInset))
+                        PaddingValues(start = side, end = side, top = if (notice != null) 12.dp else topInset, bottom = bottomInset))
                 },
                 loading = { Box(it) },
                 error = { Box(it) },
             )
+        } }
+    }
+}
+
+/** Why the pictures beside the document are missing, and for [ImageAccess.Ask] and [ImageAccess.Declined] the way to get them. */
+@Composable
+private fun ImageNotice(state: ImageAccess, onAllow: () -> Unit, onDecline: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colors
+    val words = TextStyle(color = colors.onSurface.copy(alpha = .8f), fontSize = 13.sp, lineHeight = 18.sp)
+    Column(modifier.fillMaxWidth().background(colors.onSurface.copy(alpha = .06f), RoundedCornerShape(10.dp))
+        .padding(start = 14.dp, end = 6.dp, top = if (state == ImageAccess.Ask) 12.dp else 2.dp, bottom = 2.dp)) {
+        when (state) {
+            ImageAccess.Ask -> {
+                Text("This file shows images stored beside it. To display them, NotebookPlush needs access to the files on this device.",
+                    Modifier.padding(end = 8.dp), style = words)
+                Row(Modifier.align(Alignment.End)) {
+                    TextButton(onClick = onDecline) { Text("Not now", color = colors.onSurface.copy(alpha = .7f)) }
+                    TextButton(onClick = onAllow) { Text("Allow access") }
+                }
+            }
+            ImageAccess.Declined -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Images beside this file are hidden.", Modifier.weight(1f), style = words)
+                TextButton(onClick = onAllow) { Text("Allow access") }
+            }
+            else -> Text("Images beside this file can't be shown, because its folder isn't known. " +
+                "Open it from device storage to see them.", Modifier.padding(top = 8.dp, end = 8.dp, bottom = 8.dp), style = words)
         }
     }
 }
