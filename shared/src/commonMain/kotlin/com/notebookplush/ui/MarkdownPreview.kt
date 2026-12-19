@@ -20,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -38,6 +39,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mikepenz.markdown.compose.LazyMarkdownSuccess
+import com.mikepenz.markdown.compose.components.markdownComponents
+import com.mikepenz.markdown.m2.elements.MarkdownCheckBox
 import com.mikepenz.markdown.m2.Markdown
 import com.mikepenz.markdown.m2.markdownColor
 import com.mikepenz.markdown.m2.markdownTypography
@@ -59,8 +62,9 @@ private val SideMargin = 20.dp
  * are scrolling margins: the pane itself reaches under the translucent bars drawn over it.
  * It is GitHub-flavored Markdown, with pictures from the web, from the document itself, and
  * through [images] from the device. When the document shows pictures from the device that
- * cannot be read, a notice above the text says why and offers [onAllowImages]. A picture can
- * be pinched out of the text to zoom it, until another [document] takes the pane.
+ * cannot be read, a notice above the text says why and offers [onAllowImages]. Tables show all
+ * their columns, drawn smaller where they must be. A picture or a table can be pinched out of
+ * the text to zoom it, until another [document] takes the pane.
  */
 @Composable
 internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomInset: Dp, images: LocalImages,
@@ -73,6 +77,12 @@ internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomI
     val notice = images.access.takeIf { wantsLocalImages && it != ImageAccess.Granted }
     // Parsing runs off the main thread; the last rendering stays up until the next is ready.
     val state = rememberMarkdownState(text, retainState = true)
+    val components = remember(zoom) {
+        markdownComponents(
+            checkbox = { MarkdownCheckBox(it.content, it.node, it.typography.text) },
+            table = { PreviewTable(it.content, it.node, it.typography.table, zoom) },
+        )
+    }
     val body = TextStyle(color = colors.onSurface, fontSize = 15.sp, lineHeight = 22.sp)
     fun heading(size: Int) = body.copy(fontSize = size.sp, lineHeight = (size * 1.3f).sp, fontWeight = FontWeight.SemiBold)
     BoxWithConstraints(modifier.background(colors.surface).semantics { contentDescription = "Markdown preview" }
@@ -92,6 +102,7 @@ internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomI
             Markdown(
                 markdownState = state,
                 imageTransformer = pictures,
+                components = components,
                 colors = markdownColor(
                     text = colors.onSurface,
                     codeBackground = colors.onSurface.copy(alpha = .07f),
@@ -108,6 +119,7 @@ internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomI
                     quote = body.copy(fontStyle = FontStyle.Italic, color = colors.onSurface.copy(alpha = .75f)),
                     textLink = TextLinkStyles(SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline)),
                     alertTitle = body.copy(fontWeight = FontWeight.Bold),
+                    table = body.copy(fontSize = 14.sp, lineHeight = 20.sp),
                 ),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 padding = markdownPadding(block = 6.dp),
@@ -122,7 +134,7 @@ internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomI
                 error = { Box(it) },
             )
         } }
-        ZoomedImage(zoom)
+        ZoomedImage(zoom, topInset)
     }
 }
 

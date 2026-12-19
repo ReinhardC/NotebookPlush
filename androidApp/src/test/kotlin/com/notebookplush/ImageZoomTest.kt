@@ -35,15 +35,22 @@ class ImageZoomTest {
         assertEquals(4f, range.most, 0f)
     }
 
-    @Test fun theLiftingPinchMustGrowThePictureAndALaterOneMustClearlyShrinkIt() {
-        val range = zoomRange(fit = .5f, detail = 1f)
-        assertEquals(1.1f, range.closesBelow(opened = false), 0f)
-        assertEquals(.425f, range.closesBelow(opened = true), 1e-6f)
+    @Test fun aPhotoZoomsToItsOwnPixelsOnADoubleTap() {
+        // 2400 pixels shown across 1080: its pixels are a clear step up from its size in the text.
+        assertEquals(2400f / 1080f, zoomRange(fit = 1.1f, detail = 2400f / 1080f).near, 0f)
     }
 
-    @Test fun aPictureThatFitsIsCenteredAndALargerOneCoversThePane() {
-        // The pane runs from 100 to 500.
-        assertEquals(200f, restingEdge(edge = -40f, length = 200f, paneStart = 100f, paneLength = 400f), 0f)
+    @Test fun theLiftingPinchMustGrowThePictureAndALaterOneSmallerThanItRestsPutsItBack() {
+        val range = zoomRange(fit = .5f, detail = 1f)
+        assertEquals(1.1f, range.closesBelow(opened = false), 0f)
+        assertEquals(.485f, range.closesBelow(opened = true), 1e-6f)
+    }
+
+    @Test fun aPictureThatFitsStaysWhereItIsPutAndALargerOneCoversThePane() {
+        // The pane runs from 100 to 500. A picture 200 long may lie anywhere from 100 to 300.
+        assertEquals(180f, restingEdge(edge = 180f, length = 200f, paneStart = 100f, paneLength = 400f), 0f)
+        assertEquals(100f, restingEdge(edge = -40f, length = 200f, paneStart = 100f, paneLength = 400f), 0f)
+        assertEquals(300f, restingEdge(edge = 350f, length = 200f, paneStart = 100f, paneLength = 400f), 0f)
         assertEquals(100f, restingEdge(edge = 130f, length = 400f, paneStart = 100f, paneLength = 400f), 0f)
         // 1000 long: its edge may lie anywhere from -500 to 100.
         assertEquals(-200f, restingEdge(edge = -200f, length = 1000f, paneStart = 100f, paneLength = 400f), 0f)

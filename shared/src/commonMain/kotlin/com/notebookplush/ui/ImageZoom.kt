@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -15,7 +16,11 @@ import androidx.compose.foundation.gestures.calculateCentroidSize
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -26,14 +31,24 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
@@ -44,8 +59,11 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
@@ -58,8 +76,13 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-/** A picture in the text that can be lifted out of it: what draws it, and where it is laid out. */
-internal class ZoomSource(val painter: Painter) {
+/**
+ * Something in the text that can be lifted out of it, a picture or a table: how to draw it at
+ * a size, and where it is laid out. [detail] is the scale, counted from its size in the text,
+ * at which all its detail shows. One that is [tied] draws what the text itself drew, and
+ * cannot stay up once that is gone.
+ */
+internal class ZoomSource(val tied: Boolean, val detail: (shown: Size) -> Float, val draw: DrawScope.(Size) -> Unit) {
     var place: LayoutCoordinates? = null
 }
 
@@ -71,10 +94,10 @@ internal fun rememberImageZoom(): ImageZoom {
 }
 
 /**
- * Pinch-zoom for the preview's pictures. A pinch that begins on a picture lifts it out of the
- * text: it grows under the fingers, and let go larger than it was it stays up, over a veil that
- * covers the pane, to be pinched and dragged about. Pinching it back to its size, a tap beside
- * it, or Back returns it to its place.
+ * Pinch-zoom for the preview's pictures and tables. A pinch that begins on one lifts it out of
+ * the text: it grows under the fingers, and let go larger than it was it stays up, over a veil
+ * that covers the pane, to be pinched and dragged about. Pinching it smaller again, the close
+ * button, a tap beside it, or Back returns it to its place.
  *
  * All positions are in the pane's coordinates, in pixels.
  */
@@ -113,16 +136,46 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
 
     /** Makes a loaded picture in the text one that can be lifted, and leaves its place empty while it is. */
     @Composable
-    fun source(painter: Painter): Modifier {
-        val source = remember(painter) { ZoomSource(painter) }
+    fun picture(painter: Painter): Modifier {
+        val source = remember(painter) {
+            ZoomSource(tied = false,
+                detail = { shown -> painter.intrinsicSize.takeIf { it.isSpecified && it.width > 0f }?.let { it.width / shown.width } ?: 1f },
+                draw = { size -> with(painter) { draw(size) } })
+        }
+        return place(source).drawWithContent { if (lifted !== source) drawContent() }
+    }
+
+    /**
+     * Makes whatever the modifier is on one that can be lifted, a table for one. Its drawing is
+     * kept as it is made and drawn again larger, so text in it stays sharp at any size.
+     */
+    @Composable
+    fun drawn(detail: () -> Float): Modifier {
+        val layer = rememberGraphicsLayer()
+        val source = remember(layer) {
+            ZoomSource(tied = true, detail = { detail() }, draw = { size ->
+                val made = layer.size
+                if (!layer.isReleased && made.width > 0 && made.height > 0) {
+                    scale(size.width / made.width, size.height / made.height, Offset.Zero) { drawLayer(layer) }
+                }
+            })
+        }
+        return place(source).drawWithContent {
+            layer.record { this@drawWithContent.drawContent() }
+            if (lifted !== source) drawLayer(layer)
+        }
+    }
+
+    @Composable
+    private fun place(source: ZoomSource): Modifier {
         DisposableEffect(source) {
             sources += source
-            onDispose { sources -= source }
+            onDispose {
+                sources -= source
+                if (source.tied && lifted === source) dismiss()
+            }
         }
-        return remember(source) {
-            Modifier.onGloballyPositioned { source.place = it; if (lifted === source) rehome(source) }
-                .drawWithContent { if (lifted !== source) drawContent() }
-        }
+        return Modifier.onGloballyPositioned { source.place = it; if (lifted === source) rehome(source) }
     }
 
     fun sourceAt(point: Offset): ZoomSource? {
@@ -156,8 +209,8 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
         val source = lifted ?: return
         // In a pane too short to leave room between its bars, the range stays as it was.
         val room = view.takeIf { it.width >= 1f && it.height >= 1f } ?: return
-        val pixels = source.painter.intrinsicSize.takeIf { it.isSpecified && it.width > 0f }?.width ?: home.width
-        range = zoomRange(fit = minOf(room.width / home.width, room.height / home.height), detail = pixels / home.width)
+        val detail = source.detail(home.size).takeIf { it.isFinite() && it > 0f } ?: 1f
+        range = zoomRange(fit = minOf(room.width / home.width, room.height / home.height), detail = detail)
     }
 
     private fun resting(corner: Offset, scale: Float) = Offset(
@@ -165,7 +218,7 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
         restingEdge(corner.y, home.height * scale, view.top, view.height))
 
     private fun veilAt(scale: Float): Float {
-        val gone = if (opened) range.closesBelow(true) else 1f
+        val gone = if (opened) range.rest * .75f else 1f
         val whole = if (opened) range.rest else range.closesBelow(false)
         return ((scale - gone) / (whole - gone)).coerceIn(0f, 1f)
     }
@@ -183,7 +236,7 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
         veil = veilAt(next)
     }
 
-    /** A step of a one-finger drag, which stops at the picture's edges. */
+    /** A step of a one-finger drag, which stops where the picture may no longer rest. */
     fun drag(by: Offset) {
         if (lifted == null) return
         hold()
@@ -363,14 +416,31 @@ private fun Modifier.zoomGestures(zoom: ImageZoom): Modifier = pointerInput(zoom
     }
 }
 
-/** The lifted picture, drawn over the whole pane it is placed in. Nothing while no picture is up. */
+/**
+ * The lifted picture, drawn over the whole pane it is placed in, with a button to put it back
+ * in the corner, [top] below the pane's edge to clear the bar there. Nothing while no picture is up.
+ */
 @Composable
-internal fun ZoomedImage(zoom: ImageZoom, modifier: Modifier = Modifier) {
-    val source = zoom.lifted ?: return
-    val ground = MaterialTheme.colors.surface
+internal fun ZoomedImage(zoom: ImageZoom, top: Dp, modifier: Modifier = Modifier) {
+    if (zoom.lifted == null) return
+    val colors = MaterialTheme.colors
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None)) { zoom.close() }
-    Canvas(modifier.fillMaxSize().clipToBounds().semantics { contentDescription = "Zoomed image" }.zoomGestures(zoom)) {
-        drawRect(ground, alpha = zoom.veil)
-        translate(zoom.corner.x, zoom.corner.y) { with(source.painter) { draw(zoom.home.size * zoom.scale) } }
+    Box(modifier.fillMaxSize().clipToBounds()) {
+        Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Zoomed view" }.zoomGestures(zoom)) {
+            val source = zoom.lifted ?: return@Canvas
+            drawRect(colors.surface, alpha = zoom.veil)
+            translate(zoom.corner.x, zoom.corner.y) { source.draw(this, zoom.home.size * zoom.scale) }
+        }
+        // A 48 dp target around a 36 dp disc, which comes and goes with the veil.
+        Canvas(Modifier.align(Alignment.TopEnd).padding(top = (top - 6.dp).coerceAtLeast(0.dp), end = 4.dp).size(48.dp)
+            .graphicsLayer { alpha = zoom.veil }.clip(CircleShape)
+            .clickable(onClickLabel = "Close", role = Role.Button) { zoom.close() }
+            .semantics { contentDescription = "Close zoomed view" }) {
+            drawCircle(lerp(colors.surface, colors.onSurface, .14f), 18.dp.toPx(), alpha = .94f)
+            val arm = 6.dp.toPx()
+            val ink = colors.onSurface.copy(alpha = .8f)
+            drawLine(ink, center - Offset(arm, arm), center + Offset(arm, arm), 2.dp.toPx(), StrokeCap.Round)
+            drawLine(ink, center + Offset(-arm, arm), center + Offset(arm, -arm), 2.dp.toPx(), StrokeCap.Round)
+        }
     }
 }

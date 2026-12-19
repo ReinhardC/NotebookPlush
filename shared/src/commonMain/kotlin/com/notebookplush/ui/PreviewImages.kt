@@ -109,7 +109,7 @@ private class PreviewImages(
         // A wider parent narrows the width, and the height follows it.
         val fitted = if (size.isSpecified) Modifier.width(size.width.dp).aspectRatio(size.width / size.height) else Modifier
         val picture = remember(painter, shown) { Sized(painter, shown) }
-        return ImageData(picture, if (loaded.value) fitted.then(zoom.source(picture)) else fitted)
+        return ImageData(picture, if (loaded.value) fitted.then(zoom.picture(picture)) else fitted)
     }
 
     /** For the renderer, which thinks in screen pixels: the size that lays out as the picture's size in dp. */
