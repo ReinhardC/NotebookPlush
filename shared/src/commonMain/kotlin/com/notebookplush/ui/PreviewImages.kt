@@ -87,6 +87,7 @@ private class PreviewImages(
         // when it changes.
         val shown = remember(request) { mutableStateOf(Size.Unspecified) }
         val loaded = remember(request) { mutableStateOf(false) }
+        val sharp = remember(request) { mutableStateOf(false) }
         val painter = rememberAsyncImagePainter(request, loader, transform = { state ->
             val next = when (state) {
                 is State.Success -> (state.result.image as? DrawnAtDensity)
@@ -98,6 +99,7 @@ private class PreviewImages(
             val drawn = next.painter?.intrinsicSize?.takeIf { it.isSpecified && it.width > 0f && it.height > 0f }
             val vector = (state as? State.Success)?.result?.image is DrawnAtDensity
             loaded.value = state is State.Success
+            sharp.value = vector
             shown.value = when {
                 drawn == null -> Size.Unspecified
                 vector -> drawn / density
@@ -109,7 +111,7 @@ private class PreviewImages(
         // A wider parent narrows the width, and the height follows it.
         val fitted = if (size.isSpecified) Modifier.width(size.width.dp).aspectRatio(size.width / size.height) else Modifier
         val picture = remember(painter, shown) { Sized(painter, shown) }
-        return ImageData(picture, if (loaded.value) fitted.then(zoom.picture(picture)) else fitted)
+        return ImageData(picture, if (loaded.value) fitted.then(zoom.picture(picture, sharp.value)) else fitted)
     }
 
     /** For the renderer, which thinks in screen pixels: the size that lays out as the picture's size in dp. */
@@ -147,21 +149,24 @@ private fun imageLoader(context: PlatformContext, density: Float): ImageLoader {
 }
 
 /**
- * Coil's SVG decoder, drawing at the screen's density so that vector pictures stay sharp at one
- * SVG unit to one dp. The result is wrapped to tell it from a bitmap file, whose pixels are
- * that picture's whole detail and are scaled up instead.
+ * Coil's SVG decoder, kept from turning the picture into a bitmap: it stays the shapes and
+ * text it was drawn from, sharp at any size. It is measured at the screen's density, one SVG
+ * unit to one dp, and wrapped to tell it from a bitmap file, which is measured by its pixels.
  */
 private class SvgAtDensity(private val density: Float) : Decoder.Factory {
     @OptIn(ExperimentalCoilApi::class)
-    private val svg = SvgDecoder.Factory(density = { density })
+    private val svg = SvgDecoder.Factory(density = { density }, renderToBitmap = false)
 
     override fun create(result: SourceFetchResult, options: Options, imageLoader: ImageLoader): Decoder? {
         val decoder = svg.create(result, options, imageLoader) ?: return null
-        return Decoder { decoder.decode()?.let { DecodeResult(DrawnAtDensity(it.image), it.isSampled) } }
+        return Decoder { decoder.decode()?.let { DecodeResult(DrawnAtDensity(it.image.recorded()), isSampled = false) } }
     }
 }
 
 private class DrawnAtDensity(val drawn: Image) : Image by drawn
+
+/** A decoded vector picture in a form that draws at its own size, to be scaled by whoever draws it. */
+internal expect fun Image.recorded(): Image
 
 /**
  * Stands in for a picture: an empty frame while it loads, a struck-through one when it cannot

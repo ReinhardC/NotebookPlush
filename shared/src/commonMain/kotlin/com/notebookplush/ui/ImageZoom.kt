@@ -79,10 +79,12 @@ import kotlin.math.abs
 /**
  * Something in the text that can be lifted out of it, a picture or a table: how to draw it at
  * a size, and where it is laid out. [detail] is the scale, counted from its size in the text,
- * at which all its detail shows. One that is [tied] draws what the text itself drew, and
- * cannot stay up once that is gone.
+ * at which all its detail shows, unless it is [sharp] at any size and that is only the size
+ * it was made for. One that is [tied] draws what the text itself drew, and cannot stay up
+ * once that is gone.
  */
-internal class ZoomSource(val tied: Boolean, val detail: (shown: Size) -> Float, val draw: DrawScope.(Size) -> Unit) {
+internal class ZoomSource(val tied: Boolean, val sharp: Boolean, val detail: (shown: Size) -> Float,
+    val draw: DrawScope.(Size) -> Unit) {
     var place: LayoutCoordinates? = null
 }
 
@@ -134,11 +136,14 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
     private var opened = false
     private var motion: Job? = null
 
-    /** Makes a loaded picture in the text one that can be lifted, and leaves its place empty while it is. */
+    /**
+     * Makes a loaded picture in the text one that can be lifted, and leaves its place empty
+     * while it is. A [sharp] one is drawn from shapes, not pixels.
+     */
     @Composable
-    fun picture(painter: Painter): Modifier {
-        val source = remember(painter) {
-            ZoomSource(tied = false,
+    fun picture(painter: Painter, sharp: Boolean): Modifier {
+        val source = remember(painter, sharp) {
+            ZoomSource(tied = false, sharp = sharp,
                 detail = { shown -> painter.intrinsicSize.takeIf { it.isSpecified && it.width > 0f }?.let { it.width / shown.width } ?: 1f },
                 draw = { size -> with(painter) { draw(size) } })
         }
@@ -153,7 +158,7 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
     fun drawn(detail: () -> Float): Modifier {
         val layer = rememberGraphicsLayer()
         val source = remember(layer) {
-            ZoomSource(tied = true, detail = { detail() }, draw = { size ->
+            ZoomSource(tied = true, sharp = true, detail = { detail() }, draw = { size ->
                 val made = layer.size
                 if (!layer.isReleased && made.width > 0 && made.height > 0) {
                     scale(size.width / made.width, size.height / made.height, Offset.Zero) { drawLayer(layer) }
@@ -210,7 +215,7 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
         // In a pane too short to leave room between its bars, the range stays as it was.
         val room = view.takeIf { it.width >= 1f && it.height >= 1f } ?: return
         val detail = source.detail(home.size).takeIf { it.isFinite() && it > 0f } ?: 1f
-        range = zoomRange(fit = minOf(room.width / home.width, room.height / home.height), detail = detail)
+        range = zoomRange(fit = minOf(room.width / home.width, room.height / home.height), detail = detail, sharp = source.sharp)
     }
 
     private fun resting(corner: Offset, scale: Float) = Offset(

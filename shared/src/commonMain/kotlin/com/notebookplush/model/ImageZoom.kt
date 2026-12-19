@@ -16,13 +16,15 @@ data class ZoomRange(val rest: Float, val near: Float, val most: Float) {
 
 /**
  * The range for a picture, from two scales: [fit], at which the whole picture just fits the
- * pane, and [detail], at which one pixel of the picture is one pixel of the screen.
+ * pane, and [detail], at which one pixel of the picture is one pixel of the screen. For a
+ * [sharp] picture, drawn from shapes and text, [detail] is the size it was made to be seen at.
  */
-fun zoomRange(fit: Float, detail: Float): ZoomRange {
+fun zoomRange(fit: Float, detail: Float, sharp: Boolean = false): ZoomRange {
     // A picture taller than the pane rests smaller than it is in the text, so all of it shows.
     val rest = minOf(1f, fit).coerceAtLeast(.05f)
     // Past its own pixels a picture only blurs, but small ones should still be able to fill the pane.
-    val most = maxOf(4f, fit * 2, detail * 2).coerceAtMost(16f)
+    // A sharp one never blurs, and may grow to several times the size it was made for.
+    val most = maxOf(if (sharp) 8f else 4f, fit * 2, detail * if (sharp) 4 else 2).coerceAtMost(16f)
     // A double tap goes to the picture's own pixels when that is a clear step up.
     return ZoomRange(rest, (if (detail >= 1.25f) detail else rest * 2.5f).coerceIn(rest, most), most)
 }

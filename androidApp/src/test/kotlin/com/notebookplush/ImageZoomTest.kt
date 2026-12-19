@@ -14,6 +14,14 @@ class ImageZoomTest {
         assertEquals(2 * 960f / 360f, range.most, 0f)
     }
 
+    @Test fun aSharpPictureZoomsWellPastTheSizeItWasMadeFor() {
+        // The same diagram as vectors, and a table drawn at half its size.
+        assertEquals(4 * 960f / 360f, zoomRange(fit = 1.11f, detail = 960f / 360f, sharp = true).most, 0f)
+        val table = zoomRange(fit = 1.5f, detail = 2f, sharp = true)
+        assertEquals(2f, table.near, 0f)
+        assertEquals(8f, table.most, 0f)
+    }
+
     @Test fun aPictureTallerThanThePaneRestsWhereAllOfItShows() {
         val range = zoomRange(fit = .5f, detail = 1f)
         assertEquals(.5f, range.rest, 0f)

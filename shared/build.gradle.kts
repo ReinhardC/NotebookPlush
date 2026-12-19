@@ -33,6 +33,10 @@ kotlin {
             implementation(libs.coil.svg)
             implementation(libs.coil.network.okhttp)
         }
+        androidMain.dependencies {
+            // Coil brings it along, but only to run with; recording an SVG calls it directly.
+            implementation(libs.androidsvg)
+        }
     }
 }
 
