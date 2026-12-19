@@ -1,0 +1,376 @@
+package com.notebookplush.ui
+
+import androidx.compose.animation.core.AnimationState
+import androidx.compose.animation.core.DecayAnimationSpec
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.animateDecay
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.rememberSplineBasedDecay
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculateCentroidSize
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.util.lerp
+import androidx.navigationevent.NavigationEventInfo
+import androidx.navigationevent.compose.NavigationBackHandler
+import androidx.navigationevent.compose.rememberNavigationEventState
+import com.notebookplush.model.ZoomRange
+import com.notebookplush.model.restingEdge
+import com.notebookplush.model.zoomRange
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+
+/** A picture in the text that can be lifted out of it: what draws it, and where it is laid out. */
+internal class ZoomSource(val painter: Painter) {
+    var place: LayoutCoordinates? = null
+}
+
+@Composable
+internal fun rememberImageZoom(): ImageZoom {
+    val scope = rememberCoroutineScope()
+    val decay = rememberSplineBasedDecay<Offset>()
+    return remember(scope, decay) { ImageZoom(scope, decay) }
+}
+
+/**
+ * Pinch-zoom for the preview's pictures. A pinch that begins on a picture lifts it out of the
+ * text: it grows under the fingers, and let go larger than it was it stays up, over a veil that
+ * covers the pane, to be pinched and dragged about. Pinching it back to its size, a tap beside
+ * it, or Back returns it to its place.
+ *
+ * All positions are in the pane's coordinates, in pixels.
+ */
+@Stable
+internal class ImageZoom(private val scope: CoroutineScope, private val decay: DecayAnimationSpec<Offset>) {
+    private val sources = mutableSetOf<ZoomSource>()
+
+    /** The preview pane, which the lifted picture is drawn over. */
+    var pane: LayoutCoordinates? = null
+
+    /** The picture out of the text, if one is. */
+    var lifted by mutableStateOf<ZoomSource?>(null)
+        private set
+
+    /** The lifted picture's place in the text. Its size is what [scale] counts from. */
+    var home by mutableStateOf(Rect.Zero)
+        private set
+    var scale by mutableFloatStateOf(1f)
+        private set
+
+    /** The lifted picture's top left corner. */
+    var corner by mutableStateOf(Offset.Zero)
+        private set
+
+    /** How far the pane behind the picture is covered, 0 to 1. */
+    var veil by mutableFloatStateOf(0f)
+        private set
+
+    /** The part of the pane clear of the bars, where the picture comes to rest. */
+    private var view = Rect.Zero
+    private var range = ZoomRange(1f, 2.5f, 4f)
+
+    /** Whether the picture has been let go and stayed up; until then a small pinch puts it back. */
+    private var opened = false
+    private var motion: Job? = null
+
+    /** Makes a loaded picture in the text one that can be lifted, and leaves its place empty while it is. */
+    @Composable
+    fun source(painter: Painter): Modifier {
+        val source = remember(painter) { ZoomSource(painter) }
+        DisposableEffect(source) {
+            sources += source
+            onDispose { sources -= source }
+        }
+        return remember(source) {
+            Modifier.onGloballyPositioned { source.place = it; if (lifted === source) rehome(source) }
+                .drawWithContent { if (lifted !== source) drawContent() }
+        }
+    }
+
+    fun sourceAt(point: Offset): ZoomSource? {
+        val pane = pane?.takeIf { it.isAttached } ?: return null
+        return sources.firstOrNull { source ->
+            source.place?.takeIf { it.isAttached }?.let { pane.localBoundingBoxOf(it).contains(point) } == true
+        }
+    }
+
+    private fun placeOf(source: ZoomSource): Rect? {
+        val pane = pane?.takeIf { it.isAttached } ?: return null
+        val place = source.place?.takeIf { it.isAttached } ?: return null
+        return pane.localBoundingBoxOf(place, clipBounds = false).takeIf { it.width >= 1f && it.height >= 1f }
+    }
+
+    /** Takes [source] out of the text, at first exactly where and as large as it was. */
+    fun lift(source: ZoomSource): Boolean {
+        val place = placeOf(source) ?: return false
+        hold()
+        home = place
+        scale = 1f
+        corner = place.topLeft
+        veil = 0f
+        opened = false
+        lifted = source
+        measure()
+        return true
+    }
+
+    private fun measure() {
+        val source = lifted ?: return
+        // In a pane too short to leave room between its bars, the range stays as it was.
+        val room = view.takeIf { it.width >= 1f && it.height >= 1f } ?: return
+        val pixels = source.painter.intrinsicSize.takeIf { it.isSpecified && it.width > 0f }?.width ?: home.width
+        range = zoomRange(fit = minOf(room.width / home.width, room.height / home.height), detail = pixels / home.width)
+    }
+
+    private fun resting(corner: Offset, scale: Float) = Offset(
+        restingEdge(corner.x, home.width * scale, view.left, view.width),
+        restingEdge(corner.y, home.height * scale, view.top, view.height))
+
+    private fun veilAt(scale: Float): Float {
+        val gone = if (opened) range.closesBelow(true) else 1f
+        val whole = if (opened) range.rest else range.closesBelow(false)
+        return ((scale - gone) / (whole - gone)).coerceIn(0f, 1f)
+    }
+
+    /**
+     * A step of a pinch: the point that was under the fingers' middle stays under it. With the
+     * last finger off there is no middle, and nothing to do.
+     */
+    fun pinch(centroid: Offset, pan: Offset, zoom: Float) {
+        if (lifted == null || !centroid.isSpecified) return
+        hold()
+        val next = (scale * zoom).coerceIn(range.rest * .5f, range.most * 1.25f)
+        corner = centroid - (centroid - pan - corner) * (next / scale)
+        scale = next
+        veil = veilAt(next)
+    }
+
+    /** A step of a one-finger drag, which stops at the picture's edges. */
+    fun drag(by: Offset) {
+        if (lifted == null) return
+        hold()
+        corner = resting(corner + by, scale)
+    }
+
+    /** A new touch stops the picture where it is. */
+    fun hold() {
+        motion?.cancel()
+        motion = null
+    }
+
+    /** The fingers are off: the picture goes back into the text, settles within its limits, or coasts on at [velocity]. */
+    fun release(velocity: Offset = Offset.Zero) {
+        if (lifted == null) return
+        if (scale < range.closesBelow(opened)) return close()
+        opened = true
+        val to = scale.coerceIn(range.rest, range.most)
+        // Brought back within its limits, it shrinks or grows about the middle of the pane.
+        val middle = view.center
+        val at = resting(if (to == scale) corner else middle - (middle - corner) * (to / scale), to)
+        hold()
+        motion = scope.launch {
+            if (to != scale || at != corner || veil != 1f) glide(to, at, 1f)
+            else if (velocity.getDistance() > MinCoast) coast(velocity)
+        }
+    }
+
+    /** A double tap at [point]: in to where the picture's detail shows, or back out to all of it. */
+    fun toggle(point: Offset) {
+        if (lifted == null) return
+        val to = if (scale > range.rest * 1.05f) range.rest else range.near
+        hold()
+        opened = true
+        motion = scope.launch { glide(to, resting(point - (point - corner) * (to / scale), to), 1f) }
+    }
+
+    fun covers(point: Offset) = Rect(corner, home.size * scale).contains(point)
+
+    /** Returns the picture to its place in the text, or lets it fade if that place is gone. */
+    fun close() {
+        val source = lifted ?: return
+        hold()
+        motion = scope.launch {
+            val back = placeOf(source)
+            if (back != null) glide(back.width / home.width, back.topLeft, 0f) else glide(scale, corner, 0f)
+            lifted = null
+        }
+    }
+
+    /** Drops the picture at once, as when another document takes the pane. */
+    fun dismiss() {
+        hold()
+        lifted = null
+    }
+
+    /** The pane or its bars changed size. */
+    fun resized(view: Rect) {
+        if (view == this.view) return
+        this.view = view
+        measure()
+        settle()
+    }
+
+    /** The text was laid out again, and the lifted picture's place in it may have another size. */
+    private fun rehome(source: ZoomSource) {
+        val place = placeOf(source) ?: return
+        if (place.size == home.size) return
+        scale *= home.width / place.width
+        home = place
+        measure()
+        settle()
+    }
+
+    private fun settle() {
+        if (lifted == null || !opened || motion?.isActive == true) return
+        scale = scale.coerceIn(range.rest, range.most)
+        corner = resting(corner, scale)
+    }
+
+    private suspend fun glide(toScale: Float, toCorner: Offset, toVeil: Float) {
+        val fromScale = scale
+        val fromCorner = corner
+        val fromVeil = veil
+        animate(0f, 1f, animationSpec = tween(220)) { part, _ ->
+            scale = lerp(fromScale, toScale, part)
+            corner = lerp(fromCorner, toCorner, part)
+            veil = lerp(fromVeil, toVeil, part)
+        }
+    }
+
+    private suspend fun coast(velocity: Offset) {
+        AnimationState(Offset.VectorConverter, corner, velocity).animateDecay(decay) {
+            val inside = resting(value, scale)
+            corner = inside
+            // Stopped by an edge on both axes, or by the only one the picture can move along.
+            if (inside.x != value.x && inside.y != value.y) cancelAnimation()
+        }
+    }
+}
+
+/** Pixels a second; a slower release leaves the picture where it was let go. */
+private const val MinCoast = 120f
+
+/**
+ * Watches the preview for a pinch on one of its pictures and lifts that picture, following the
+ * fingers until they are off. It sees every touch before the text does, and takes none until
+ * two fingers on a picture have clearly moved apart or together, so scrolling, links and
+ * two-finger scrolling over a picture stay as they are.
+ */
+internal fun Modifier.liftsPictures(zoom: ImageZoom): Modifier = pointerInput(zoom) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+        // A picture already up takes its own touches.
+        if (zoom.lifted != null) return@awaitEachGesture
+        var candidate: ZoomSource? = null
+        var spread = 1f
+        var lifting = false
+        do {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val fingers = event.changes.filter { it.pressed }
+            if (lifting) {
+                zoom.pinch(event.calculateCentroid(), event.calculatePan(), event.calculateZoom())
+            } else if (event.changes.any { it.changedToDownIgnoreConsumed() }) {
+                val middle = fingers.fold(Offset.Zero) { sum, finger -> sum + finger.position } / fingers.size.toFloat()
+                candidate = if (fingers.size == 2) zoom.sourceAt(middle) else null
+                spread = 1f
+            } else if (fingers.size < 2) {
+                candidate = null
+            } else if (candidate != null) {
+                spread *= event.calculateZoom()
+                if (abs(1f - spread) * event.calculateCentroidSize(useCurrent = false) > viewConfiguration.touchSlop) {
+                    lifting = zoom.lift(candidate)
+                    if (!lifting) candidate = null
+                }
+            }
+            if (lifting) event.changes.forEach { it.consume() }
+        } while (event.changes.any { it.pressed })
+        if (lifting) zoom.release()
+    }
+}
+
+/** The lifted picture's own gestures: pinch, drag with a coasting release, double tap, and a tap beside it to put it back. */
+private fun Modifier.zoomGestures(zoom: ImageZoom): Modifier = pointerInput(zoom) {
+    detectTapGestures(onDoubleTap = zoom::toggle, onTap = { if (!zoom.covers(it)) zoom.close() })
+}.pointerInput(zoom) {
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        zoom.hold()
+        val speed = VelocityTracker()
+        var finger: PointerId? = null
+        var travel = Offset.Zero
+        // Until a finger has clearly moved, the touch may still be a tap.
+        var moving = false
+        do {
+            val event = awaitPointerEvent()
+            val fingers = event.changes.filter { it.pressed }
+            if (fingers.size == 1) {
+                val only = fingers[0]
+                if (only.id != finger) {
+                    finger = only.id
+                    speed.resetTracking()
+                }
+                speed.addPointerInputChange(only)
+                travel += only.positionChange()
+                if (!moving && travel.getDistance() > viewConfiguration.touchSlop) moving = true
+                if (moving) zoom.drag(only.positionChange())
+            } else if (fingers.size > 1) {
+                finger = null
+                moving = true
+                zoom.pinch(event.calculateCentroid(), event.calculatePan(), event.calculateZoom())
+            }
+            if (moving) event.changes.forEach { it.consume() }
+        } while (event.changes.any { it.pressed })
+        val velocity = if (finger != null && moving) speed.calculateVelocity() else null
+        zoom.release(velocity?.let { Offset(it.x, it.y) } ?: Offset.Zero)
+    }
+}
+
+/** The lifted picture, drawn over the whole pane it is placed in. Nothing while no picture is up. */
+@Composable
+internal fun ZoomedImage(zoom: ImageZoom, modifier: Modifier = Modifier) {
+    val source = zoom.lifted ?: return
+    val ground = MaterialTheme.colors.surface
+    NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None)) { zoom.close() }
+    Canvas(modifier.fillMaxSize().clipToBounds().semantics { contentDescription = "Zoomed image" }.zoomGestures(zoom)) {
+        drawRect(ground, alpha = zoom.veil)
+        translate(zoom.corner.x, zoom.corner.y) { with(source.painter) { draw(zoom.home.size * zoom.scale) } }
+    }
+}

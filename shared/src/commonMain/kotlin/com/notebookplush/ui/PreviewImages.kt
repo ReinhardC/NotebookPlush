@@ -44,14 +44,14 @@ import com.notebookplush.model.parseImageLink
 /**
  * Loads the preview's pictures: over https, out of `data:` links, and through [local] from the
  * device; bitmaps and SVG alike. The same instance comes back until [local] changes, so pictures
- * load once and not again on every edit.
+ * load once and not again on every edit. A loaded picture can be lifted out of the text by [zoom].
  */
 @Composable
-internal fun rememberPreviewImages(local: LocalImages): ImageTransformer {
+internal fun rememberPreviewImages(local: LocalImages, zoom: ImageZoom): ImageTransformer {
     val context = LocalPlatformContext.current
     val density = LocalDensity.current.density
     val mark = MaterialTheme.colors.onSurface.copy(alpha = .45f)
-    return remember(local, context, density, mark) { PreviewImages(local, imageLoader(context, density), density, mark) }
+    return remember(local, context, density, mark, zoom) { PreviewImages(local, imageLoader(context, density), density, mark, zoom) }
 }
 
 /**
@@ -64,6 +64,7 @@ private class PreviewImages(
     private val loader: ImageLoader,
     private val density: Float,
     mark: Color,
+    private val zoom: ImageZoom,
 ) : ImageTransformer {
     private val pending = Mark(mark, missing = false)
     private val missing = Mark(mark, missing = true)
@@ -85,6 +86,7 @@ private class PreviewImages(
         // The picture's size in dp, kept as Compose state: the renderer lays the text out again
         // when it changes.
         val shown = remember(request) { mutableStateOf(Size.Unspecified) }
+        val loaded = remember(request) { mutableStateOf(false) }
         val painter = rememberAsyncImagePainter(request, loader, transform = { state ->
             val next = when (state) {
                 is State.Success -> (state.result.image as? DrawnAtDensity)
@@ -95,6 +97,7 @@ private class PreviewImages(
             }
             val drawn = next.painter?.intrinsicSize?.takeIf { it.isSpecified && it.width > 0f && it.height > 0f }
             val vector = (state as? State.Success)?.result?.image is DrawnAtDensity
+            loaded.value = state is State.Success
             shown.value = when {
                 drawn == null -> Size.Unspecified
                 vector -> drawn / density
@@ -105,7 +108,8 @@ private class PreviewImages(
         val size = shown.value
         // A wider parent narrows the width, and the height follows it.
         val fitted = if (size.isSpecified) Modifier.width(size.width.dp).aspectRatio(size.width / size.height) else Modifier
-        return ImageData(remember(painter, shown) { Sized(painter, shown) }, fitted)
+        val picture = remember(painter, shown) { Sized(painter, shown) }
+        return ImageData(picture, if (loaded.value) fitted.then(zoom.source(picture)) else fitted)
     }
 
     /** For the renderer, which thinks in screen pixels: the size that lays out as the picture's size in dp. */

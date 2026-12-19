@@ -16,10 +16,15 @@ import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -54,21 +59,30 @@ private val SideMargin = 20.dp
  * are scrolling margins: the pane itself reaches under the translucent bars drawn over it.
  * It is GitHub-flavored Markdown, with pictures from the web, from the document itself, and
  * through [images] from the device. When the document shows pictures from the device that
- * cannot be read, a notice above the text says why and offers [onAllowImages].
+ * cannot be read, a notice above the text says why and offers [onAllowImages]. A picture can
+ * be pinched out of the text to zoom it, until another [document] takes the pane.
  */
 @Composable
-internal fun MarkdownPreview(text: String, topInset: Dp, bottomInset: Dp, images: LocalImages,
+internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomInset: Dp, images: LocalImages,
     onAllowImages: () -> Unit, onDeclineImages: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colors
-    val pictures = rememberPreviewImages(images)
+    val zoom = rememberImageZoom()
+    LaunchedEffect(document) { zoom.dismiss() }
+    val pictures = rememberPreviewImages(images, zoom)
     val wantsLocalImages by produceState(false, text) { value = withContext(Dispatchers.Default) { hasLocalImages(text) } }
     val notice = images.access.takeIf { wantsLocalImages && it != ImageAccess.Granted }
     // Parsing runs off the main thread; the last rendering stays up until the next is ready.
     val state = rememberMarkdownState(text, retainState = true)
     val body = TextStyle(color = colors.onSurface, fontSize = 15.sp, lineHeight = 22.sp)
     fun heading(size: Int) = body.copy(fontSize = size.sp, lineHeight = (size * 1.3f).sp, fontWeight = FontWeight.SemiBold)
-    BoxWithConstraints(modifier.background(colors.surface).semantics { contentDescription = "Markdown preview" }) {
+    BoxWithConstraints(modifier.background(colors.surface).semantics { contentDescription = "Markdown preview" }
+        .onGloballyPositioned { zoom.pane = it }.liftsPictures(zoom)) {
         val side = maxOf(SideMargin, (maxWidth - ReadingWidth) / 2)
+        // A zoomed picture rests where the text does: between the bars.
+        val clear = with(LocalDensity.current) {
+            Rect(0f, topInset.toPx(), constraints.maxWidth.toFloat(), constraints.maxHeight - bottomInset.toPx())
+        }
+        SideEffect { zoom.resized(clear) }
         // Task-list checkboxes take Material's secondary color, which this app leaves at its default.
         MaterialTheme(colors = colors.copy(secondary = colors.primary)) { Column(Modifier.fillMaxSize()) {
             if (notice != null) {
@@ -108,6 +122,7 @@ internal fun MarkdownPreview(text: String, topInset: Dp, bottomInset: Dp, images
                 error = { Box(it) },
             )
         } }
+        ZoomedImage(zoom)
     }
 }
 

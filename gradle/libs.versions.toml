@@ -2,6 +2,7 @@
 agp = "9.1.1"
 kotlin = "2.4.20"
 compose = "1.12.1"
+navigationevent = "1.1.0"
 activity = "1.13.0"
 sora = "0.24.6"
 markdown-renderer = "0.46.0"
@@ -13,6 +14,7 @@ compose-runtime = { module = "org.jetbrains.compose.runtime:runtime", version.re
 compose-foundation = { module = "org.jetbrains.compose.foundation:foundation", version.ref = "compose" }
 compose-material = { module = "org.jetbrains.compose.material:material", version.ref = "compose" }
 compose-ui = { module = "org.jetbrains.compose.ui:ui", version.ref = "compose" }
+navigationevent-compose = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version.ref = "navigationevent" }
 compose-resources = { module = "org.jetbrains.compose.components:components-resources", version.ref = "compose" }
 markdown-renderer = { module = "com.mikepenz:multiplatform-markdown-renderer", version.ref = "markdown-renderer" }
 markdown-renderer-m2 = { module = "com.mikepenz:multiplatform-markdown-renderer-m2", version.ref = "markdown-renderer" }

@@ -25,6 +25,7 @@ kotlin {
             implementation(libs.compose.foundation)
             implementation(libs.compose.material)
             implementation(libs.compose.ui)
+            implementation(libs.navigationevent.compose)
             implementation(libs.compose.resources)
             implementation(libs.markdown.renderer)
             implementation(libs.markdown.renderer.m2)
