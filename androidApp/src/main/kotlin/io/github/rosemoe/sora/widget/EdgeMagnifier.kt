@@ -4,9 +4,10 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import androidx.annotation.RequiresApi
 import io.github.rosemoe.sora.widget.component.Magnifier
+import kotlin.math.roundToInt
 
 /**
- * The editor's magnifier, with two changes to Sora's.
+ * The editor's magnifier, with three changes to Sora's.
  *
  * Speed: on Android 10+ it is the platform magnifier, the one text fields use, which renders the
  * view straight from its display list. Sora's copies the screen back from the GPU and allocates
@@ -19,6 +20,12 @@ import io.github.rosemoe.sora.widget.component.Magnifier
  * in the left strip, where nothing scrolls once the view is already at its left end, so the
  * magnifier vanished exactly where it is most needed. There it is kept up and moved with the drag
  * instead; real edge scrolling (left with room to scroll, top, bottom) still hides it as before.
+ *
+ * Drag-select: Sora magnifies the spot one row above the finger. A handle hangs below its row, so
+ * for a handle drag that shows the row being changed. In the drag-select that follows a long press
+ * the finger is on the row itself, which slid down the glass as the finger moved within the row
+ * and out of its bottom near the row's top. There the row under the finger is held still in the
+ * glass instead, see [dragSelectFocusY]; the glass itself still follows the finger.
  */
 internal class EdgeMagnifier(private val editor: CodeEditor) : Magnifier(editor) {
     /** show() can call dismiss() itself (text too large, empty capture); those pass straight through. */
@@ -27,14 +34,33 @@ internal class EdgeMagnifier(private val editor: CodeEditor) : Magnifier(editor)
     private var platformShowing = false
 
     override fun show(x: Int, y: Int) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return super.show(x, y)
+        val focusY = dragSelectFocusY() ?: y
+        // Sora's own glass sits over whatever it magnifies, so there it moves with the row too.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return super.show(x, focusY)
         if (!isEnabled) return
         // Sora's limit: past it the text is already large enough to read under the finger.
         if (editor.textSizePx > maxTextSize) { dismiss(); return }
         val magnifier = platformMagnifier()
         // Placed as Sora places its own: centred on x, its bottom one row above y.
-        magnifier.show(x.toFloat(), y.toFloat(), x.toFloat(), y - editor.rowHeight - magnifier.height / 2f)
+        magnifier.show(x.toFloat(), focusY.toFloat(), x.toFloat(), y - editor.rowHeight - magnifier.height / 2f)
         platformShowing = true
+    }
+
+    /**
+     * The height to magnify around during a drag-select, or null for a handle drag, which keeps
+     * Sora's. It puts the bottom of the row under the finger, where the selection handle starts,
+     * two thirds of the way down the glass: the row above it and the top of the handle below,
+     * about where a handle drag shows them. It changes only when the finger changes row.
+     */
+    private fun dragSelectFocusY(): Int? {
+        val handler = editor.eventHandler
+        if (handler.touchedHandleType != -1 || !handler.isDragSelecting) return null
+        val layout = editor.layout ?: return null
+        // The row the drag selects to, as Sora finds it: beyond the text, the first or last row.
+        val row = ((handler.motionY + editor.offsetY - editor.getRowTop(0)) / editor.rowHeight).toInt()
+            .coerceIn(0, (layout.rowCount - 1).coerceAtLeast(0))
+        val magnifiedHeight = GlassHeightDp * editor.dpUnit / Zoom
+        return (editor.getRowBottom(row) - editor.offsetY - magnifiedHeight / 6).roundToInt()
     }
 
     override fun dismiss() {
@@ -60,11 +86,11 @@ internal class EdgeMagnifier(private val editor: CodeEditor) : Magnifier(editor)
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun platformMagnifier(): android.widget.Magnifier = platform ?: run {
         val width = minOf(editor.dpUnit.toInt() * 250, editor.width * 9 / 10).coerceAtLeast(1)
-        val height = (70 * editor.dpUnit).toInt()
+        val height = (GlassHeightDp * editor.dpUnit).toInt()
         val radius = height / 2f
         android.widget.Magnifier.Builder(editor)
             .setSize(width, height)
-            .setInitialZoom(1.25f)
+            .setInitialZoom(Zoom)
             .setCornerRadius(radius)
             .setElevation(4 * editor.dpUnit)
             .setOverlay(GradientDrawable().apply { cornerRadius = radius; setColor(0x1AFFFFFF) })
@@ -92,6 +118,10 @@ internal class EdgeMagnifier(private val editor: CodeEditor) : Magnifier(editor)
         return isShowing
     }
 }
+
+/** Sora's magnifier dimensions, which its own popup uses as well. */
+private const val GlassHeightDp = 70
+private const val Zoom = 1.25f
 
 /** Held-handle types as EditorTouchEventHandler reports them. */
 private object HeldHandle {
