@@ -2,10 +2,13 @@ package com.notebookplush
 
 import com.notebookplush.model.DefaultBarOpacity
 import com.notebookplush.model.EvenSplit
+import com.notebookplush.model.PreviewMode
 import com.notebookplush.model.usableOpacity
+import com.notebookplush.model.draggedPast
 import com.notebookplush.model.draggedShare
 import com.notebookplush.model.paneShare
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class ViewSettingsTest {
@@ -19,6 +22,20 @@ class ViewSettingsTest {
         assertEquals(.15f, draggedShare(from = .5f, dragged = -900f, room = 1000f), 1e-6f)
         // Dragged past the end and back, the divider is under the finger again.
         assertEquals(.7f, draggedShare(from = .5f, dragged = 900f - 700f, room = 1000f), 1e-6f)
+    }
+
+    @Test fun draggedPastTheLimitTheDividerAsksForTheViewOfThePaneThatIsLeft() {
+        // Within the limits, and right on them, the split stays.
+        assertNull(draggedPast(from = .5f, dragged = 200f, room = 1000f))
+        assertNull(draggedPast(from = .5f, dragged = 350f, room = 1000f))
+        assertNull(draggedPast(from = .85f, dragged = 0f, room = 1000f))
+        assertNull(draggedPast(from = .15f, dragged = 0f, room = 1000f))
+        // Past them, the pane that was squeezed goes: the preview, or the editor.
+        assertEquals(PreviewMode.Off, draggedPast(from = .5f, dragged = 400f, room = 1000f))
+        assertEquals(PreviewMode.Full, draggedPast(from = .5f, dragged = -400f, room = 1000f))
+        // Coming back within keeps the split, and no room means no choice.
+        assertNull(draggedPast(from = .5f, dragged = 400f - 100f, room = 1000f))
+        assertNull(draggedPast(from = .5f, dragged = 400f, room = 0f))
     }
 
     @Test fun aWindowWithNoRoomLeavesTheDividerWhereItWas() {

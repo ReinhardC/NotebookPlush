@@ -43,6 +43,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
@@ -70,6 +71,7 @@ import com.notebookplush.model.EvenSplit
 import com.notebookplush.model.LocalImages
 import com.notebookplush.model.PreviewMode
 import com.notebookplush.model.Workspace
+import com.notebookplush.model.draggedPast
 import com.notebookplush.model.draggedShare
 import com.notebookplush.model.paneShare
 import com.notebookplush.resources.Res
@@ -293,7 +295,7 @@ fun App(
                     barOpacity, onBarOpacityChanged, showLogo, onShowLogoChanged)
                 else EditorWithPreview(preview, workspace.active.id, workspace.active.text,
                     if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, previewFitWidth, previewBlackOnWhite,
-                    previewSplit, onPreviewSplitChanged,
+                    previewSplit, onPreviewSplitChanged, onPreviewModeChanged,
                     localImages, onAllowLocalImages, onDeclineLocalImages, editor)
                 FileBar(workspace,
                     onNew = { showingSettings = false; onNew() },
@@ -497,8 +499,10 @@ private enum class Pane { Editor, Preview, Divider, Grip }
 @Composable
 private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, bottomBars: Dp, dark: Boolean, fitWidth: Boolean,
     blackOnWhite: Boolean,
-    split: Float, onSplitChanged: (Float) -> Unit, images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit,
+    split: Float, onSplitChanged: (Float) -> Unit, onModeChanged: (PreviewMode) -> Unit,
+    images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit,
     editor: @Composable (Modifier, Boolean, Boolean) -> Unit) {
+    val focus = LocalFocusManager.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val stacked = mode == PreviewMode.Split && maxWidth < SideBySideMinWidth
         // The editor's share of the room. It follows the finger, and is kept once the finger is off.
@@ -508,11 +512,17 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
         // Where the grip stays while it is held. A grip that moved along under the finger would
         // see the finger as standing still, and every other move would be dropped as a repeat.
         var held by remember(mode, stacked) { mutableStateOf<Int?>(null) }
+        // The view the divider is being dragged into, while it is held past where a pane may
+        // shrink to: the pane that would go is already out of sight, and letting go settles it.
+        var leaving by remember(mode, stacked) { mutableStateOf<PreviewMode?>(null) }
+        // The share to come back to after such a drag, when split view is next chosen.
+        val before = remember { floatArrayOf(EvenSplit) }
         Layout({
-            if (mode != PreviewMode.Full) editor(Modifier.layoutId(Pane.Editor), dark, !stacked)
+            if (mode != PreviewMode.Full) editor(Modifier.layoutId(Pane.Editor), dark, !stacked || leaving == PreviewMode.Off)
             if (mode != PreviewMode.Off) MarkdownPreview(document, text,
                 // Stacked, the editor above already clears the file bar and the logo.
-                topInset = if (stacked) 16.dp else PageInset, bottomInset = PageInset - ToolbarHeight + bottomBars,
+                topInset = if (stacked && leaving != PreviewMode.Full) 16.dp else PageInset,
+                bottomInset = PageInset - ToolbarHeight + bottomBars,
                 fitWidth, blackOnWhite, images, onAllowImages, onDeclineImages, Modifier.layoutId(Pane.Preview))
             if (mode == PreviewMode.Split) {
                 val colors = MaterialTheme.colors
@@ -522,9 +532,22 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
                     drawRoundRect(lerp(colors.surface, colors.onSurface, .45f), center - Offset(pill.width / 2, pill.height / 2),
                         pill, CornerRadius(pill.minDimension / 2))
                 })
-                SplitGrip(stacked, laidOut, share = { share }, onShare = { share = it },
-                    onHeld = { held = if (it) laidOut.gripStart else null; if (!it) onSplitChanged(share) },
-                    Modifier.layoutId(Pane.Grip))
+                SplitGrip(stacked, laidOut, share = { share }, onDragged = { to, past -> share = to; leaving = past },
+                    onHeld = { holding ->
+                        val past = leaving
+                        held = if (holding) laidOut.gripStart else null
+                        leaving = null
+                        when {
+                            holding -> before[0] = share
+                            past == null -> onSplitChanged(share)
+                            else -> {
+                                share = before[0]
+                                // The keyboard has nothing to type into once only the preview shows.
+                                if (past == PreviewMode.Full) focus.clearFocus()
+                                onModeChanged(past)
+                            }
+                        }
+                    }, Modifier.layoutId(Pane.Grip))
             }
         }, Modifier.fillMaxSize()) { measurables, constraints ->
             val width = constraints.maxWidth
@@ -546,21 +569,34 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
             }
             val rest = cut + line
             val reach = SplitGripReach.roundToPx()
-            val editorPlaceable = editorPane?.measure(
-                if (stacked) Constraints.fixed(width, cut) else Constraints.fixed(cut, height))
+            // A pane the divider is dragged into takes the whole window, over the other.
+            val whole = Constraints.fixed(width, height)
+            val editorPlaceable = editorPane?.measure(when {
+                leaving == PreviewMode.Off -> whole
+                stacked -> Constraints.fixed(width, cut)
+                else -> Constraints.fixed(cut, height)
+            })
             val dividerPlaceable = divider?.measure(
                 if (stacked) Constraints.fixed(width, line) else Constraints.fixed(line, height))
-            val previewPlaceable = previewPane?.measure(
-                if (stacked) Constraints.fixed(width, height - rest) else Constraints.fixed(width - rest, height))
+            val previewPlaceable = previewPane?.measure(when {
+                leaving == PreviewMode.Full -> whole
+                stacked -> Constraints.fixed(width, height - rest)
+                else -> Constraints.fixed(width - rest, height)
+            })
             val gripPlaceable = grip?.measure(
                 if (stacked) Constraints.fixed(width, reach) else Constraints.fixed(reach, height))
             // The grip lies across the divider, over the edges of both panes.
             val gripStart = held ?: (cut + (line - reach) / 2)
             laidOut.gripStart = gripStart
             layout(width, height) {
+                // The editor stays placed under a preview that covers it: it is a view of its own, and keeps its size.
                 editorPlaceable?.place(0, 0)
-                if (stacked) { dividerPlaceable?.place(0, cut); previewPlaceable?.place(0, rest); gripPlaceable?.place(0, gripStart) }
-                else { dividerPlaceable?.place(cut, 0); previewPlaceable?.place(rest, 0); gripPlaceable?.place(gripStart, 0) }
+                if (leaving == PreviewMode.Full) previewPlaceable?.place(0, 0)
+                else if (leaving == null) {
+                    if (stacked) { dividerPlaceable?.place(0, cut); previewPlaceable?.place(0, rest) }
+                    else { dividerPlaceable?.place(cut, 0); previewPlaceable?.place(rest, 0) }
+                }
+                if (stacked) gripPlaceable?.place(0, gripStart) else gripPlaceable?.place(gripStart, 0)
             }
         }
     }
@@ -575,15 +611,16 @@ private class SplitLayout {
 /**
  * The handle on the divider between editor and preview: an unseen strip along its whole
  * length. Dragging it moves the divider, and a double tap puts the divider back in the middle.
- * [share] is the editor's share of the room the panes have; [onHeld] tells when a drag begins
- * and when the choice is made.
+ * [share] is the editor's share of the room the panes have. [onDragged] tells the share the
+ * drag has reached, and the view it asks for once it is past where a pane may shrink to;
+ * [onHeld] tells when a drag begins and when the choice is made.
  */
 @Composable
-private fun SplitGrip(stacked: Boolean, laidOut: SplitLayout, share: () -> Float, onShare: (Float) -> Unit,
+private fun SplitGrip(stacked: Boolean, laidOut: SplitLayout, share: () -> Float, onDragged: (Float, PreviewMode?) -> Unit,
     onHeld: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val held by rememberUpdatedState(onHeld)
     Box(modifier.semantics { contentDescription = "Divider between editor and preview" }
-        .pointerInput(Unit) { detectTapGestures(onDoubleTap = { onShare(EvenSplit); held(false) }) }
+        .pointerInput(Unit) { detectTapGestures(onDoubleTap = { onDragged(EvenSplit, null); held(false) }) }
         .pointerInput(stacked, laidOut) {
             var from = EvenSplit
             var dragged = 0f
@@ -591,7 +628,8 @@ private fun SplitGrip(stacked: Boolean, laidOut: SplitLayout, share: () -> Float
                 onDragCancel = { held(false) }) { change, by ->
                 change.consume()
                 dragged += if (stacked) by.y else by.x
-                onShare(draggedShare(from, dragged, laidOut.room.toFloat()))
+                val room = laidOut.room.toFloat()
+                onDragged(draggedShare(from, dragged, room), draggedPast(from, dragged, room))
             }
         })
 }
@@ -1011,23 +1049,34 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(start = 24.dp, end = 24.dp, top = PageInset, bottom = PageInset),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SettingsGroup("Editor", first = true)
         SettingToggle("Word wrap", "Wrap long lines to the window width", wordWrap, onWordWrapChanged)
         SettingToggle("Indent guides", "Show guides along nested JSON blocks", indentGuides, onIndentGuidesChanged)
         SettingToggle("Show whitespace", "Mark spaces, tabs, and line endings", whitespace, onWhitespaceChanged)
         TabSizeSetting(tabSize, onTabSizeChanged)
+        SettingsGroup("Interface")
         SettingToggle("Show redo button", "Add Redo next to Undo in the bottom toolbar", showRedo, onShowRedoChanged)
         SettingToggle("Full screen", "Hide system bars; swipe from an edge to show them briefly", fullScreen, onFullScreenChanged)
-        SettingToggle("Auto check for updates", "Check once at startup; Later pauses reminders for a week",
-            automaticUpdates, onAutomaticUpdatesChanged, footer = {
-                OutlinedButton(onClick = onCheckUpdates, enabled = updateCheckReady) { Text("Check now") }
-            })
+        BarOpacitySetting(barOpacity, onBarOpacityChanged)
+        SettingToggle("Show app icon", "The plush notebook beside the tabs", showLogo, onShowLogoChanged)
+        SettingsGroup("Markdown preview")
         SettingToggle("Fit preview to width", "Markdown preview fills a wide window instead of a centered column",
             previewFitWidth, onPreviewFitWidthChanged)
         SettingToggle("Black on white preview", "Markdown preview as black text on a white page, in dark mode too",
             previewBlackOnWhite, onPreviewBlackOnWhiteChanged)
-        BarOpacitySetting(barOpacity, onBarOpacityChanged)
-        SettingToggle("Show app icon", "The plush notebook beside the tabs", showLogo, onShowLogoChanged)
+        SettingsGroup("Updates")
+        SettingToggle("Auto check for updates", "Check once at startup; Later pauses reminders for a week",
+            automaticUpdates, onAutomaticUpdatesChanged, footer = {
+                OutlinedButton(onClick = onCheckUpdates, enabled = updateCheckReady) { Text("Check now") }
+            })
     }
+}
+
+/** The heading over the settings of one subject. */
+@Composable
+private fun SettingsGroup(title: String, first: Boolean = false) {
+    Text(title, Modifier.padding(start = 16.dp, top = if (first) 0.dp else 16.dp, bottom = 2.dp).semantics { heading() },
+        color = MaterialTheme.colors.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp)
 }
 
 @Composable

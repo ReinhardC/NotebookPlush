@@ -24,7 +24,7 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 
 ### Markdown preview
 
-- Tabs named `.md` or `.markdown` get a preview button in the bottom bar that cycles **source only**, **split**, and **preview only**. Split is side by side, or stacked in a window narrower than 600 dp. Drag the divider to resize the panes; double-tap it to even them out.
+- Tabs named `.md` or `.markdown` get a preview button in the bottom bar that cycles **source only**, **split**, and **preview only**. Split is side by side, or stacked in a window narrower than 600 dp. Drag the divider to resize the panes, or past its limit to show only the source or only the preview; double-tap it to even the panes out.
 - Renders GitHub-flavored Markdown: headings, emphasis, lists, task lists, tables, quotes, code blocks, links, and images.
 - Images load from the web, from the document itself (`data:` links), and from files beside it, as PNG, JPEG, GIF, WebP, or SVG. For files beside the document the preview asks once for access to the device's files. Web images are fetched from their servers, which tells those servers the file was opened.
 - Tables always show all their columns, wrapped or drawn smaller to fit. Pinch an image or a table to lift it out and zoom it; it stays where you leave it until you close it with the **×**, a tap beside it, or Back.
@@ -39,15 +39,12 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 
 ### Settings
 
-The gear in the bottom toolbar opens a Settings tab. Its settings apply to every file and survive restarts:
+The gear in the bottom toolbar opens a Settings tab. Its settings apply to every file and survive restarts, and are grouped by subject:
 
-- **Word wrap**, **Indent guides** for nested JSON, **Show whitespace**, and **Tab size** from 1 to 8 spaces.
-- **Show redo button**; without it, hold Undo to redo.
-- **Full screen** hides the system bars; an edge swipe shows them briefly.
-- **Auto check for updates**, with **Check now**.
-- **Fit preview to width** and **Black on white preview** for Markdown.
-- **Bar opacity** sets how solid the tab bar and toolbar are over the text that scrolls behind them, 70% to start with.
-- **Show app icon** shows or hides the plush notebook beside the tabs.
+- **Editor:** word wrap, indent guides for nested JSON, show whitespace, and tab size from 1 to 8 spaces.
+- **Interface:** show redo button (without it, hold Undo to redo), full screen, bar opacity for how solid the tab bar and toolbar are over the text behind them, and show app icon.
+- **Markdown preview:** fit preview to width, and black on white preview.
+- **Updates:** auto check for updates, with **Check now**.
 
 ### Updates
 

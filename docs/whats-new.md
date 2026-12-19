@@ -10,6 +10,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 - Each tap moves to the next view: **source only**, **split**, then **preview only**, and back. The button's icon shades the part of the window the preview takes, in the same color as the tools beside it. The choice applies to every Markdown tab and survives restarts; it starts at split.
 - **Split** puts the source on the left and the preview on the right. In a window narrower than 600 dp, such as a phone in portrait, the preview sits under the source instead, and the two share the space between the bars. Each pane scrolls on its own.
 - **Movable divider:** drag the divider between the panes, marked by a small pill at its middle, to give either pane more room, down to 15% for the other; double-tap it to make them equal again. The position is remembered across restarts and is the same for every Markdown tab.
+- **Dragging the divider past its limit** switches the view: past the preview's 15% the preview goes and the source takes the window, past the editor's 15% the editor goes and only the preview shows. The window shows the result while you hold, so you can come back within the limit to keep the split, and letting go settles it. Choosing split again brings the divider back to where it was before.
 - **Following edits:** the preview follows the text as you type, and scrolls to the place you are editing when that is out of view: to the block that changed, and within a long list, table, or code block to about the line. An edit already in view moves nothing.
 - It renders GitHub-flavored Markdown: headings, emphasis, lists, task lists, tables, quotes, code blocks, images, and links, which open in the browser.
 - **Fit preview to width** (Settings, off by default): on a wide window the text keeps a readable width and is centered; with the setting on, text, tables, and images use the whole pane instead, and follow it as the divider is moved. Images still grow no larger than their own size.
@@ -31,11 +32,15 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 - The **×** in the corner, pinching it smaller again, a tap beside it, or Back returns it to the text. Two fingers moving together still scroll, and switching tabs puts it back.
 - Tables and SVG images stay sharp at any size, since they are drawn from their text and shapes; photos soften beyond their own pixels.
 
+### Settings in groups
+
+- Settings are grouped by subject: **Editor**, **Interface**, **Markdown preview**, and **Updates**.
+
 ### Bars and app icon
 
 - **Bar opacity** (Settings) is a slider for how solid the tab bar and the bottom toolbar are over the text scrolling behind them, from clear at 0% to solid at 100%. It starts at 70% and takes effect as you drag.
 - In light mode the bars are a blue tint of the page; in dark mode a darker surface. Either way they set off the raised tab faces and the accent line.
-- **Show app icon** (Settings, last in the list, on by default) hides the plush notebook at the top-left corner when turned off. The tabs then use its width, and the page margins stay as they are.
+- **Show app icon** (Settings, under Interface, on by default) hides the plush notebook at the top-left corner when turned off. The tabs then use its width, and the page margins stay as they are.
 
 ### Selecting with two fingers
 

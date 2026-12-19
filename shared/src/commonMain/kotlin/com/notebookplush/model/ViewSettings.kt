@@ -19,5 +19,20 @@ fun paneShare(share: Float): Float = if (share.isNaN()) EvenSplit else share.coe
 fun draggedShare(from: Float, dragged: Float, room: Float): Float =
     if (room > 0f) paneShare(from + dragged / room) else paneShare(from)
 
+/**
+ * The view a drag of the divider asks for once it goes past where a pane may shrink to: source
+ * only when the preview is squeezed out, preview only when the editor is. Null while the drag
+ * stays within, [dragged] pixels from [from] with [room] pixels between the panes.
+ */
+fun draggedPast(from: Float, dragged: Float, room: Float): PreviewMode? {
+    if (room <= 0f) return null
+    val to = from + dragged / room
+    return when {
+        to > 1f - SmallestPane -> PreviewMode.Off
+        to < SmallestPane -> PreviewMode.Full
+        else -> null
+    }
+}
+
 /** A bar opacity from the slider or from storage: anything from clear to solid. */
 fun usableOpacity(value: Float): Float = if (value.isNaN()) DefaultBarOpacity else value.coerceIn(0f, 1f)
