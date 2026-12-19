@@ -27,12 +27,16 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import com.notebookplush.model.DefaultBarOpacity
 import com.notebookplush.model.Document
+import com.notebookplush.model.EvenSplit
 import com.notebookplush.model.ImageAccess
 import com.notebookplush.model.LocalImages
 import com.notebookplush.model.PreviewMode
 import com.notebookplush.model.Workspace
+import com.notebookplush.model.usableOpacity
 import com.notebookplush.model.isMarkdownFile
+import com.notebookplush.model.paneShare
 import com.notebookplush.storage.DocumentFolder
 import com.notebookplush.storage.WorkspaceSession
 import com.notebookplush.update.UpdatesDialog
@@ -71,6 +75,8 @@ class MainActivity : ComponentActivity() {
     private var showRedo by mutableStateOf(false)
     private var showLogo by mutableStateOf(true)
     private var previewFitWidth by mutableStateOf(false)
+    private var barOpacity by mutableStateOf(DefaultBarOpacity)
+    private var previewSplit by mutableStateOf(EvenSplit)
     private var showIndentGuides by mutableStateOf(true)
     private var showWhitespace by mutableStateOf(false)
     private var fullScreen by mutableStateOf(false)
@@ -146,6 +152,8 @@ class MainActivity : ComponentActivity() {
         showRedo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showRedo", false)
         showLogo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showLogo", true)
         previewFitWidth = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("previewFitWidth", false)
+        barOpacity = usableOpacity(getSharedPreferences("notebook", MODE_PRIVATE).getFloat("barOpacity", DefaultBarOpacity))
+        previewSplit = paneShare(getSharedPreferences("notebook", MODE_PRIVATE).getFloat("previewSplit", EvenSplit))
         showIndentGuides = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("indentGuides", true)
         showWhitespace = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("whitespace", false)
         fullScreen = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("fullScreen", false)
@@ -194,6 +202,8 @@ class MainActivity : ComponentActivity() {
                 showRedo = showRedo, onShowRedoChanged = { setShowRedo(it) },
                 showLogo = showLogo, onShowLogoChanged = { setShowLogo(it) },
                 previewFitWidth = previewFitWidth, onPreviewFitWidthChanged = { setPreviewFitWidth(it) },
+                barOpacity = barOpacity, onBarOpacityChanged = { setBarOpacity(it) },
+                previewSplit = previewSplit, onPreviewSplitChanged = { setPreviewSplit(it) },
                 onOpen = { openFile.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
                 onSave = { saveDocument() },
                 onSaveAs = { saveDocumentAs() },
@@ -455,6 +465,17 @@ class MainActivity : ComponentActivity() {
     internal fun setPreviewFitWidth(enabled: Boolean) {
         previewFitWidth = enabled
         getSharedPreferences("notebook", MODE_PRIVATE).edit().putBoolean("previewFitWidth", enabled).apply()
+    }
+
+    internal fun setBarOpacity(opacity: Float) {
+        barOpacity = usableOpacity(opacity)
+        getSharedPreferences("notebook", MODE_PRIVATE).edit().putFloat("barOpacity", barOpacity).apply()
+    }
+
+    /** The editor's share of the window while a Markdown tab shows its preview beside or below it. */
+    internal fun setPreviewSplit(share: Float) {
+        previewSplit = paneShare(share)
+        getSharedPreferences("notebook", MODE_PRIVATE).edit().putFloat("previewSplit", previewSplit).apply()
     }
 
     internal fun setShowRedo(enabled: Boolean) {

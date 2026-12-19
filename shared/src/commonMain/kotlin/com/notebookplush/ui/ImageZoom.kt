@@ -53,12 +53,14 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerId
 import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -69,7 +71,8 @@ import androidx.navigationevent.NavigationEventInfo
 import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import com.notebookplush.model.ZoomRange
-import com.notebookplush.model.restingEdge
+import com.notebookplush.model.keptInView
+import com.notebookplush.model.movedInView
 import com.notebookplush.model.zoomRange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -92,19 +95,22 @@ internal class ZoomSource(val tied: Boolean, val sharp: Boolean, val detail: (sh
 internal fun rememberImageZoom(): ImageZoom {
     val scope = rememberCoroutineScope()
     val decay = rememberSplineBasedDecay<Offset>()
-    return remember(scope, decay) { ImageZoom(scope, decay) }
+    val flick = with(LocalDensity.current) { Flick.toPx() }
+    return remember(scope, decay, flick) { ImageZoom(scope, decay, flick) }
 }
 
 /**
  * Pinch-zoom for the preview's pictures and tables. A pinch that begins on one lifts it out of
  * the text: it grows under the fingers, and let go larger than it was it stays up, over a veil
- * that covers the pane, to be pinched and dragged about. Pinching it smaller again, the close
- * button, a tap beside it, or Back returns it to its place.
+ * that covers the pane, to be pinched and dragged about. It stays wherever it is let go, and
+ * can be moved anywhere short of out of sight. Pinching it smaller again, the close button, a
+ * tap beside it, or Back returns it to its place.
  *
  * All positions are in the pane's coordinates, in pixels.
  */
 @Stable
-internal class ImageZoom(private val scope: CoroutineScope, private val decay: DecayAnimationSpec<Offset>) {
+internal class ImageZoom(private val scope: CoroutineScope, private val decay: DecayAnimationSpec<Offset>,
+    private val flick: Float) {
     private val sources = mutableSetOf<ZoomSource>()
 
     /** The preview pane, which the lifted picture is drawn over. */
@@ -128,8 +134,11 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
     var veil by mutableFloatStateOf(0f)
         private set
 
-    /** The part of the pane clear of the bars, where the picture comes to rest. */
+    /** The part of the pane clear of the bars, which the picture cannot be moved out of altogether. */
     private var view = Rect.Zero
+
+    /** How much of the picture stays inside [view], in pixels along each axis. */
+    private var keep = 0f
     private var range = ZoomRange(1f, 2.5f, 4f)
 
     /** Whether the picture has been let go and stayed up; until then a small pinch puts it back. */
@@ -218,9 +227,10 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
         range = zoomRange(fit = minOf(room.width / home.width, room.height / home.height), detail = detail, sharp = source.sharp)
     }
 
-    private fun resting(corner: Offset, scale: Float) = Offset(
-        restingEdge(corner.x, home.width * scale, view.left, view.width),
-        restingEdge(corner.y, home.height * scale, view.top, view.height))
+    /** How far the picture gets, moved from [from] towards [to] at [scale]. */
+    private fun moved(from: Offset, to: Offset, scale: Float) = Offset(
+        movedInView(from.x, to.x, home.width * scale, view.left, view.width, keep),
+        movedInView(from.y, to.y, home.height * scale, view.top, view.height, keep))
 
     private fun veilAt(scale: Float): Float {
         val gone = if (opened) range.rest * .75f else 1f
@@ -235,17 +245,18 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
     fun pinch(centroid: Offset, pan: Offset, zoom: Float) {
         if (lifted == null || !centroid.isSpecified) return
         hold()
-        val next = (scale * zoom).coerceIn(range.rest * .5f, range.most * 1.25f)
-        corner = centroid - (centroid - pan - corner) * (next / scale)
+        // One already past a limit, after the pane changed, is not brought back by a touch.
+        val next = (scale * zoom).coerceIn(minOf(scale, range.rest * .5f), maxOf(scale, range.most))
+        corner = moved(corner, centroid - (centroid - pan - corner) * (next / scale), next)
         scale = next
         veil = veilAt(next)
     }
 
-    /** A step of a one-finger drag, which stops where the picture may no longer rest. */
+    /** A step of a one-finger drag, which stops short of taking the picture out of sight. */
     fun drag(by: Offset) {
         if (lifted == null) return
         hold()
-        corner = resting(corner + by, scale)
+        corner = moved(corner, corner + by, scale)
     }
 
     /** A new touch stops the picture where it is. */
@@ -254,29 +265,26 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
         motion = null
     }
 
-    /** The fingers are off: the picture goes back into the text, settles within its limits, or coasts on at [velocity]. */
+    /**
+     * The fingers are off: the picture goes back into the text if it was pinched small, and
+     * otherwise stays exactly where and as large as it was let go, or coasts on at [velocity].
+     */
     fun release(velocity: Offset = Offset.Zero) {
         if (lifted == null) return
         if (scale < range.closesBelow(opened)) return close()
         opened = true
-        val to = scale.coerceIn(range.rest, range.most)
-        // Brought back within its limits, it shrinks or grows about the middle of the pane.
-        val middle = view.center
-        val at = resting(if (to == scale) corner else middle - (middle - corner) * (to / scale), to)
+        veil = veilAt(scale)
         hold()
-        motion = scope.launch {
-            if (to != scale || at != corner || veil != 1f) glide(to, at, 1f)
-            else if (velocity.getDistance() > MinCoast) coast(velocity)
-        }
+        if (velocity.getDistance() > flick) motion = scope.launch { coast(velocity) }
     }
 
-    /** A double tap at [point]: in to where the picture's detail shows, or back out to all of it. */
+    /** A double tap at [point]: in to where the picture's detail shows, or back out to all of it, about that point. */
     fun toggle(point: Offset) {
         if (lifted == null) return
         val to = if (scale > range.rest * 1.05f) range.rest else range.near
         hold()
         opened = true
-        motion = scope.launch { glide(to, resting(point - (point - corner) * (to / scale), to), 1f) }
+        motion = scope.launch { glide(to, moved(corner, point - (point - corner) * (to / scale), to), 1f) }
     }
 
     fun covers(point: Offset) = Rect(corner, home.size * scale).contains(point)
@@ -298,10 +306,11 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
         lifted = null
     }
 
-    /** The pane or its bars changed size. */
-    fun resized(view: Rect) {
-        if (view == this.view) return
+    /** The pane or its bars changed size. [keep] is how much of a picture has to stay in [view]. */
+    fun resized(view: Rect, keep: Float) {
+        if (view == this.view && keep == this.keep) return
         this.view = view
+        this.keep = keep
         measure()
         settle()
     }
@@ -317,9 +326,10 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
     }
 
     private fun settle() {
+        // Only a picture the change would leave out of sight is moved.
         if (lifted == null || !opened || motion?.isActive == true) return
-        scale = scale.coerceIn(range.rest, range.most)
-        corner = resting(corner, scale)
+        corner = Offset(keptInView(corner.x, home.width * scale, view.left, view.width, keep),
+            keptInView(corner.y, home.height * scale, view.top, view.height, keep))
     }
 
     private suspend fun glide(toScale: Float, toCorner: Offset, toVeil: Float) {
@@ -335,16 +345,19 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
 
     private suspend fun coast(velocity: Offset) {
         AnimationState(Offset.VectorConverter, corner, velocity).animateDecay(decay) {
-            val inside = resting(value, scale)
+            val inside = moved(corner, value, scale)
             corner = inside
-            // Stopped by an edge on both axes, or by the only one the picture can move along.
+            // Stopped on both axes.
             if (inside.x != value.x && inside.y != value.y) cancelAnimation()
         }
     }
 }
 
-/** Pixels a second; a slower release leaves the picture where it was let go. */
-private const val MinCoast = 120f
+/**
+ * The speed, a second, a finger has to leave at to throw the picture on. Anything slower leaves
+ * it exactly where it was let go, so setting it down never makes it drift.
+ */
+private val Flick = 300.dp
 
 /**
  * Watches the preview for a pinch on one of its pictures and lifts that picture, following the
@@ -414,6 +427,8 @@ private fun Modifier.zoomGestures(zoom: ImageZoom): Modifier = pointerInput(zoom
                 moving = true
                 zoom.pinch(event.calculateCentroid(), event.calculatePan(), event.calculateZoom())
             }
+            // The lift itself tells a finger that had come to rest from one still moving.
+            event.changes.firstOrNull { it.id == finger && it.changedToUpIgnoreConsumed() }?.let { speed.addPointerInputChange(it) }
             if (moving) event.changes.forEach { it.consume() }
         } while (event.changes.any { it.pressed })
         val velocity = if (finger != null && moving) speed.calculateVelocity() else null

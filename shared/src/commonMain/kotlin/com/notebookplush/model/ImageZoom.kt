@@ -2,8 +2,8 @@ package com.notebookplush.model
 
 /**
  * How far a picture or table lifted out of the preview can be zoomed. A scale counts from the
- * size it has in the text: it settles no smaller than [rest], a double tap takes it to [near],
- * and it grows no larger than [most].
+ * size it has in the text: at [rest] all of it shows, a double tap takes it to [near], and it
+ * grows no larger than [most].
  */
 data class ZoomRange(val rest: Float, val near: Float, val most: Float) {
     /**
@@ -30,11 +30,25 @@ fun zoomRange(fit: Float, detail: Float, sharp: Boolean = false): ZoomRange {
 }
 
 /**
- * Where a zoomed picture comes to rest along one axis. [edge] is its leading edge and [length]
- * its extent; the result is the edge to rest at. A picture that fits the pane stays where it
- * was put, as long as all of it is inside; a larger one covers the pane from end to end,
- * leaving no gap on either side.
+ * Where the leading edge of a zoomed picture may lie along one axis: anywhere, off the pane's
+ * edge too, as long as [keep] of the picture stays inside, or all of it where it or the pane
+ * is smaller than that. The result is the allowed place nearest to [edge].
  */
-fun restingEdge(edge: Float, length: Float, paneStart: Float, paneLength: Float): Float =
-    if (length <= paneLength) edge.coerceIn(paneStart, paneStart + paneLength - length)
-    else edge.coerceIn(paneStart + paneLength - length, paneStart)
+fun keptInView(edge: Float, length: Float, paneStart: Float, paneLength: Float, keep: Float): Float {
+    val kept = minOf(keep, length, paneLength).coerceAtLeast(0f)
+    return edge.coerceIn(paneStart + kept - length, paneStart + paneLength - kept)
+}
+
+/**
+ * How far a zoomed picture gets, moved from [from] towards [to]: it stops where no more than
+ * [keep] of it is left in the pane. One that starts further out than that is not pulled in;
+ * it only cannot go further.
+ */
+fun movedInView(from: Float, to: Float, length: Float, paneStart: Float, paneLength: Float, keep: Float): Float {
+    val allowed = keptInView(to, length, paneStart, paneLength, keep)
+    return when {
+        to < allowed -> maxOf(to, minOf(from, allowed))
+        to > allowed -> minOf(to, maxOf(from, allowed))
+        else -> to
+    }
+}

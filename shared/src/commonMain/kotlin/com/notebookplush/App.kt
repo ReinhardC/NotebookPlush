@@ -30,7 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
@@ -64,9 +66,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notebookplush.model.Document
+import com.notebookplush.model.EvenSplit
 import com.notebookplush.model.LocalImages
 import com.notebookplush.model.PreviewMode
 import com.notebookplush.model.Workspace
+import com.notebookplush.model.draggedShare
+import com.notebookplush.model.paneShare
 import com.notebookplush.resources.Res
 import com.notebookplush.resources.plush_notebook
 import com.notebookplush.ui.EditorIcons
@@ -76,6 +81,8 @@ import com.notebookplush.ui.EraserButton
 import com.notebookplush.ui.MarkdownPreview
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -89,9 +96,10 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import org.jetbrains.compose.resources.painterResource
+import kotlin.math.roundToInt
 
-// Toolbars: 70% chrome, with 30% of the scrolling text showing through.
-private const val ToolbarOpacity = .7f
+/** Thickness of the strip along the divider between editor and preview that takes hold of it. */
+private val SplitGripReach = 24.dp
 /** Space inside the find tab either side of its buttons and field. */
 private val TabInset = 6.dp
 /** Width of the concave curves that join the find tab's sides to the toolbar. */
@@ -193,6 +201,12 @@ fun App(
     /** Whether the Markdown preview fills a wide pane instead of keeping to a column in its middle. */
     previewFitWidth: Boolean,
     onPreviewFitWidthChanged: (Boolean) -> Unit,
+    /** How solid the file bar and the toolbar are over the text beneath them, 0 to 1. */
+    barOpacity: Float,
+    onBarOpacityChanged: (Float) -> Unit,
+    /** The editor's share of the window beside or above the preview, told when the divider is let go. */
+    previewSplit: Float,
+    onPreviewSplitChanged: (Float) -> Unit,
     /** Shared by every Markdown tab; other tabs show only the editor. */
     previewMode: PreviewMode,
     onPreviewModeChanged: (PreviewMode) -> Unit,
@@ -271,9 +285,10 @@ fun App(
                     showIndentGuides, showWhitespace,
                     onIndentGuidesChanged, onWhitespaceChanged, fullScreen, onFullScreenChanged,
                     tabSize, onTabSizeChanged, automaticUpdates, onAutomaticUpdatesChanged,
-                    updateCheckReady, onCheckUpdates, previewFitWidth, onPreviewFitWidthChanged, showLogo, onShowLogoChanged)
+                    updateCheckReady, onCheckUpdates, previewFitWidth, onPreviewFitWidthChanged,
+                    barOpacity, onBarOpacityChanged, showLogo, onShowLogoChanged)
                 else EditorWithPreview(preview, workspace.active.id, workspace.active.text,
-                    if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, previewFitWidth,
+                    if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, previewFitWidth, previewSplit, onPreviewSplitChanged,
                     localImages, onAllowLocalImages, onDeclineLocalImages, editor)
                 FileBar(workspace,
                     onNew = { showingSettings = false; onNew() },
@@ -295,7 +310,7 @@ fun App(
                         if (workspace.documents.firstOrNull { it.id == id }?.modified == true) reloadingId = id
                         else onReload(id)
                     },
-                    showLogo = showLogo, settingsOpen = settingsOpen, showingSettings = showingSettings,
+                    showLogo = showLogo, barOpacity = barOpacity, settingsOpen = settingsOpen, showingSettings = showingSettings,
                     onSettings = { showingSettings = true },
                     onCloseSettings = { settingsOpen = false; showingSettings = false },
                     onCloseOtherForSettings = {
@@ -340,7 +355,7 @@ fun App(
                         // inset and flare, so the two fields line up.
                         if (replaceReveal > 0.dp) Box(Modifier.align(Alignment.End).padding(end = 100.dp - TabInset - TabFlare)
                             .height(replaceReveal).clipToBounds()) {
-                            val barColor = toolbarColor()
+                            val barColor = toolbarColor(barOpacity)
                             Row(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).height(46.dp)
                                 .drawBehind { drawPath(tabHeaderPath(size, TabFlare.toPx(), 12.dp.toPx()), barColor) }
                                 .padding(horizontal = TabFlare + TabInset), verticalAlignment = Alignment.CenterVertically) {
@@ -349,7 +364,7 @@ fun App(
                             }
                         }
                         // Tools sit at the right edge so line starts stay readable through the translucent bar.
-                        Row(Modifier.fillMaxWidth().height(46.dp).background(toolbarColor()).padding(horizontal = 12.dp),
+                        Row(Modifier.fillMaxWidth().height(46.dp).background(toolbarColor(barOpacity)).padding(horizontal = 12.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             // As search opens, these slide left, and off the left edge when space runs out.
                             RightAnchored(fileToolsWidth, Modifier.weight(1f).fillMaxHeight()) {
@@ -465,7 +480,7 @@ fun App(
     }
 }
 
-private enum class Pane { Editor, Preview, Divider }
+private enum class Pane { Editor, Preview, Divider, Grip }
 
 /**
  * The editor, the Markdown preview, or both: side by side, or stacked in a narrow window with
@@ -475,49 +490,103 @@ private enum class Pane { Editor, Preview, Divider }
  */
 @Composable
 private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, bottomBars: Dp, dark: Boolean, fitWidth: Boolean,
-    images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit,
+    split: Float, onSplitChanged: (Float) -> Unit, images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit,
     editor: @Composable (Modifier, Boolean, Boolean) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val stacked = mode == PreviewMode.Split && maxWidth < SideBySideMinWidth
+        // The editor's share of the room. It follows the finger, and is kept once the finger is off.
+        var share by remember { mutableFloatStateOf(paneShare(split)) }
+        LaunchedEffect(split) { share = paneShare(split) }
+        val laidOut = remember { SplitLayout() }
+        // Where the grip stays while it is held. A grip that moved along under the finger would
+        // see the finger as standing still, and every other move would be dropped as a repeat.
+        var held by remember(mode, stacked) { mutableStateOf<Int?>(null) }
         Layout({
             if (mode != PreviewMode.Full) editor(Modifier.layoutId(Pane.Editor), dark, !stacked)
             if (mode != PreviewMode.Off) MarkdownPreview(document, text,
                 // Stacked, the editor above already clears the file bar and the logo.
                 topInset = if (stacked) 16.dp else PageInset, bottomInset = PageInset - ToolbarHeight + bottomBars,
                 fitWidth, images, onAllowImages, onDeclineImages, Modifier.layoutId(Pane.Preview))
-            if (mode == PreviewMode.Split) Box(Modifier.layoutId(Pane.Divider)
-                .background(lerp(MaterialTheme.colors.surface, MaterialTheme.colors.onSurface, .18f)))
+            if (mode == PreviewMode.Split) {
+                val colors = MaterialTheme.colors
+                // The pill that marks the divider as movable is drawn past the divider's own hairline.
+                Box(Modifier.layoutId(Pane.Divider).background(lerp(colors.surface, colors.onSurface, .18f)).drawBehind {
+                    val pill = if (stacked) Size(40.dp.toPx(), 5.dp.toPx()) else Size(5.dp.toPx(), 40.dp.toPx())
+                    drawRoundRect(lerp(colors.surface, colors.onSurface, .45f), center - Offset(pill.width / 2, pill.height / 2),
+                        pill, CornerRadius(pill.minDimension / 2))
+                })
+                SplitGrip(stacked, laidOut, share = { share }, onShare = { share = it },
+                    onHeld = { held = if (it) laidOut.gripStart else null; if (!it) onSplitChanged(share) },
+                    Modifier.layoutId(Pane.Grip))
+            }
         }, Modifier.fillMaxSize()) { measurables, constraints ->
             val width = constraints.maxWidth
             val height = constraints.maxHeight
             val editorPane = measurables.firstOrNull { it.layoutId == Pane.Editor }
             val previewPane = measurables.firstOrNull { it.layoutId == Pane.Preview }
             val divider = measurables.firstOrNull { it.layoutId == Pane.Divider }
+            val grip = measurables.firstOrNull { it.layoutId == Pane.Grip }
             val line = if (divider == null) 0 else 1.dp.roundToPx()
+            // Stacked, the panes share what the bars leave clear, so neither can end up all behind one.
+            val top = if (stacked) FileBarHeight.roundToPx() else 0
+            val shared = (if (stacked) height - top - bottomBars.roundToPx() - line else width - line).coerceAtLeast(0)
+            laidOut.room = shared
             // Where the editor ends: the window's edge, or the divider when both panes show.
             val cut = when {
                 editorPane == null -> 0
                 previewPane == null -> if (stacked) height else width
-                stacked -> {
-                    val top = FileBarHeight.roundToPx()
-                    (top + (height - top - bottomBars.roundToPx() - line) / 2).coerceIn(0, height - line)
-                }
-                else -> ((width - line) / 2).coerceAtLeast(0)
+                else -> (top + (shared * share).roundToInt()).coerceIn(0, (if (stacked) height else width) - line)
             }
             val rest = cut + line
+            val reach = SplitGripReach.roundToPx()
             val editorPlaceable = editorPane?.measure(
                 if (stacked) Constraints.fixed(width, cut) else Constraints.fixed(cut, height))
             val dividerPlaceable = divider?.measure(
                 if (stacked) Constraints.fixed(width, line) else Constraints.fixed(line, height))
             val previewPlaceable = previewPane?.measure(
                 if (stacked) Constraints.fixed(width, height - rest) else Constraints.fixed(width - rest, height))
+            val gripPlaceable = grip?.measure(
+                if (stacked) Constraints.fixed(width, reach) else Constraints.fixed(reach, height))
+            // The grip lies across the divider, over the edges of both panes.
+            val gripStart = held ?: (cut + (line - reach) / 2)
+            laidOut.gripStart = gripStart
             layout(width, height) {
                 editorPlaceable?.place(0, 0)
-                if (stacked) { dividerPlaceable?.place(0, cut); previewPlaceable?.place(0, rest) }
-                else { dividerPlaceable?.place(cut, 0); previewPlaceable?.place(rest, 0) }
+                if (stacked) { dividerPlaceable?.place(0, cut); previewPlaceable?.place(0, rest); gripPlaceable?.place(0, gripStart) }
+                else { dividerPlaceable?.place(cut, 0); previewPlaceable?.place(rest, 0); gripPlaceable?.place(gripStart, 0) }
             }
         }
     }
+}
+
+/** Where the split last put things, in pixels: the [room] the two panes have between them, and the grip's leading edge. */
+private class SplitLayout {
+    var room = 0
+    var gripStart = 0
+}
+
+/**
+ * The handle on the divider between editor and preview: an unseen strip along its whole
+ * length. Dragging it moves the divider, and a double tap puts the divider back in the middle.
+ * [share] is the editor's share of the room the panes have; [onHeld] tells when a drag begins
+ * and when the choice is made.
+ */
+@Composable
+private fun SplitGrip(stacked: Boolean, laidOut: SplitLayout, share: () -> Float, onShare: (Float) -> Unit,
+    onHeld: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    val held by rememberUpdatedState(onHeld)
+    Box(modifier.semantics { contentDescription = "Divider between editor and preview" }
+        .pointerInput(Unit) { detectTapGestures(onDoubleTap = { onShare(EvenSplit); held(false) }) }
+        .pointerInput(stacked, laidOut) {
+            var from = EvenSplit
+            var dragged = 0f
+            detectDragGestures(onDragStart = { from = share(); dragged = 0f; held(true) }, onDragEnd = { held(false) },
+                onDragCancel = { held(false) }) { change, by ->
+                change.consume()
+                dragged += if (stacked) by.y else by.x
+                onShare(draggedShare(from, dragged, laidOut.room.toFloat()))
+            }
+        })
 }
 
 @Composable
@@ -531,6 +600,7 @@ private fun FileBar(
     onRename: (Long) -> Unit,
     onReload: (Long) -> Unit,
     showLogo: Boolean,
+    barOpacity: Float,
     settingsOpen: Boolean,
     showingSettings: Boolean,
     onSettings: () -> Unit,
@@ -540,7 +610,7 @@ private fun FileBar(
     val colors = MaterialTheme.colors
     val newTabReveal = remember { BringIntoViewRequester() }
     // The mark deliberately overflows this slim strip onto the text below it.
-    Box(Modifier.fillMaxWidth().height(FileBarHeight).background(toolbarColor())) {
+    Box(Modifier.fillMaxWidth().height(FileBarHeight).background(toolbarColor(barOpacity))) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = if (showLogo) 90.dp else 4.dp, end = 4.dp)) {
             Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).widthIn(min = maxWidth),
                 verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
@@ -909,10 +979,11 @@ private fun RightAnchored(minWidth: Dp, modifier: Modifier, content: @Composable
     }
 }
 
+/** The bars' chrome, with the scrolling text showing through as far as [opacity] leaves it. */
 @Composable
-private fun toolbarColor(): Color {
+private fun toolbarColor(opacity: Float): Color {
     val colors = MaterialTheme.colors
-    return lerp(colors.surface, Color.Black, if (colors.isLight) .1f else .22f).copy(alpha = ToolbarOpacity)
+    return lerp(colors.surface, Color.Black, if (colors.isLight) .1f else .22f).copy(alpha = opacity)
 }
 
 @Composable
@@ -925,6 +996,7 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     automaticUpdates: Boolean, onAutomaticUpdatesChanged: (Boolean) -> Unit,
     updateCheckReady: Boolean, onCheckUpdates: () -> Unit,
     previewFitWidth: Boolean, onPreviewFitWidthChanged: (Boolean) -> Unit,
+    barOpacity: Float, onBarOpacityChanged: (Float) -> Unit,
     showLogo: Boolean, onShowLogoChanged: (Boolean) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(start = 24.dp, end = 24.dp, top = PageInset, bottom = PageInset),
@@ -941,6 +1013,7 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
             })
         SettingToggle("Fit preview to width", "Markdown preview fills a wide window instead of a centered column",
             previewFitWidth, onPreviewFitWidthChanged)
+        BarOpacitySetting(barOpacity, onBarOpacityChanged)
         SettingToggle("Show app icon", "The plush notebook beside the tabs", showLogo, onShowLogoChanged)
     }
 }
@@ -974,6 +1047,15 @@ private fun TabSizeSetting(tabSize: Int, onChanged: (Int) -> Unit) {
 }
 
 @Composable
+private fun BarOpacitySetting(opacity: Float, onChanged: (Float) -> Unit) {
+    SettingRow("Bar opacity", "How solid the tab bar and the toolbar are over the text", footer = {
+        Slider(opacity, onChanged, Modifier.fillMaxWidth().semantics { contentDescription = "Bar opacity" })
+    }) {
+        Text("${(opacity * 100).roundToInt()}%", color = MaterialTheme.colors.onSurface, fontSize = 15.sp)
+    }
+}
+
+@Composable
 private fun SettingRow(title: String, description: String, interaction: Modifier = Modifier,
     footer: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit) {
@@ -989,7 +1071,7 @@ private fun SettingRow(title: String, description: String, interaction: Modifier
             content()
         }
         if (footer != null) {
-            // Keep the button outside the toggle's touch target.
+            // Keep the control outside the toggle's touch target.
             Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { footer() }
         }
     }

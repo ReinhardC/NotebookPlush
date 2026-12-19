@@ -56,6 +56,8 @@ import kotlinx.coroutines.withContext
 /** Widest the rendered text runs, unless it is to fit the pane; a wider pane centers it. */
 private val ReadingWidth = 720.dp
 private val SideMargin = 20.dp
+/** How much of a zoomed picture or table always stays in sight, enough to take hold of. */
+private val ZoomKeptInView = 48.dp
 
 /**
  * The rendered form of a Markdown file, redrawn as [text] changes. [topInset] and [bottomInset]
@@ -93,7 +95,8 @@ internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomI
         val clear = with(LocalDensity.current) {
             Rect(0f, topInset.toPx(), constraints.maxWidth.toFloat(), constraints.maxHeight - bottomInset.toPx())
         }
-        SideEffect { zoom.resized(clear) }
+        val keep = with(LocalDensity.current) { ZoomKeptInView.toPx() }
+        SideEffect { zoom.resized(clear, keep) }
         // Task-list checkboxes take Material's secondary color, which this app leaves at its default.
         MaterialTheme(colors = colors.copy(secondary = colors.primary)) { Column(Modifier.fillMaxSize()) {
             if (notice != null) {

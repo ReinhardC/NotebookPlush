@@ -1,6 +1,7 @@
 package com.notebookplush
 
-import com.notebookplush.model.restingEdge
+import com.notebookplush.model.keptInView
+import com.notebookplush.model.movedInView
 import com.notebookplush.model.zoomRange
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -54,15 +55,41 @@ class ImageZoomTest {
         assertEquals(.485f, range.closesBelow(opened = true), 1e-6f)
     }
 
-    @Test fun aPictureThatFitsStaysWhereItIsPutAndALargerOneCoversThePane() {
-        // The pane runs from 100 to 500. A picture 200 long may lie anywhere from 100 to 300.
-        assertEquals(180f, restingEdge(edge = 180f, length = 200f, paneStart = 100f, paneLength = 400f), 0f)
-        assertEquals(100f, restingEdge(edge = -40f, length = 200f, paneStart = 100f, paneLength = 400f), 0f)
-        assertEquals(300f, restingEdge(edge = 350f, length = 200f, paneStart = 100f, paneLength = 400f), 0f)
-        assertEquals(100f, restingEdge(edge = 130f, length = 400f, paneStart = 100f, paneLength = 400f), 0f)
-        // 1000 long: its edge may lie anywhere from -500 to 100.
-        assertEquals(-200f, restingEdge(edge = -200f, length = 1000f, paneStart = 100f, paneLength = 400f), 0f)
-        assertEquals(100f, restingEdge(edge = 180f, length = 1000f, paneStart = 100f, paneLength = 400f), 0f)
-        assertEquals(-500f, restingEdge(edge = -900f, length = 1000f, paneStart = 100f, paneLength = 400f), 0f)
+    @Test fun aZoomedPictureGoesAnywhereShortOfOutOfSight() {
+        // The pane runs from 100 to 500, and 48 of the picture has to stay in it.
+        fun moved(from: Float, to: Float, length: Float) =
+            movedInView(from, to, length, paneStart = 100f, paneLength = 400f, keep = 48f)
+        // Inside, half out, and larger than the pane with a gap beside it: all left alone.
+        assertEquals(180f, moved(from = 150f, to = 180f, length = 200f), 0f)
+        assertEquals(0f, moved(from = 150f, to = 0f, length = 200f), 0f)
+        assertEquals(400f, moved(from = 150f, to = 400f, length = 200f), 0f)
+        assertEquals(180f, moved(from = 0f, to = 180f, length = 1000f), 0f)
+        // It stops with 48 left showing, at either end.
+        assertEquals(-52f, moved(from = 150f, to = -300f, length = 200f), 0f)
+        assertEquals(452f, moved(from = 150f, to = 900f, length = 200f), 0f)
+        assertEquals(-852f, moved(from = 0f, to = -2000f, length = 1000f), 0f)
+    }
+
+    @Test fun aPictureSmallerThanWhatMustShowStaysWhollyInside() {
+        assertEquals(100f, movedInView(from = 200f, to = 0f, length = 30f, paneStart = 100f, paneLength = 400f, keep = 48f), 0f)
+        assertEquals(470f, movedInView(from = 200f, to = 600f, length = 30f, paneStart = 100f, paneLength = 400f, keep = 48f), 0f)
+    }
+
+    @Test fun aPictureAlreadyFurtherOutIsNotPulledInOnlyStoppedFromGoingFurther() {
+        fun moved(from: Float, to: Float) =
+            movedInView(from, to, length = 200f, paneStart = 100f, paneLength = 400f, keep = 48f)
+        // Only 10 of it shows at the top. Pushed further out it stays; pulled in it follows.
+        assertEquals(-90f, moved(from = -90f, to = -120f), 0f)
+        assertEquals(-70f, moved(from = -90f, to = -70f), 0f)
+        assertEquals(490f, moved(from = 490f, to = 520f), 0f)
+        assertEquals(470f, moved(from = 490f, to = 470f), 0f)
+    }
+
+    @Test fun aPaneThatChangesBringsBackOnlyAPictureItLeftOutOfSight() {
+        assertEquals(0f, keptInView(edge = 0f, length = 200f, paneStart = 100f, paneLength = 400f, keep = 48f), 0f)
+        // The pane shrank to end at 300: the picture at 400 is out of it.
+        assertEquals(252f, keptInView(edge = 400f, length = 200f, paneStart = 100f, paneLength = 200f, keep = 48f), 0f)
+        // A pane smaller than what must show keeps what it can.
+        assertEquals(100f, keptInView(edge = 400f, length = 200f, paneStart = 100f, paneLength = 20f, keep = 48f), 0f)
     }
 }
