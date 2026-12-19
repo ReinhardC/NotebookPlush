@@ -7,6 +7,7 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.notebookplush.BuildConfig
+import com.notebookplush.model.SettingDefaults
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -33,7 +34,7 @@ internal data class UpdatesState(
 internal class UpdatesViewModel(application: Application) : AndroidViewModel(application) {
     private val client = HostedUpdateClient()
     private val preferences = application.getSharedPreferences("updates", android.content.Context.MODE_PRIVATE)
-    private val mutableAutomaticChecks = MutableStateFlow(preferences.getBoolean("automatic", true))
+    private val mutableAutomaticChecks = MutableStateFlow(preferences.getBoolean("automatic", SettingDefaults.AutomaticUpdates))
     val automaticChecks = mutableAutomaticChecks.asStateFlow()
     fun setAutomaticChecks(enabled: Boolean) { mutableAutomaticChecks.value = enabled; preferences.edit().putBoolean("automatic", enabled).apply() }
     private val mutableState = MutableStateFlow(UpdatesState())

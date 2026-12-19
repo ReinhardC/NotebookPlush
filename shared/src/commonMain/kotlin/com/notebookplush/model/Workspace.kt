@@ -1,8 +1,18 @@
 package com.notebookplush.model
 
+/**
+ * The kinds of file the + tab makes: plain text on a tap, any of them from its long-press menu,
+ * listed in this order. The name's ending is what decides how a tab is edited and shown.
+ */
+enum class NewFile(val menuLabel: String, val fileName: String) {
+    Json("New JSON file", "untitled.json"),
+    Markdown("New Markdown file", "untitled.md"),
+    Text("New text file", "untitled.txt"),
+}
+
 data class Document(
     val id: Long,
-    val name: String = "untitled.json",
+    val name: String = NewFile.Text.fileName,
     val text: String = "",
     val sourceUri: String? = null,
     val savedText: String = "",

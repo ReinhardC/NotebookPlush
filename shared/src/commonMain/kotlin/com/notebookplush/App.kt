@@ -69,11 +69,18 @@ import androidx.compose.ui.unit.sp
 import com.notebookplush.model.Document
 import com.notebookplush.model.EvenSplit
 import com.notebookplush.model.LocalImages
+import com.notebookplush.model.NewFile
 import com.notebookplush.model.PreviewMode
+import com.notebookplush.model.SettingDefaults
+import com.notebookplush.model.SettingReset
 import com.notebookplush.model.Workspace
 import com.notebookplush.model.draggedPast
 import com.notebookplush.model.draggedShare
+import com.notebookplush.model.opacityLabel
 import com.notebookplush.model.paneShare
+import com.notebookplush.model.resetAll
+import com.notebookplush.model.resetTo
+import com.notebookplush.model.tabSizeLabel
 import com.notebookplush.resources.Res
 import com.notebookplush.resources.plush_notebook
 import com.notebookplush.ui.EditorIcons
@@ -81,6 +88,7 @@ import com.notebookplush.ui.CloseAllTabsIcon
 import com.notebookplush.ui.CloseOtherTabsIcon
 import com.notebookplush.ui.EraserButton
 import com.notebookplush.ui.MarkdownPreview
+import com.notebookplush.ui.ResetButton
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -149,7 +157,8 @@ fun App(
     onOpen: () -> Unit,
     onSave: () -> Unit,
     onSaveAs: () -> Unit,
-    onNew: () -> Unit,
+    /** The + tab: plain text on a tap, the kind chosen from its long-press menu otherwise. */
+    onNew: (NewFile) -> Unit,
     onSelect: (Long) -> Unit,
     onCloseTabs: (Set<Long>, Long?, (Long) -> Unit) -> Unit,
     onRename: (Long, String) -> Unit,
@@ -298,7 +307,7 @@ fun App(
                     previewSplit, onPreviewSplitChanged, onPreviewModeChanged,
                     localImages, onAllowLocalImages, onDeclineLocalImages, editor)
                 FileBar(workspace,
-                    onNew = { showingSettings = false; onNew() },
+                    onNew = { showingSettings = false; onNew(it) },
                     onSelect = { showingSettings = false; onSelect(it) },
                     onClose = { id -> onCloseTabs(setOf(id), null) { lastDocumentId = it } },
                     onCloseAll = {
@@ -329,7 +338,7 @@ fun App(
                     val barWidth = maxWidth - 24.dp
                     val previewToolWidth = if (previewAvailable) 44.dp else 0.dp
                     val showPosition = barWidth >= 416.dp + previewToolWidth && !editorHidden && !searching
-                    // Prev + next + field; the field fills what is left beside the magnifier and Settings.
+                    // Field + prev + next; the field fills what is left beside the magnifier and Settings.
                     val searchFieldWidth = (barWidth - 196.dp).coerceIn(96.dp, 240.dp)
                     val searchGroupWidth = searchFieldWidth + 92.dp
                     val searchReveal by animateDpAsState(if (searching) searchGroupWidth else 0.dp,
@@ -342,9 +351,6 @@ fun App(
                     val fileToolsWidth = 44.dp * (if (showRedo) 4 else 3) + previewToolWidth
                     val stacked = maxWidth < SideBySideMinWidth
                     val findGroup = @Composable { takesFocus: Boolean ->
-                        Tool(EditorIcons.Previous, "Previous match", { onSearchPrevious(true) }, !searchQuery.isNullOrEmpty())
-                        Tool(EditorIcons.Next, "Next match", { onSearchNext(true) }, !searchQuery.isNullOrEmpty())
-                        Spacer(Modifier.width(4.dp))
                         SearchField("Search", "Search text", searching, takesFocus && pendingFocus == SearchFocus.Find,
                             { pendingFocus = null }, searchQuery.orEmpty(), searchStatus, { onSearchChanged(it) },
                             { onSearchNext(false) }, { onSearchPrevious(false) }, onClose = closeSearch,
@@ -354,6 +360,10 @@ fun App(
                             SearchToggle("Aa", "Match case", matchCase, onMatchCaseChanged)
                             SearchToggle("ab", "Whole word", wholeWord, onWholeWordChanged, bracketed = true)
                         }
+                        // The stepping buttons follow the field, on the side of the hand that holds the tools.
+                        Spacer(Modifier.width(4.dp))
+                        Tool(EditorIcons.Previous, "Previous match", { onSearchPrevious(true) }, !searchQuery.isNullOrEmpty())
+                        Tool(EditorIcons.Next, "Next match", { onSearchNext(true) }, !searchQuery.isNullOrEmpty())
                     }
                     Column(Modifier.fillMaxWidth()) {
                         // Replace lifts find into a tab that rises out of the toolbar over the replace group,
@@ -410,6 +420,13 @@ fun App(
                             if (searchReveal > 0.dp) RightAnchored(searchGroupWidth, Modifier.width(searchReveal).fillMaxHeight()) {
                                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
                                     if (replacing) {
+                                        SearchField("Replace", "Replace text", true, pendingFocus == SearchFocus.Replace,
+                                            { pendingFocus = null }, replaceText.orEmpty(), "", { onReplaceChanged(it) },
+                                            { onReplaceNext(false) }, { onReplacePrevious(false) }, onClose = closeReplace,
+                                            ImeAction.Done, replaceHistory, onDeleteReplaceHistory, Modifier.width(searchFieldWidth),
+                                            // Over the find tab, rather than covering it.
+                                            historyGap = FieldToBarTop + 46.dp)
+                                        Spacer(Modifier.width(4.dp))
                                         Tool(EditorIcons.ReplacePrevious, "Replace, then previous match", { onReplacePrevious(true) },
                                             !searchQuery.isNullOrEmpty())
                                         // Long press replaces every match, after a confirmation.
@@ -417,13 +434,6 @@ fun App(
                                             !searchQuery.isNullOrEmpty(),
                                             onLongClick = { if (matchCount > 0) confirmReplaceAll = true },
                                             onLongClickLabel = "Replace all")
-                                        Spacer(Modifier.width(4.dp))
-                                        SearchField("Replace", "Replace text", true, pendingFocus == SearchFocus.Replace,
-                                            { pendingFocus = null }, replaceText.orEmpty(), "", { onReplaceChanged(it) },
-                                            { onReplaceNext(false) }, { onReplacePrevious(false) }, onClose = closeReplace,
-                                            ImeAction.Done, replaceHistory, onDeleteReplaceHistory, Modifier.width(searchFieldWidth),
-                                            // Over the find tab, rather than covering it.
-                                            historyGap = FieldToBarTop + 46.dp)
                                     } else findGroup(true)
                                 }
                             }
@@ -637,7 +647,7 @@ private fun SplitGrip(stacked: Boolean, laidOut: SplitLayout, share: () -> Float
 @Composable
 private fun FileBar(
     workspace: Workspace,
-    onNew: () -> Unit,
+    onNew: (NewFile) -> Unit,
     onSelect: (Long) -> Unit,
     onClose: (Long) -> Unit,
     onCloseAll: () -> Unit,
@@ -709,15 +719,31 @@ private fun FileBar(
     }
 }
 
+/** A tap starts a plain text file; a long press offers the kinds there are. */
 @Composable
-private fun NewFileTab(onClick: () -> Unit, modifier: Modifier) {
+private fun NewFileTab(onNew: (NewFile) -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colors
+    var menu by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp)
-    Box(modifier.width(40.dp).height(46.dp).shadow(2.dp, shape)
-        .background(tabFace(active = false), shape).clip(shape)
-        .clickable(role = Role.Button, onClick = onClick)
-        .semantics { contentDescription = "New file" }, contentAlignment = Alignment.Center) {
-        Text("+", color = colors.onSurface.copy(alpha = .7f), fontSize = 20.sp)
+    Box(modifier) {
+        Box(Modifier.width(40.dp).height(46.dp).shadow(2.dp, shape)
+            .background(tabFace(active = false), shape).clip(shape)
+            .combinedClickable(role = Role.Button, onClick = { onNew(NewFile.Text) },
+                onLongClick = { menu = true }, onLongClickLabel = "Choose the kind of file")
+            .semantics { contentDescription = "New file" }, contentAlignment = Alignment.Center) {
+            Text("+", color = colors.onSurface.copy(alpha = .7f), fontSize = 20.sp)
+        }
+        MaterialTheme(shapes = MaterialTheme.shapes.copy(small = RoundedCornerShape(12.dp))) {
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                NewFile.entries.forEach { kind ->
+                    TabMenuItem(kind.menuLabel, when (kind) {
+                        NewFile.Json -> EditorIcons.Json
+                        NewFile.Markdown -> EditorIcons.Markdown
+                        NewFile.Text -> EditorIcons.File
+                    }) { menu = false; onNew(kind) }
+                }
+            }
+        }
     }
 }
 
@@ -1058,61 +1084,82 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     previewBlackOnWhite: Boolean, onPreviewBlackOnWhiteChanged: (Boolean) -> Unit,
     barOpacity: Float, onBarOpacityChanged: (Float) -> Unit,
     showLogo: Boolean, onShowLogoChanged: (Boolean) -> Unit) {
+    val wrap = resetTo(wordWrap, SettingDefaults.WordWrap, onWordWrapChanged)
+    val guides = resetTo(indentGuides, SettingDefaults.IndentGuides, onIndentGuidesChanged)
+    val spaces = resetTo(whitespace, SettingDefaults.Whitespace, onWhitespaceChanged)
+    val tabs = resetTo(tabSize, SettingDefaults.TabSize, tabSizeLabel(SettingDefaults.TabSize), onTabSizeChanged)
+    val redo = resetTo(showRedo, SettingDefaults.ShowRedo, onShowRedoChanged)
+    val full = resetTo(fullScreen, SettingDefaults.FullScreen, onFullScreenChanged)
+    val bars = resetTo(barOpacity, SettingDefaults.BarOpacity, opacityLabel(SettingDefaults.BarOpacity), onBarOpacityChanged)
+    val logo = resetTo(showLogo, SettingDefaults.ShowLogo, onShowLogoChanged)
+    val fit = resetTo(previewFitWidth, SettingDefaults.PreviewFitWidth, onPreviewFitWidthChanged)
+    val paper = resetTo(previewBlackOnWhite, SettingDefaults.PreviewBlackOnWhite, onPreviewBlackOnWhiteChanged)
+    val checks = resetTo(automaticUpdates, SettingDefaults.AutomaticUpdates, onAutomaticUpdatesChanged)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(start = 24.dp, end = 24.dp, top = PageInset, bottom = PageInset),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SettingsGroup("Editor", first = true)
-        SettingToggle("Word wrap", "Wrap long lines to the window width", wordWrap, onWordWrapChanged)
-        SettingToggle("Indent guides", "Show guides along nested JSON blocks", indentGuides, onIndentGuidesChanged)
-        SettingToggle("Show whitespace", "Mark spaces, tabs, and line endings", whitespace, onWhitespaceChanged)
-        TabSizeSetting(tabSize, onTabSizeChanged)
-        SettingsGroup("Interface")
-        SettingToggle("Show redo button", "Add Redo next to Undo in the bottom toolbar", showRedo, onShowRedoChanged)
-        SettingToggle("Full screen", "Hide system bars; swipe from an edge to show them briefly", fullScreen, onFullScreenChanged)
-        BarOpacitySetting(barOpacity, onBarOpacityChanged)
-        SettingToggle("Show app icon", "The plush notebook beside the tabs", showLogo, onShowLogoChanged)
-        SettingsGroup("Markdown preview")
+        SettingsGroup("Editor", listOf(wrap, guides, spaces, tabs), first = true)
+        SettingToggle("Word wrap", "Wrap long lines to the window width", wordWrap, onWordWrapChanged, wrap)
+        SettingToggle("Indent guides", "Show guides along nested JSON blocks", indentGuides, onIndentGuidesChanged, guides)
+        SettingToggle("Show whitespace", "Mark spaces, tabs, and line endings", whitespace, onWhitespaceChanged, spaces)
+        TabSizeSetting(tabSize, onTabSizeChanged, tabs)
+        SettingsGroup("Interface", listOf(redo, full, bars, logo))
+        SettingToggle("Show redo button", "Add Redo next to Undo in the bottom toolbar", showRedo, onShowRedoChanged, redo)
+        SettingToggle("Full screen", "Hide system bars; swipe from an edge to show them briefly", fullScreen, onFullScreenChanged, full)
+        BarOpacitySetting(barOpacity, onBarOpacityChanged, bars)
+        SettingToggle("Show app icon", "The plush notebook beside the tabs", showLogo, onShowLogoChanged, logo)
+        SettingsGroup("Markdown preview", listOf(fit, paper))
         SettingToggle("Fit preview to width", "Markdown preview fills a wide window instead of a centered column",
-            previewFitWidth, onPreviewFitWidthChanged)
+            previewFitWidth, onPreviewFitWidthChanged, fit)
         SettingToggle("Black on white preview", "Markdown preview as black text on a white page, in dark mode too",
-            previewBlackOnWhite, onPreviewBlackOnWhiteChanged)
-        SettingsGroup("Updates")
+            previewBlackOnWhite, onPreviewBlackOnWhiteChanged, paper)
+        SettingsGroup("Updates", listOf(checks))
         SettingToggle("Auto check for updates", "Check once at startup; Later pauses reminders for a week",
-            automaticUpdates, onAutomaticUpdatesChanged, footer = {
+            automaticUpdates, onAutomaticUpdatesChanged, checks, footer = {
                 OutlinedButton(onClick = onCheckUpdates, enabled = updateCheckReady) { Text("Check now") }
             })
     }
 }
 
-/** The heading over the settings of one subject. */
+/**
+ * The heading over the settings of one subject, and at its right end, over the rows' own resets,
+ * the reset of all of them.
+ */
 @Composable
-private fun SettingsGroup(title: String, first: Boolean = false) {
-    Text(title, Modifier.padding(start = 16.dp, top = if (first) 0.dp else 16.dp, bottom = 2.dp).semantics { heading() },
-        color = MaterialTheme.colors.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp)
+private fun SettingsGroup(title: String, settings: List<SettingReset>, first: Boolean = false) {
+    val all = resetAll(settings)
+    Row(Modifier.widthIn(max = SettingsWidth).fillMaxWidth().padding(top = if (first) 0.dp else 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f).padding(start = 16.dp).semantics { heading() },
+            color = MaterialTheme.colors.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp)
+        ResetButton("Reset all $title settings to their defaults", "Reset all $title settings", !all.atDefault,
+            all.onReset, height = 32.dp)
+    }
 }
+
+/** The settings keep to a column this wide in a wide window. */
+private val SettingsWidth = 560.dp
 
 @Composable
 private fun SettingToggle(title: String, description: String, checked: Boolean, onChanged: (Boolean) -> Unit,
-    footer: (@Composable () -> Unit)? = null) {
-    SettingRow(title, description, Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChanged), footer) {
+    reset: SettingReset, footer: (@Composable () -> Unit)? = null) {
+    SettingRow(title, description, reset, Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChanged), footer) {
         Switch(checked, onCheckedChange = null,
             colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colors.primary))
     }
 }
 
 @Composable
-private fun TabSizeSetting(tabSize: Int, onChanged: (Int) -> Unit) {
+private fun TabSizeSetting(tabSize: Int, onChanged: (Int) -> Unit, reset: SettingReset) {
     var expanded by remember { mutableStateOf(false) }
-    SettingRow("Tab size", "Width of tab characters and indentation steps") {
+    SettingRow("Tab size", "Width of tab characters and indentation steps", reset) {
         Box {
             OutlinedButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = "Tab size" }) {
-                Text("$tabSize ${if (tabSize == 1) "space" else "spaces"}")
+                Text(tabSizeLabel(tabSize))
             }
             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                 (1..8).forEach { size ->
-                    DropdownMenuItem(onClick = { expanded = false; onChanged(size) }) {
-                        Text("$size ${if (size == 1) "space" else "spaces"}")
-                    }
+                    DropdownMenuItem(onClick = { expanded = false; onChanged(size) }) { Text(tabSizeLabel(size)) }
                 }
             }
         }
@@ -1120,28 +1167,36 @@ private fun TabSizeSetting(tabSize: Int, onChanged: (Int) -> Unit) {
 }
 
 @Composable
-private fun BarOpacitySetting(opacity: Float, onChanged: (Float) -> Unit) {
-    SettingRow("Bar opacity", "How solid the tab bar and the toolbar are over the text", footer = {
+private fun BarOpacitySetting(opacity: Float, onChanged: (Float) -> Unit, reset: SettingReset) {
+    SettingRow("Bar opacity", "How solid the tab bar and the toolbar are over the text", reset, footer = {
         Slider(opacity, onChanged, Modifier.fillMaxWidth().semantics { contentDescription = "Bar opacity" })
     }) {
-        Text("${(opacity * 100).roundToInt()}%", color = MaterialTheme.colors.onSurface, fontSize = 15.sp)
+        Text(opacityLabel(opacity), color = MaterialTheme.colors.onSurface, fontSize = 15.sp)
     }
 }
 
+/**
+ * One setting's card: what it is, its control, and its reset. The reset stands outside
+ * [interaction], so a tap on a greyed arrow does not flip the switch beside it.
+ */
 @Composable
-private fun SettingRow(title: String, description: String, interaction: Modifier = Modifier,
+private fun SettingRow(title: String, description: String, reset: SettingReset, interaction: Modifier = Modifier,
     footer: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit) {
-    Column(Modifier.widthIn(max = 560.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
+    Column(Modifier.widthIn(max = SettingsWidth).fillMaxWidth().clip(RoundedCornerShape(12.dp))
         .background(MaterialTheme.colors.surface)) {
-        Row(Modifier.fillMaxWidth().then(interaction).padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(title, color = MaterialTheme.colors.onSurface, fontSize = 15.sp)
-                Text(description, color = MaterialTheme.colors.onSurface.copy(alpha = .6f), fontSize = 12.sp)
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).then(interaction).padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, color = MaterialTheme.colors.onSurface, fontSize = 15.sp)
+                    Text(description, color = MaterialTheme.colors.onSurface.copy(alpha = .6f), fontSize = 12.sp)
+                }
+                Spacer(Modifier.width(16.dp))
+                content()
             }
-            Spacer(Modifier.width(16.dp))
-            content()
+            ResetButton("Reset $title to default (${reset.defaultLabel})", "Default: ${reset.defaultLabel}",
+                !reset.atDefault, reset.onReset, height = 48.dp)
         }
         if (footer != null) {
             // Keep the control outside the toggle's touch target.

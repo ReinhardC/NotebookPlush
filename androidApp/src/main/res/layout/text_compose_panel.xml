@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Overrides Sora Editor's text_compose_panel by resource name, keeping its view ids, to put the
+  selection popup's buttons in the usual order: select all, then cut, copy, paste. Sora's own
+  layout has copy, paste, and cut last. Sora shows and hides each button itself: cut and copy
+  only with a selection, the long-select handle only without one. Lint cannot see that Sora
+  inflates this by name, nor that Sora looks up both wrapping views by their ids.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/panel_root"
+    tools:ignore="UnusedResources,UselessParent"
+    android:layout_width="wrap_content"
+    android:layout_height="match_parent"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <HorizontalScrollView
+        android:id="@+id/panel_hv"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/panel_btn_select_all"
+                android:layout_width="45dp"
+                android:layout_height="45dp"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@android:string/selectAll"
+                android:src="@drawable/round_select_all_20" />
+
+            <ImageButton
+                android:id="@+id/panel_btn_cut"
+                android:layout_width="45dp"
+                android:layout_height="45dp"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@android:string/cut"
+                android:src="@drawable/round_content_cut_20" />
+
+            <ImageButton
+                android:id="@+id/panel_btn_copy"
+                android:layout_width="45dp"
+                android:layout_height="45dp"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@android:string/copy"
+                android:src="@drawable/round_content_copy_20" />
+
+            <ImageButton
+                android:id="@+id/panel_btn_paste"
+                android:layout_width="45dp"
+                android:layout_height="45dp"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@android:string/paste"
+                android:src="@drawable/round_content_paste_20" />
+
+            <ImageButton
+                android:id="@+id/panel_btn_long_select"
+                android:layout_width="45dp"
+                android:layout_height="45dp"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@string/sora_editor_long_select"
+                android:src="@drawable/editor_text_select_start" />
+
+        </LinearLayout>
+
+    </HorizontalScrollView>
+
+</LinearLayout>

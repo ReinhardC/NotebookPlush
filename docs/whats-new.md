@@ -6,7 +6,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ### Markdown preview
 
-- A tab whose name ends in `.md` or `.markdown` gets a preview button in the bottom bar, beside Undo. Other tabs do not show it. To start a Markdown file, rename a new tab to `something.md`.
+- A tab whose name ends in `.md` or `.markdown` gets a preview button in the bottom bar, beside Undo. Other tabs do not show it. To start a Markdown file, hold `+` and choose **New Markdown file**, or rename a tab to `something.md`.
 - Each tap moves to the next view: **source only**, **split**, then **preview only**, and back. The button's icon shades the part of the window the preview takes, in the same color as the tools beside it. The choice applies to every Markdown tab and survives restarts; it starts at split.
 - **Split** puts the source on the left and the preview on the right. In a window narrower than 600 dp, such as a phone in portrait, the preview sits under the source instead, and the two share the space between the bars. Each pane scrolls on its own.
 - **Movable divider:** drag the divider between the panes, marked by a small pill at its middle, to give either pane more room, down to 15% for the other; double-tap it to make them equal again. The position is remembered across restarts and is the same for every Markdown tab.
@@ -32,9 +32,16 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 - The **×** in the corner, pinching it smaller again, a tap beside it, or Back returns it to the text. Two fingers moving together still scroll, and switching tabs puts it back.
 - Tables and SVG images stay sharp at any size, since they are drawn from their text and shapes; photos soften beyond their own pixels.
 
-### Settings in groups
+### Settings in groups, with resets
 
 - Settings are grouped by subject: **Editor**, **Interface**, **Markdown preview**, and **Updates**.
+- **Reset arrows:** every setting has a reset arrow at the end of its row. It is always there, and greyed while the setting is at its default, so a glance down the right edge shows which settings were changed. A long press, or a mouse's hover, says what the default is before you tap.
+- **Group resets:** the arrow at the right end of a group's heading puts back every setting of that group that was changed, and is greyed while there is none.
+
+### New files and the selection popup
+
+- **`+` starts a text file.** A tap on `+` opens `untitled.txt`, as does the first launch and closing the last tab. Hold `+` to choose **New JSON file**, **New Markdown file**, or **New text file**. The name's ending decides the rest: `.json` gets highlighting and indent guides, `.md` the preview.
+- **Cut, copy, paste:** the popup over a selection lists its buttons in that order, after select all.
 
 ### Bars and app icon
 
@@ -49,9 +56,9 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ### Search and replace
 
-- **Search:** tap the magnifier in the bottom bar (or press **Ctrl+F**; a single-line selection becomes the query). Matches are found as you type, and the nearest one at or after the cursor is selected; the field shows its position and the total, such as `3/12`. Step with the arrow buttons, **Enter** / **Shift+Enter**, or **F3** / **Shift+F3**. **Escape** or the magnifier closes search.
+- **Search:** tap the magnifier in the bottom bar (or press **Ctrl+F**; a single-line selection becomes the query). Matches are found as you type, and the nearest one at or after the cursor is selected; the field shows its position and the total, such as `3/12`. Step with the arrow buttons to the right of the field, **Enter** / **Shift+Enter**, or **F3** / **Shift+F3**. **Escape** or the magnifier closes search.
 - **Options:** **Aa** in the search field matches case, and **ab** matches whole words only. Both apply to replacing too and are remembered across launches.
-- **Replace:** hold the magnifier (or press **Ctrl+H**), whether search is open or not. The search field and its arrows rise into a tab above the toolbar, and the replace field takes their place with its own arrows: replace the selected match, then step to the next or previous one. When the selection is not a match, the first press only finds one. An empty replacement deletes the match. Hold the magnifier again to close just the replace row.
+- **Replace:** hold the magnifier (or press **Ctrl+H**), whether search is open or not. The search field and its arrows rise into a tab above the toolbar, and the replace field takes their place with its own arrows, to its right as well: replace the selected match, then step to the next or previous one. When the selection is not a match, the first press only finds one. An empty replacement deletes the match. Hold the magnifier again to close just the replace row.
 - **Replace all:** hold the replace-next arrow. After a confirmation that names the count and options, every match is replaced in a single edit, so one Undo restores them all.
 - **History:** each field has its own history popup, newest first and filtered by what is typed. It opens when the field is focused empty, while typing, or when the field is tapped; pick an entry to use it, or press its eraser to forget it. A value is remembered once used: stepping through matches, replacing, or leaving it in the field when closing. The eraser inside a field clears it.
 - Closing search or the replace row keeps both fields' text, and reopening brings it back, including after the app restarts.

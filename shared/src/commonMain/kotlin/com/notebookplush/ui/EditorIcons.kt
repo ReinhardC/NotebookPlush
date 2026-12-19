@@ -58,6 +58,12 @@ internal object EditorIcons {
         arcToRelative(8f, 8f, 0f, true, true, -2.34f, -5.66f)
         moveTo(17.66f, 2.5f); lineTo(17.66f, 6.34f); lineTo(13.82f, 6.34f)
     }
+    /** [Reload] turned back: a ring open at the upper left, its arrowhead pointing on anticlockwise. */
+    val Reset = icon("Reset") {
+        moveTo(4f, 12f)
+        arcToRelative(8f, 8f, 0f, true, false, 2.34f, -5.66f)
+        moveTo(6.34f, 2.5f); lineTo(6.34f, 6.34f); lineTo(10.18f, 6.34f)
+    }
     val Search = icon("Search") {
         moveTo(17f, 10f)
         arcToRelative(7f, 7f, 0f, false, true, -14f, 0f)

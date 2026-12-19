@@ -3,6 +3,7 @@ package com.notebookplush.storage
 import android.content.Context
 import android.util.AtomicFile
 import com.notebookplush.model.Document
+import com.notebookplush.model.NewFile
 import com.notebookplush.model.Workspace
 import org.json.JSONArray
 import org.json.JSONObject
@@ -42,7 +43,7 @@ internal class WorkspaceStore(context: Context) {
     fun load(): Workspace {
         if (!file.baseFile.exists() && !File(file.baseFile.path + ".bak").exists()) {
             // Keep the single-file prototype's draft when upgrading to tabs.
-            return Workspace(listOf(Document(1, preferences.getString("name", "untitled.json").orEmpty(),
+            return Workspace(listOf(Document(1, preferences.getString("name", NewFile.Text.fileName).orEmpty(),
                 preferences.getString("text", "").orEmpty())))
         }
         return WorkspaceCodec.decode(file.openRead().bufferedReader(Charsets.UTF_8).use { it.readText() })

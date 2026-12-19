@@ -32,7 +32,9 @@ import com.notebookplush.model.Document
 import com.notebookplush.model.EvenSplit
 import com.notebookplush.model.ImageAccess
 import com.notebookplush.model.LocalImages
+import com.notebookplush.model.NewFile
 import com.notebookplush.model.PreviewMode
+import com.notebookplush.model.SettingDefaults
 import com.notebookplush.model.Workspace
 import com.notebookplush.model.usableOpacity
 import com.notebookplush.model.isMarkdownFile
@@ -149,17 +151,17 @@ class MainActivity : ComponentActivity() {
         searchQuery = savedInstanceState?.getString("searchQuery")
         replaceText = savedInstanceState?.getString("replaceText")
         enableEdgeToEdge()
-        wordWrap = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("wrap", false)
-        showRedo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showRedo", false)
-        showLogo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showLogo", true)
-        previewFitWidth = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("previewFitWidth", false)
-        previewBlackOnWhite = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("previewBlackOnWhite", false)
-        barOpacity = usableOpacity(getSharedPreferences("notebook", MODE_PRIVATE).getFloat("barOpacity", DefaultBarOpacity))
+        wordWrap = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("wrap", SettingDefaults.WordWrap)
+        showRedo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showRedo", SettingDefaults.ShowRedo)
+        showLogo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showLogo", SettingDefaults.ShowLogo)
+        previewFitWidth = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("previewFitWidth", SettingDefaults.PreviewFitWidth)
+        previewBlackOnWhite = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("previewBlackOnWhite", SettingDefaults.PreviewBlackOnWhite)
+        barOpacity = usableOpacity(getSharedPreferences("notebook", MODE_PRIVATE).getFloat("barOpacity", SettingDefaults.BarOpacity))
         previewSplit = paneShare(getSharedPreferences("notebook", MODE_PRIVATE).getFloat("previewSplit", EvenSplit))
-        showIndentGuides = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("indentGuides", true)
-        showWhitespace = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("whitespace", false)
-        fullScreen = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("fullScreen", false)
-        tabSize = getSharedPreferences("notebook", MODE_PRIVATE).getInt("tabSize", 2).coerceIn(1, 8)
+        showIndentGuides = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("indentGuides", SettingDefaults.IndentGuides)
+        showWhitespace = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("whitespace", SettingDefaults.Whitespace)
+        fullScreen = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("fullScreen", SettingDefaults.FullScreen)
+        tabSize = getSharedPreferences("notebook", MODE_PRIVATE).getInt("tabSize", SettingDefaults.TabSize).coerceIn(1, 8)
         getSharedPreferences("notebook", MODE_PRIVATE).let { prefs ->
             previewMode = prefs.getString("previewMode", null)
                 ?.let { saved -> PreviewMode.entries.firstOrNull { it.name == saved } } ?: PreviewMode.Split
@@ -210,7 +212,7 @@ class MainActivity : ComponentActivity() {
                 onOpen = { openFile.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
                 onSave = { saveDocument() },
                 onSaveAs = { saveDocumentAs() },
-                onNew = { newDocument() }, onSelect = { selectDocument(it) },
+                onNew = { newDocument(it) }, onSelect = { selectDocument(it) },
                 onCloseTabs = { ids, keepId, onClosed -> requestCloseTabs(ids, keepId, onClosed) },
                 onRename = { id, name -> renameDocument(id, name) },
                 onReload = { reloadDocument(it) },
@@ -719,9 +721,10 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    internal fun newDocument() {
+    /** A new empty tab of [kind]: its name's ending picks the highlighting, and for Markdown the preview. */
+    internal fun newDocument(kind: NewFile = NewFile.Text) {
         captureEditors()
-        change(workspace.add(Document(workspace.nextId())))
+        change(workspace.add(Document(workspace.nextId(), kind.fileName)))
         refreshEditorState()
     }
 
