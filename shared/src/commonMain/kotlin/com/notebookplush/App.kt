@@ -714,7 +714,7 @@ private fun NewFileTab(onClick: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colors
     val shape = RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp)
     Box(modifier.width(40.dp).height(46.dp).shadow(2.dp, shape)
-        .background(colors.surface.copy(alpha = .65f), shape).clip(shape)
+        .background(tabFace(active = false), shape).clip(shape)
         .clickable(role = Role.Button, onClick = onClick)
         .semantics { contentDescription = "New file" }, contentAlignment = Alignment.Center) {
         Text("+", color = colors.onSurface.copy(alpha = .7f), fontSize = 20.sp)
@@ -729,7 +729,7 @@ private fun FileTab(name: String, modified: Boolean, icon: ImageVector, active: 
     val colors = MaterialTheme.colors
     var menu by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp)
-    val face = if (active) colors.surface else colors.surface.copy(alpha = .65f)
+    val face = tabFace(active)
     Box(modifier) {
         Row(Modifier.height(46.dp).widthIn(min = 88.dp, max = 168.dp).shadow(if (active) 6.dp else 2.dp, shape)
             .background(face, shape).clip(shape).combinedClickable(role = Role.Tab, onClick = onClick,
@@ -1021,6 +1021,18 @@ private fun RightAnchored(minWidth: Dp, modifier: Modifier, content: @Composable
         layout(constraints.maxWidth, constraints.maxHeight) {
             placeables.forEach { it.place(constraints.maxWidth - width, 0) }
         }
+    }
+}
+
+/** A tab's face: the page's paper for the tab in front, and for the others a lighter shade of the bar they stand on. */
+@Composable
+private fun tabFace(active: Boolean): Color {
+    val colors = MaterialTheme.colors
+    return when {
+        active -> colors.surface
+        // The paper is warm, and thinned over the blue bar it turns grey, so light mode takes the page's blue.
+        colors.isLight -> colors.background.copy(alpha = .8f)
+        else -> colors.surface.copy(alpha = .65f)
     }
 }
 

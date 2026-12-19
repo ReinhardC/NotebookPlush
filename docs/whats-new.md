@@ -39,7 +39,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 ### Bars and app icon
 
 - **Bar opacity** (Settings) is a slider for how solid the tab bar and the bottom toolbar are over the text scrolling behind them, from clear at 0% to solid at 100%. It starts at 70% and takes effect as you drag.
-- In light mode the bars are a blue tint of the page; in dark mode a darker surface. Either way they set off the raised tab faces and the accent line.
+- In light mode the bars are a blue tint of the page and the tabs behind the active one a lighter blue; in dark mode both are darker surfaces. Either way they set off the active tab, which has the page's own colour, and the accent line.
 - **Show app icon** (Settings, under Interface, on by default) hides the plush notebook at the top-left corner when turned off. The tabs then use its width, and the page margins stay as they are.
 
 ### Selecting with two fingers
