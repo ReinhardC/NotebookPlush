@@ -190,6 +190,9 @@ fun App(
     /** The plush notebook at the top-left corner; hidden, its width goes to the tabs. */
     showLogo: Boolean,
     onShowLogoChanged: (Boolean) -> Unit,
+    /** Whether the Markdown preview fills a wide pane instead of keeping to a column in its middle. */
+    previewFitWidth: Boolean,
+    onPreviewFitWidthChanged: (Boolean) -> Unit,
     /** Shared by every Markdown tab; other tabs show only the editor. */
     previewMode: PreviewMode,
     onPreviewModeChanged: (PreviewMode) -> Unit,
@@ -268,9 +271,9 @@ fun App(
                     showIndentGuides, showWhitespace,
                     onIndentGuidesChanged, onWhitespaceChanged, fullScreen, onFullScreenChanged,
                     tabSize, onTabSizeChanged, automaticUpdates, onAutomaticUpdatesChanged,
-                    updateCheckReady, onCheckUpdates, showLogo, onShowLogoChanged)
+                    updateCheckReady, onCheckUpdates, previewFitWidth, onPreviewFitWidthChanged, showLogo, onShowLogoChanged)
                 else EditorWithPreview(preview, workspace.active.id, workspace.active.text,
-                    if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark,
+                    if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, previewFitWidth,
                     localImages, onAllowLocalImages, onDeclineLocalImages, editor)
                 FileBar(workspace,
                     onNew = { showingSettings = false; onNew() },
@@ -471,7 +474,7 @@ private enum class Pane { Editor, Preview, Divider }
  * view is not rebuilt as the preview comes and goes.
  */
 @Composable
-private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, bottomBars: Dp, dark: Boolean,
+private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, bottomBars: Dp, dark: Boolean, fitWidth: Boolean,
     images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit,
     editor: @Composable (Modifier, Boolean, Boolean) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -481,7 +484,7 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
             if (mode != PreviewMode.Off) MarkdownPreview(document, text,
                 // Stacked, the editor above already clears the file bar and the logo.
                 topInset = if (stacked) 16.dp else PageInset, bottomInset = PageInset - ToolbarHeight + bottomBars,
-                images, onAllowImages, onDeclineImages, Modifier.layoutId(Pane.Preview))
+                fitWidth, images, onAllowImages, onDeclineImages, Modifier.layoutId(Pane.Preview))
             if (mode == PreviewMode.Split) Box(Modifier.layoutId(Pane.Divider)
                 .background(lerp(MaterialTheme.colors.surface, MaterialTheme.colors.onSurface, .18f)))
         }, Modifier.fillMaxSize()) { measurables, constraints ->
@@ -921,6 +924,7 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     tabSize: Int, onTabSizeChanged: (Int) -> Unit,
     automaticUpdates: Boolean, onAutomaticUpdatesChanged: (Boolean) -> Unit,
     updateCheckReady: Boolean, onCheckUpdates: () -> Unit,
+    previewFitWidth: Boolean, onPreviewFitWidthChanged: (Boolean) -> Unit,
     showLogo: Boolean, onShowLogoChanged: (Boolean) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(start = 24.dp, end = 24.dp, top = PageInset, bottom = PageInset),
@@ -935,6 +939,8 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
             automaticUpdates, onAutomaticUpdatesChanged, footer = {
                 OutlinedButton(onClick = onCheckUpdates, enabled = updateCheckReady) { Text("Check now") }
             })
+        SettingToggle("Fit preview to width", "Markdown preview fills a wide window instead of a centered column",
+            previewFitWidth, onPreviewFitWidthChanged)
         SettingToggle("Show app icon", "The plush notebook beside the tabs", showLogo, onShowLogoChanged)
     }
 }

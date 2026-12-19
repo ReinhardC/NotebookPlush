@@ -53,13 +53,14 @@ import com.notebookplush.model.hasLocalImages
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** Widest the rendered text runs; a wider pane centers it. */
+/** Widest the rendered text runs, unless it is to fit the pane; a wider pane centers it. */
 private val ReadingWidth = 720.dp
 private val SideMargin = 20.dp
 
 /**
  * The rendered form of a Markdown file, redrawn as [text] changes. [topInset] and [bottomInset]
  * are scrolling margins: the pane itself reaches under the translucent bars drawn over it.
+ * With [fitWidth] the text runs the width of the pane; without, it keeps to a readable column.
  * It is GitHub-flavored Markdown, with pictures from the web, from the document itself, and
  * through [images] from the device. When the document shows pictures from the device that
  * cannot be read, a notice above the text says why and offers [onAllowImages]. Tables show all
@@ -67,7 +68,7 @@ private val SideMargin = 20.dp
  * the text to zoom it, until another [document] takes the pane.
  */
 @Composable
-internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomInset: Dp, images: LocalImages,
+internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomInset: Dp, fitWidth: Boolean, images: LocalImages,
     onAllowImages: () -> Unit, onDeclineImages: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colors
     val zoom = rememberImageZoom()
@@ -87,7 +88,7 @@ internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomI
     fun heading(size: Int) = body.copy(fontSize = size.sp, lineHeight = (size * 1.3f).sp, fontWeight = FontWeight.SemiBold)
     BoxWithConstraints(modifier.background(colors.surface).semantics { contentDescription = "Markdown preview" }
         .onGloballyPositioned { zoom.pane = it }.liftsPictures(zoom)) {
-        val side = maxOf(SideMargin, (maxWidth - ReadingWidth) / 2)
+        val side = if (fitWidth) SideMargin else maxOf(SideMargin, (maxWidth - ReadingWidth) / 2)
         // A zoomed picture rests where the text does: between the bars.
         val clear = with(LocalDensity.current) {
             Rect(0f, topInset.toPx(), constraints.maxWidth.toFloat(), constraints.maxHeight - bottomInset.toPx())

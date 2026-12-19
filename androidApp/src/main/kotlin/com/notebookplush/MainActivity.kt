@@ -70,6 +70,7 @@ class MainActivity : ComponentActivity() {
     private var wordWrap by mutableStateOf(false)
     private var showRedo by mutableStateOf(false)
     private var showLogo by mutableStateOf(true)
+    private var previewFitWidth by mutableStateOf(false)
     private var showIndentGuides by mutableStateOf(true)
     private var showWhitespace by mutableStateOf(false)
     private var fullScreen by mutableStateOf(false)
@@ -144,6 +145,7 @@ class MainActivity : ComponentActivity() {
         wordWrap = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("wrap", false)
         showRedo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showRedo", false)
         showLogo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showLogo", true)
+        previewFitWidth = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("previewFitWidth", false)
         showIndentGuides = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("indentGuides", true)
         showWhitespace = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("whitespace", false)
         fullScreen = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("fullScreen", false)
@@ -191,6 +193,7 @@ class MainActivity : ComponentActivity() {
                 onWrapChanged = { setWordWrap(it) },
                 showRedo = showRedo, onShowRedoChanged = { setShowRedo(it) },
                 showLogo = showLogo, onShowLogoChanged = { setShowLogo(it) },
+                previewFitWidth = previewFitWidth, onPreviewFitWidthChanged = { setPreviewFitWidth(it) },
                 onOpen = { openFile.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
                 onSave = { saveDocument() },
                 onSaveAs = { saveDocumentAs() },
@@ -447,6 +450,11 @@ class MainActivity : ComponentActivity() {
     internal fun setShowLogo(enabled: Boolean) {
         showLogo = enabled
         getSharedPreferences("notebook", MODE_PRIVATE).edit().putBoolean("showLogo", enabled).apply()
+    }
+
+    internal fun setPreviewFitWidth(enabled: Boolean) {
+        previewFitWidth = enabled
+        getSharedPreferences("notebook", MODE_PRIVATE).edit().putBoolean("previewFitWidth", enabled).apply()
     }
 
     internal fun setShowRedo(enabled: Boolean) {
