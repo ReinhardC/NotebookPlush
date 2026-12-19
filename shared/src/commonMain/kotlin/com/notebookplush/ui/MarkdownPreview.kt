@@ -46,12 +46,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mikepenz.markdown.compose.MarkdownElement
+import org.intellij.markdown.ast.getTextInNode
+import org.intellij.markdown.MarkdownTokenTypes
 import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.m2.elements.MarkdownCheckBox
 import com.mikepenz.markdown.m2.Markdown
 import com.mikepenz.markdown.m2.markdownColor
 import com.mikepenz.markdown.m2.markdownTypography
 import com.mikepenz.markdown.model.markdownAnimations
+import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownPadding
 import com.mikepenz.markdown.model.rememberMarkdownState
 import com.notebookplush.model.ImageAccess
@@ -154,6 +157,7 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
                     alertTitle = body.copy(fontWeight = FontWeight.Bold),
                     table = body.copy(fontSize = 14.sp, lineHeight = 20.sp),
                 ),
+                annotator = Underlines,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 padding = markdownPadding(block = 6.dp),
                 // The default size animation would clip text to its old bounds whenever the
@@ -232,4 +236,33 @@ private fun ImageNotice(state: ImageAccess, onAllow: () -> Unit, onDecline: () -
                 "Open it from device storage to see them.", Modifier.padding(top = 8.dp, end = 8.dp, bottom = 8.dp), style = words)
         }
     }
+}
+
+/** Whether [node] is the tag that starts underlining (true) or ends it (false); null for anything else. */
+private fun underlineTag(content: String, node: ASTNode): Boolean? {
+    if (node.type != MarkdownTokenTypes.HTML_TAG) return null
+    val tag = node.getTextInNode(content)
+    return when {
+        tag.contentEquals("<u>", ignoreCase = true) -> true
+        tag.contentEquals("</u>", ignoreCase = true) -> false
+        else -> null
+    }
+}
+
+/**
+ * Underlining, which Markdown has no marks for: text between `<u>` and `</u>` is underlined, as
+ * the editor's underline button writes it. The tags are paired within their paragraph first, so
+ * one without its partner changes nothing. The renderer drops every other tag, as it did these.
+ */
+private val Underlines = markdownAnnotator { content, child ->
+    val opens = underlineTag(content, child) ?: return@markdownAnnotator false
+    val open = ArrayDeque<ASTNode>()
+    val paired = mutableSetOf<ASTNode>()
+    for (sibling in child.parent?.children.orEmpty()) when (underlineTag(content, sibling)) {
+        true -> open.addLast(sibling)
+        false -> open.removeLastOrNull()?.let { paired += it; paired += sibling }
+        null -> Unit
+    }
+    if (child in paired) { if (opens) pushStyle(SpanStyle(textDecoration = TextDecoration.Underline)) else pop() }
+    true
 }

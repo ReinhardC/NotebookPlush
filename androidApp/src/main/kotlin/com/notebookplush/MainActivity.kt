@@ -44,6 +44,7 @@ import com.notebookplush.storage.WorkspaceSession
 import com.notebookplush.update.UpdatesDialog
 import com.notebookplush.update.UpdatesViewModel
 import com.notebookplush.ui.ImmersiveSystemBars
+import com.notebookplush.ui.MarkdownActionWindow
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
@@ -52,6 +53,7 @@ import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.EditorSearcher
 import io.github.rosemoe.sora.widget.InsetCodeEditor
+import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.subscribeAlways
 import java.io.File
 
@@ -255,6 +257,9 @@ class MainActivity : ComponentActivity() {
                                         setWordwrap(wordWrap)
                                         JsonHighlighting.applyTheme(this, dark)
                                         setEditorLanguage(if (document.name.endsWith(".json", true)) TextMateLanguage.create("source.json", false) else EmptyLanguage())
+                                        // The selection popup, with Markdown formatting for Markdown tabs.
+                                        replaceComponent(EditorTextActionWindow::class.java,
+                                            MarkdownActionWindow(this).apply { markdown = document.isMarkdown })
                                         setText(document.text)
                                         val line = document.cursorLine.coerceIn(0, text.lineCount - 1)
                                         setSelection(line, document.cursorColumn.coerceIn(0, text.getColumnCount(line)))
@@ -777,6 +782,8 @@ class MainActivity : ComponentActivity() {
         if (json != (editor.editorLanguage is TextMateLanguage)) {
             editor.setEditorLanguage(if (json) TextMateLanguage.create("source.json", false) else EmptyLanguage())
         }
+        // A rename can make a tab a Markdown file, or stop it being one.
+        (editor.getComponent(EditorTextActionWindow::class.java) as? MarkdownActionWindow)?.markdown = document.isMarkdown
     }
 
     private fun saveWorkspace() {

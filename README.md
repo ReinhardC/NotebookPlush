@@ -29,6 +29,7 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 - Images load from the web, from the document itself (`data:` links), and from files beside it, as PNG, JPEG, GIF, WebP, or SVG. For files beside the document the preview asks once for access to the device's files. Web images are fetched from their servers, which tells those servers the file was opened.
 - Tables always show all their columns, wrapped or drawn smaller to fit. Pinch an image or a table to lift it out and zoom it; it stays where you leave it until you close it with the **×**, a tap beside it, or Back.
 - The preview scrolls to the place you are editing when that is out of view.
+- In a Markdown tab the selection popup adds formatting above cut, copy, and paste: bold, italic, underline, strikethrough, code, link, headings, lists, tasks, and quote. Each is a toggle and one undo step.
 - In Settings, **Fit preview to width** lets the preview use a wide pane instead of a centered column, and **Black on white preview** draws it as black text on a white page, in dark mode too.
 
 ### Search and replace

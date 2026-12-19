@@ -1,0 +1,151 @@
+package com.notebookplush.ui
+
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffColorFilter
+import android.graphics.Typeface
+import android.os.Build
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.StrikethroughSpan
+import android.text.style.UnderlineSpan
+import android.util.TypedValue
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import com.notebookplush.R
+import com.notebookplush.model.MarkdownFormat
+import com.notebookplush.model.formatMarkdown
+import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
+import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
+
+/**
+ * Sora's selection popup with two rows of Markdown formatting above its own buttons, shown
+ * while [markdown] is set: the inline formats over the block ones, all of them in view at once.
+ * The rows are declared empty in the app's override of Sora's text_compose_panel layout.
+ *
+ * A formatting button leaves the popup up and the words selected, so one format can follow
+ * another; Sora's own buttons close it as they always did.
+ */
+internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : EditorTextActionWindow(codeEditor) {
+    private val formats: View = view.findViewById(R.id.markdown_formats)
+    private val divider: View = view.findViewById(R.id.markdown_formats_divider)
+    private val buttons = mutableListOf<View>()
+    /** False while Sora's constructor runs, which calls [applyColorScheme] before the fields above are set. */
+    private var built = false
+
+    /** Whether the tab is a Markdown file, which is what the formatting rows are for. */
+    var markdown: Boolean = false
+        set(value) {
+            field = value
+            formats.visibility = if (value) View.VISIBLE else View.GONE
+            // Sora keeps whatever height it was last given, and takes the width from the layout.
+            setSize(width, dp(if (value) StandardHeight + FormatsHeight else StandardHeight))
+        }
+
+    init {
+        fill(view.findViewById(R.id.markdown_inline_formats), MarkdownFormat.entries.filter { it.inline })
+        fill(view.findViewById(R.id.markdown_block_formats), MarkdownFormat.entries.filterNot { it.inline })
+        built = true
+        tint()
+    }
+
+    private fun dp(value: Int) = (value * codeEditor.dpUnit).toInt()
+
+    private fun fill(row: LinearLayout, formats: List<MarkdownFormat>) {
+        val ripple = TypedValue().also { codeEditor.context.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }
+        for (format in formats) {
+            val button = format.icon?.let { icon ->
+                ImageView(codeEditor.context).apply { setImageResource(icon); scaleType = ImageView.ScaleType.CENTER }
+            } ?: TextView(codeEditor.context).apply {
+                gravity = Gravity.CENTER
+                includeFontPadding = false
+                format.write(this)
+            }
+            button.contentDescription = format.label
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) button.tooltipText = format.label
+            button.setBackgroundResource(ripple.resourceId)
+            button.isClickable = true
+            button.setOnClickListener { codeEditor.applyMarkdownFormat(format) }
+            row.addView(button, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
+            buttons += button
+        }
+    }
+
+    override fun applyColorScheme() {
+        super.applyColorScheme()
+        if (built) tint()
+    }
+
+    private fun tint() {
+        val color = codeEditor.colorScheme.getColor(EditorColorScheme.TEXT_ACTION_WINDOW_ICON_COLOR)
+        for (button in buttons) when (button) {
+            is TextView -> button.setTextColor(color)
+            is ImageView -> button.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_ATOP)
+        }
+        divider.setBackgroundColor(color and 0x00FFFFFF or 0x33000000)
+    }
+
+    private companion object {
+        /** Sora's own row, and the two rows of formats with their divider, in dp. */
+        const val StandardHeight = 48
+        const val FormatsHeight = 34 + 34 + 1
+    }
+}
+
+private val MarkdownFormat.inline: Boolean
+    get() = when (this) {
+        MarkdownFormat.Bold, MarkdownFormat.Italic, MarkdownFormat.Underline, MarkdownFormat.Strikethrough,
+        MarkdownFormat.Code, MarkdownFormat.Link -> true
+        else -> false
+    }
+
+/** The formats without a letter to stand for them. */
+private val MarkdownFormat.icon: Int?
+    get() = when (this) {
+        MarkdownFormat.Link -> R.drawable.ic_markdown_link
+        MarkdownFormat.BulletList -> R.drawable.ic_markdown_bullets
+        MarkdownFormat.NumberedList -> R.drawable.ic_markdown_numbers
+        MarkdownFormat.TaskList -> R.drawable.ic_markdown_task
+        MarkdownFormat.Quote -> R.drawable.ic_markdown_quote
+        else -> null
+    }
+
+/** A format's letter, set as the format sets text. */
+private fun MarkdownFormat.write(button: TextView) {
+    button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+    when (this) {
+        MarkdownFormat.Bold -> { button.text = "B"; button.typeface = Typeface.DEFAULT_BOLD }
+        MarkdownFormat.Italic -> { button.text = "I"; button.typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC) }
+        MarkdownFormat.Underline -> button.text = SpannableString("U").apply { setSpan(UnderlineSpan(), 0, 1, Spanned.SPAN_INCLUSIVE_EXCLUSIVE) }
+        MarkdownFormat.Strikethrough -> button.text = SpannableString("S").apply { setSpan(StrikethroughSpan(), 0, 1, Spanned.SPAN_INCLUSIVE_EXCLUSIVE) }
+        MarkdownFormat.Code -> { button.text = "<>"; button.typeface = Typeface.MONOSPACE; button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f) }
+        MarkdownFormat.Heading1 -> heading(button, "H1")
+        MarkdownFormat.Heading2 -> heading(button, "H2")
+        MarkdownFormat.Heading3 -> heading(button, "H3")
+        else -> Unit
+    }
+}
+
+private fun heading(button: TextView, text: String) {
+    button.text = text
+    button.typeface = Typeface.DEFAULT_BOLD
+    button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+}
+
+/**
+ * [format] on the editor's selection as one replacement, so one undo takes it back, with the
+ * selection put where the format leaves it.
+ */
+internal fun CodeEditor.applyMarkdownFormat(format: MarkdownFormat) {
+    if (!isEditable) return
+    val content = text
+    val edit = formatMarkdown(content.toString(), cursor.left, cursor.right, format)
+    if (edit.start != edit.end || edit.replacement.isNotEmpty()) content.replace(edit.start, edit.end, edit.replacement)
+    val from = content.indexer.getCharPosition(edit.selectionStart)
+    if (edit.selectionStart == edit.selectionEnd) setSelection(from.line, from.column)
+    else content.indexer.getCharPosition(edit.selectionEnd).let { setSelectionRegion(from.line, from.column, it.line, it.column) }
+}

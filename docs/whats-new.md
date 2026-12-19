@@ -17,6 +17,19 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 - **Black on white preview** (Settings, off by default) draws the preview as black text on a white page instead of in the app's colors, in dark mode too.
 - **Preview only** hides the editor and its keyboard. Undo, Redo, and Search rest until the source is back; Save still works. **Ctrl+F**, **Ctrl+H**, and **F3** return to split so the search has a source to act on.
 
+### Formatting from the selection popup
+
+- In a Markdown tab, the popup over a selection or at the caret has two rows of formatting above select all, cut, copy, and paste. Other tabs keep the plain popup.
+- **First row:** bold, italic, underline, strikethrough, code, and link. **Second row:** heading 1 to 3, bullet list, numbered list, task list, and quote. Hold a button to see its name.
+- **Every button is a toggle.** Bold on bold text takes the bold off, a heading 2 on a heading 2 makes it plain again, and a list button on a list removes its markers.
+- **The words stay selected** and the popup stays up, so formats can follow one another: bold, then italic. Each press is one step for Undo.
+- **Inline formats** wrap the selection and hug the words when it takes in the spaces around them. Over several lines each line gets its own pair. With only a caret, a word under it is formatted whole, and anywhere else an empty pair is put in to type into.
+- **Underline** has no Markdown marks, so it is written `<u>like this</u>`, and the preview draws it underlined.
+- **Code** over several lines becomes a fenced block around the whole lines.
+- **Link** wraps the selection as `[selection](url)` with `url` selected to type over. A selected web address becomes the link's address, with its text selected.
+- **Headings and lists** act on every line the selection touches and replace one another: a bullet becomes a heading, a heading a numbered item. Numbered lists count up, and a task keeps its tick.
+- **Quote** goes around whatever the lines are, the empty ones between them too.
+
 ### Images in the preview
 
 - Images load from the web (`https`), from the document itself (`data:` links), and from files on the device, as PNG, JPEG, GIF (first frame), WebP, or SVG. They are sized as a web page sizes them, one image pixel to one dp, and never wider than the text. An image that cannot be shown leaves a small struck-through frame.
