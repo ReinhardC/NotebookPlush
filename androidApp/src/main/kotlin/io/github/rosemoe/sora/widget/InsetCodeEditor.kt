@@ -31,10 +31,12 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
         if (drawingNativeRows) it and WhitespaceMarkers.inv() else it
     }
 
+    private val glass = EdgeMagnifier(this)
+
     init {
         // Equal explicit margins replace Sora's default extra half-screen below the last line.
         setVerticalExtraSpaceFactor(0f)
-        replaceComponent(Magnifier::class.java, EdgeMagnifier(this))
+        replaceComponent(Magnifier::class.java, glass)
     }
 
     // Relay: the finger driving a selection drag, and the offset from it to the single-pointer
@@ -45,12 +47,24 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
     private var relayX = 0f
     private var relayY = 0f
 
+    // The finger that landed on the magnifier glass and drags it, and where it last was.
+    private var glassFinger = MotionEvent.INVALID_POINTER_ID
+    private var glassX = 0f
+    private var glassY = 0f
+    /** The driving finger lifted with only the glass finger left: the rest of the gesture is dropped. */
+    private var dragEnded = false
+
     /**
      * Lets a selection drag pass from finger to finger: a held selection or cursor handle, or the
      * drag-select that follows a long press. A second finger landing mid-drag changes nothing;
      * when the driving finger lifts, the drag carries on from the second at the same distance,
      * so the caret stays put and then follows that finger's moves. It reaches column 0 without
      * a finger at the screen edge, and gets fingers off the text.
+     *
+     * A second finger that lands on the magnifier glass drags the glass instead, and is never
+     * handed the selection: a finger moving the glass must not move the caret as well. If the
+     * driving finger lifts while it is the only other finger down, the drag ends there, as it
+     * does for one finger.
      *
      * Sora reads only the first pointer and ignores pointer up/down, so on its own a handle
      * jumped to the other finger, and a long-press drag turned into pinch zoom and then a
@@ -64,7 +78,11 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
             relayDriver = event.getPointerId(0)
             relayDx = 0f
             relayDy = 0f
+            glassFinger = MotionEvent.INVALID_POINTER_ID
+            dragEnded = false
+            glass.resetGlass()
         }
+        if (dragEnded) return true
         val index = event.findPointerIndex(relayDriver)
         if (index >= 0) {
             relayX = event.getX(index) + relayDx
@@ -74,10 +92,28 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
         val selecting = eventHandler.touchedHandleType != -1 || eventHandler.isDragSelecting
         if (!selecting || event.actionMasked == MotionEvent.ACTION_DOWN) return super.onTouchEvent(event)
         when (event.actionMasked) {
-            MotionEvent.ACTION_POINTER_DOWN -> return true
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                val landed = event.actionIndex
+                if (glassFinger == MotionEvent.INVALID_POINTER_ID &&
+                    glass.glassBounds()?.contains(event.getX(landed), event.getY(landed)) == true) {
+                    glassFinger = event.getPointerId(landed)
+                    glassX = event.getX(landed)
+                    glassY = event.getY(landed)
+                }
+                return true
+            }
             MotionEvent.ACTION_POINTER_UP -> {
-                if (event.getPointerId(event.actionIndex) == relayDriver) {
-                    val next = (0 until event.pointerCount).first { it != event.actionIndex }
+                val lifted = event.getPointerId(event.actionIndex)
+                if (lifted == glassFinger) {
+                    glassFinger = MotionEvent.INVALID_POINTER_ID
+                } else if (lifted == relayDriver) {
+                    val next = (0 until event.pointerCount).firstOrNull {
+                        it != event.actionIndex && event.getPointerId(it) != glassFinger
+                    }
+                    if (next == null) {
+                        dragEnded = true
+                        return relay(event, MotionEvent.ACTION_UP)
+                    }
                     relayDriver = event.getPointerId(next)
                     relayDx = relayX - event.getX(next)
                     relayDy = relayY - event.getY(next)
@@ -87,14 +123,24 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
             MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 // One finger that never handed off: Sora's own event, untouched.
                 if (event.pointerCount == 1 && index == 0 && relayDx == 0f && relayDy == 0f) return super.onTouchEvent(event)
+                val onGlass = event.findPointerIndex(glassFinger)
+                if (onGlass >= 0 && event.actionMasked == MotionEvent.ACTION_MOVE) {
+                    glass.moveGlass(event.getX(onGlass) - glassX, event.getY(onGlass) - glassY)
+                    glassX = event.getX(onGlass)
+                    glassY = event.getY(onGlass)
+                }
                 if (index < 0 && event.actionMasked == MotionEvent.ACTION_MOVE) return true
-                val single = MotionEvent.obtain(event.downTime, event.eventTime, event.actionMasked,
-                    relayX, relayY, event.metaState)
-                single.source = event.source
-                try { return super.onTouchEvent(single) } finally { single.recycle() }
+                return relay(event, event.actionMasked)
             }
         }
         return super.onTouchEvent(event)
+    }
+
+    /** Gives Sora the drag as the single-pointer event it understands, at the relayed position. */
+    private fun relay(event: MotionEvent, action: Int): Boolean {
+        val single = MotionEvent.obtain(event.downTime, event.eventTime, action, relayX, relayY, event.metaState)
+        single.source = event.source
+        try { return super.onTouchEvent(single) } finally { single.recycle() }
     }
 
     override fun createLayout(clearWordwrapCache: Boolean) {
