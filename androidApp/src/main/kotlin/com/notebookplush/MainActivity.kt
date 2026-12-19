@@ -75,6 +75,7 @@ class MainActivity : ComponentActivity() {
     private var showRedo by mutableStateOf(false)
     private var showLogo by mutableStateOf(true)
     private var previewFitWidth by mutableStateOf(false)
+    private var previewBlackOnWhite by mutableStateOf(false)
     private var barOpacity by mutableStateOf(DefaultBarOpacity)
     private var previewSplit by mutableStateOf(EvenSplit)
     private var showIndentGuides by mutableStateOf(true)
@@ -152,6 +153,7 @@ class MainActivity : ComponentActivity() {
         showRedo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showRedo", false)
         showLogo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showLogo", true)
         previewFitWidth = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("previewFitWidth", false)
+        previewBlackOnWhite = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("previewBlackOnWhite", false)
         barOpacity = usableOpacity(getSharedPreferences("notebook", MODE_PRIVATE).getFloat("barOpacity", DefaultBarOpacity))
         previewSplit = paneShare(getSharedPreferences("notebook", MODE_PRIVATE).getFloat("previewSplit", EvenSplit))
         showIndentGuides = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("indentGuides", true)
@@ -202,6 +204,7 @@ class MainActivity : ComponentActivity() {
                 showRedo = showRedo, onShowRedoChanged = { setShowRedo(it) },
                 showLogo = showLogo, onShowLogoChanged = { setShowLogo(it) },
                 previewFitWidth = previewFitWidth, onPreviewFitWidthChanged = { setPreviewFitWidth(it) },
+                previewBlackOnWhite = previewBlackOnWhite, onPreviewBlackOnWhiteChanged = { setPreviewBlackOnWhite(it) },
                 barOpacity = barOpacity, onBarOpacityChanged = { setBarOpacity(it) },
                 previewSplit = previewSplit, onPreviewSplitChanged = { setPreviewSplit(it) },
                 onOpen = { openFile.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
@@ -465,6 +468,11 @@ class MainActivity : ComponentActivity() {
     internal fun setPreviewFitWidth(enabled: Boolean) {
         previewFitWidth = enabled
         getSharedPreferences("notebook", MODE_PRIVATE).edit().putBoolean("previewFitWidth", enabled).apply()
+    }
+
+    internal fun setPreviewBlackOnWhite(enabled: Boolean) {
+        previewBlackOnWhite = enabled
+        getSharedPreferences("notebook", MODE_PRIVATE).edit().putBoolean("previewBlackOnWhite", enabled).apply()
     }
 
     internal fun setBarOpacity(opacity: Float) {

@@ -201,6 +201,9 @@ fun App(
     /** Whether the Markdown preview fills a wide pane instead of keeping to a column in its middle. */
     previewFitWidth: Boolean,
     onPreviewFitWidthChanged: (Boolean) -> Unit,
+    /** Whether the Markdown preview is black text on a white page instead of the app's own colors. */
+    previewBlackOnWhite: Boolean,
+    onPreviewBlackOnWhiteChanged: (Boolean) -> Unit,
     /** How solid the file bar and the toolbar are over the text beneath them, 0 to 1. */
     barOpacity: Float,
     onBarOpacityChanged: (Float) -> Unit,
@@ -286,9 +289,11 @@ fun App(
                     onIndentGuidesChanged, onWhitespaceChanged, fullScreen, onFullScreenChanged,
                     tabSize, onTabSizeChanged, automaticUpdates, onAutomaticUpdatesChanged,
                     updateCheckReady, onCheckUpdates, previewFitWidth, onPreviewFitWidthChanged,
+                    previewBlackOnWhite, onPreviewBlackOnWhiteChanged,
                     barOpacity, onBarOpacityChanged, showLogo, onShowLogoChanged)
                 else EditorWithPreview(preview, workspace.active.id, workspace.active.text,
-                    if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, previewFitWidth, previewSplit, onPreviewSplitChanged,
+                    if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, previewFitWidth, previewBlackOnWhite,
+                    previewSplit, onPreviewSplitChanged,
                     localImages, onAllowLocalImages, onDeclineLocalImages, editor)
                 FileBar(workspace,
                     onNew = { showingSettings = false; onNew() },
@@ -387,6 +392,7 @@ fun App(
                                         onLongClickLabel = if (showRedo) null else "Redo")
                                     if (showRedo) Tool(EditorIcons.Redo, "Redo", onRedo, canRedo && !editorHidden)
                                     // Markdown tabs only. Each tap moves on: source only, split, preview only.
+                                    // The icon itself shows which, so it keeps the colour of the tools beside it.
                                     if (previewAvailable) Tool(when (previewMode) {
                                         PreviewMode.Off -> EditorIcons.PreviewOff
                                         PreviewMode.Split -> if (stacked) EditorIcons.PreviewBelow else EditorIcons.PreviewBeside
@@ -395,7 +401,7 @@ fun App(
                                         // The keyboard has nothing to type into once only the preview shows.
                                         if (previewMode.next == PreviewMode.Full) focusManager.clearFocus()
                                         onPreviewModeChanged(previewMode.next)
-                                    }, active = previewMode != PreviewMode.Off)
+                                    })
                                 }
                             }
                             // Kept composed while it slides shut, so closing animates too.
@@ -490,6 +496,7 @@ private enum class Pane { Editor, Preview, Divider, Grip }
  */
 @Composable
 private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, bottomBars: Dp, dark: Boolean, fitWidth: Boolean,
+    blackOnWhite: Boolean,
     split: Float, onSplitChanged: (Float) -> Unit, images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit,
     editor: @Composable (Modifier, Boolean, Boolean) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -506,7 +513,7 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
             if (mode != PreviewMode.Off) MarkdownPreview(document, text,
                 // Stacked, the editor above already clears the file bar and the logo.
                 topInset = if (stacked) 16.dp else PageInset, bottomInset = PageInset - ToolbarHeight + bottomBars,
-                fitWidth, images, onAllowImages, onDeclineImages, Modifier.layoutId(Pane.Preview))
+                fitWidth, blackOnWhite, images, onAllowImages, onDeclineImages, Modifier.layoutId(Pane.Preview))
             if (mode == PreviewMode.Split) {
                 val colors = MaterialTheme.colors
                 // The pill that marks the divider as movable is drawn past the divider's own hairline.
@@ -983,7 +990,9 @@ private fun RightAnchored(minWidth: Dp, modifier: Modifier, content: @Composable
 @Composable
 private fun toolbarColor(opacity: Float): Color {
     val colors = MaterialTheme.colors
-    return lerp(colors.surface, Color.Black, if (colors.isLight) .1f else .22f).copy(alpha = opacity)
+    // In light mode a shade of the page's blue; in dark mode the surface, darkened.
+    val chrome = if (colors.isLight) lerp(colors.background, colors.primary, .16f) else lerp(colors.surface, Color.Black, .22f)
+    return chrome.copy(alpha = opacity)
 }
 
 @Composable
@@ -996,6 +1005,7 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     automaticUpdates: Boolean, onAutomaticUpdatesChanged: (Boolean) -> Unit,
     updateCheckReady: Boolean, onCheckUpdates: () -> Unit,
     previewFitWidth: Boolean, onPreviewFitWidthChanged: (Boolean) -> Unit,
+    previewBlackOnWhite: Boolean, onPreviewBlackOnWhiteChanged: (Boolean) -> Unit,
     barOpacity: Float, onBarOpacityChanged: (Float) -> Unit,
     showLogo: Boolean, onShowLogoChanged: (Boolean) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
@@ -1013,6 +1023,8 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
             })
         SettingToggle("Fit preview to width", "Markdown preview fills a wide window instead of a centered column",
             previewFitWidth, onPreviewFitWidthChanged)
+        SettingToggle("Black on white preview", "Markdown preview as black text on a white page, in dark mode too",
+            previewBlackOnWhite, onPreviewBlackOnWhiteChanged)
         BarOpacitySetting(barOpacity, onBarOpacityChanged)
         SettingToggle("Show app icon", "The plush notebook beside the tabs", showLogo, onShowLogoChanged)
     }

@@ -1,6 +1,7 @@
 package com.notebookplush.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -11,10 +12,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
+import androidx.compose.material.lightColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -24,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
@@ -38,7 +45,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mikepenz.markdown.compose.LazyMarkdownSuccess
+import com.mikepenz.markdown.compose.MarkdownElement
 import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.m2.elements.MarkdownCheckBox
 import com.mikepenz.markdown.m2.Markdown
@@ -49,20 +56,32 @@ import com.mikepenz.markdown.model.markdownPadding
 import com.mikepenz.markdown.model.rememberMarkdownState
 import com.notebookplush.model.ImageAccess
 import com.notebookplush.model.LocalImages
+import com.notebookplush.model.blockAt
+import com.notebookplush.model.editedAt
 import com.notebookplush.model.hasLocalImages
+import com.notebookplush.model.partOfBlock
+import com.notebookplush.model.scrollToShow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import org.intellij.markdown.ast.ASTNode
 
 /** Widest the rendered text runs, unless it is to fit the pane; a wider pane centers it. */
 private val ReadingWidth = 720.dp
 private val SideMargin = 20.dp
 /** How much of a zoomed picture or table always stays in sight, enough to take hold of. */
 private val ZoomKeptInView = 48.dp
+/** How much of the text above and below an edit the preview brings into view with it. */
+private val EditMargin = 40.dp
+/** Black text on a white page, for a preview that looks like print whatever the theme. */
+private val BlackOnWhite = lightColors(primary = Color(0xFF2B5AA3), background = Color.White, surface = Color.White,
+    onPrimary = Color.White, onBackground = Color.Black, onSurface = Color.Black)
 
 /**
  * The rendered form of a Markdown file, redrawn as [text] changes. [topInset] and [bottomInset]
  * are scrolling margins: the pane itself reaches under the translucent bars drawn over it.
  * With [fitWidth] the text runs the width of the pane; without, it keeps to a readable column.
+ * [blackOnWhite] draws it as black text on a white page instead of in the app's colors. As the
+ * text is edited the preview scrolls to keep the edited place in view.
  * It is GitHub-flavored Markdown, with pictures from the web, from the document itself, and
  * through [images] from the device. When the document shows pictures from the device that
  * cannot be read, a notice above the text says why and offers [onAllowImages]. Tables show all
@@ -70,9 +89,20 @@ private val ZoomKeptInView = 48.dp
  * the text to zoom it, until another [document] takes the pane.
  */
 @Composable
-internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomInset: Dp, fitWidth: Boolean, images: LocalImages,
-    onAllowImages: () -> Unit, onDeclineImages: () -> Unit, modifier: Modifier = Modifier) {
+internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomInset: Dp, fitWidth: Boolean, blackOnWhite: Boolean,
+    images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = if (blackOnWhite) BlackOnWhite else MaterialTheme.colors
+    // Task-list checkboxes take Material's secondary color, which this app leaves at its default.
+    MaterialTheme(colors = colors.copy(secondary = colors.primary)) {
+        PreviewPane(document, text, topInset, bottomInset, fitWidth, images, onAllowImages, onDeclineImages, modifier)
+    }
+}
+
+@Composable
+private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset: Dp, fitWidth: Boolean, images: LocalImages,
+    onAllowImages: () -> Unit, onDeclineImages: () -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colors
+    val list = rememberLazyListState()
     val zoom = rememberImageZoom()
     LaunchedEffect(document) { zoom.dismiss() }
     val pictures = rememberPreviewImages(images, zoom)
@@ -97,8 +127,7 @@ internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomI
         }
         val keep = with(LocalDensity.current) { ZoomKeptInView.toPx() }
         SideEffect { zoom.resized(clear, keep) }
-        // Task-list checkboxes take Material's secondary color, which this app leaves at its default.
-        MaterialTheme(colors = colors.copy(secondary = colors.primary)) { Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
             if (notice != null) {
                 Spacer(Modifier.height(topInset))
                 ImageNotice(notice, onAllowImages, onDeclineImages, Modifier.padding(horizontal = side))
@@ -131,14 +160,51 @@ internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomI
                 // pane is resized or a paragraph is retyped.
                 animations = markdownAnimations(animateTextSize = { this }),
                 success = { parsed, components, fill ->
-                    LazyMarkdownSuccess(parsed, components, fill,
-                        PaddingValues(start = side, end = side, top = if (notice != null) 12.dp else topInset, bottom = bottomInset))
+                    // The document's blocks, each a row, so only those in view are laid out.
+                    val blocks = remember(parsed.node) { parsed.node.children }
+                    FollowEdits(document, parsed.content, blocks, list)
+                    LazyColumn(fill, list,
+                        PaddingValues(start = side, end = side, top = if (notice != null) 12.dp else topInset, bottom = bottomInset)) {
+                        items(blocks, key = { it.startOffset }, contentType = { it.type }) { MarkdownElement(it, components, parsed.content) }
+                    }
                 },
                 loading = { Box(it) },
                 error = { Box(it) },
             )
-        } }
+        }
         ZoomedImage(zoom, topInset)
+    }
+}
+
+/**
+ * Scrolls [list] to the place an edit changed, each time the rendered [content] changes: the
+ * block the edit is in, and within a tall block about as far down as the edit is through its
+ * text. An edit already in view moves nothing. Switching to another [document] is not an edit.
+ */
+@Composable
+private fun FollowEdits(document: Long, content: String, blocks: List<ASTNode>, list: LazyListState) {
+    val margin = with(LocalDensity.current) { EditMargin.toPx() }
+    // The text last rendered, to compare the next with.
+    val rendered = remember(document) { arrayOfNulls<String>(1) }
+    LaunchedEffect(content, blocks) {
+        val before = rendered[0]
+        rendered[0] = content
+        val edit = before?.let { editedAt(it, content) } ?: return@LaunchedEffect
+        val index = blockAt(blocks.map { it.startOffset }, edit)
+        val block = blocks.getOrNull(index) ?: return@LaunchedEffect
+        val part = partOfBlock(edit, block.startOffset, block.endOffset)
+        // How far the edit is out of view, if its block is laid out. Rows count from the top inset.
+        fun away(): Float? {
+            val layout = list.layoutInfo
+            val row = layout.visibleItemsInfo.firstOrNull { it.index == index } ?: return null
+            val place = row.offset + row.size * part
+            return scrollToShow(place - margin, place + margin, 0f, (layout.viewportEndOffset - layout.afterContentPadding).toFloat())
+        }
+        val near = away()
+        if (near == null) {
+            list.animateScrollToItem(index)
+            away()?.takeIf { it != 0f }?.let { list.animateScrollBy(it) }
+        } else if (near != 0f) list.animateScrollBy(near)
     }
 }
 
