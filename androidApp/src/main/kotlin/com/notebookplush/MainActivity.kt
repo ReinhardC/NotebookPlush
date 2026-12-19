@@ -62,6 +62,7 @@ class MainActivity : ComponentActivity() {
     private var canRedo by mutableStateOf(false)
     private var wordWrap by mutableStateOf(false)
     private var showRedo by mutableStateOf(false)
+    private var showLogo by mutableStateOf(true)
     private var showIndentGuides by mutableStateOf(true)
     private var showWhitespace by mutableStateOf(false)
     private var fullScreen by mutableStateOf(false)
@@ -126,6 +127,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         wordWrap = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("wrap", false)
         showRedo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showRedo", false)
+        showLogo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showLogo", true)
         showIndentGuides = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("indentGuides", true)
         showWhitespace = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("whitespace", false)
         fullScreen = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("fullScreen", false)
@@ -162,6 +164,7 @@ class MainActivity : ComponentActivity() {
                 onRedo = { activeEditor()?.redo(); refreshEditorState() },
                 onWrapChanged = { setWordWrap(it) },
                 showRedo = showRedo, onShowRedoChanged = { setShowRedo(it) },
+                showLogo = showLogo, onShowLogoChanged = { setShowLogo(it) },
                 onOpen = { openFile.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
                 onSave = { saveDocument() },
                 onSaveAs = { saveDocumentAs() },
@@ -373,6 +376,11 @@ class MainActivity : ComponentActivity() {
         tabSize = size.coerceIn(1, 8)
         getSharedPreferences("notebook", MODE_PRIVATE).edit().putInt("tabSize", tabSize).apply()
         editors.values.forEach { applyDisplaySettings(it) }
+    }
+
+    internal fun setShowLogo(enabled: Boolean) {
+        showLogo = enabled
+        getSharedPreferences("notebook", MODE_PRIVATE).edit().putBoolean("showLogo", enabled).apply()
     }
 
     internal fun setShowRedo(enabled: Boolean) {

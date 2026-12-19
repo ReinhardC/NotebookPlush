@@ -186,6 +186,9 @@ fun App(
     onAutomaticUpdatesChanged: (Boolean) -> Unit,
     updateCheckReady: Boolean,
     onCheckUpdates: () -> Unit,
+    /** The plush notebook at the top-left corner; hidden, its width goes to the tabs. */
+    showLogo: Boolean,
+    onShowLogoChanged: (Boolean) -> Unit,
     /** Shared by every Markdown tab; other tabs show only the editor. */
     previewMode: PreviewMode,
     onPreviewModeChanged: (PreviewMode) -> Unit,
@@ -260,7 +263,7 @@ fun App(
                     showIndentGuides, showWhitespace,
                     onIndentGuidesChanged, onWhitespaceChanged, fullScreen, onFullScreenChanged,
                     tabSize, onTabSizeChanged, automaticUpdates, onAutomaticUpdatesChanged,
-                    updateCheckReady, onCheckUpdates)
+                    updateCheckReady, onCheckUpdates, showLogo, onShowLogoChanged)
                 else EditorWithPreview(preview, workspace.active.text,
                     if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, editor)
                 FileBar(workspace,
@@ -283,7 +286,7 @@ fun App(
                         if (workspace.documents.firstOrNull { it.id == id }?.modified == true) reloadingId = id
                         else onReload(id)
                     },
-                    settingsOpen = settingsOpen, showingSettings = showingSettings,
+                    showLogo = showLogo, settingsOpen = settingsOpen, showingSettings = showingSettings,
                     onSettings = { showingSettings = true },
                     onCloseSettings = { settingsOpen = false; showingSettings = false },
                     onCloseOtherForSettings = {
@@ -517,6 +520,7 @@ private fun FileBar(
     onCloseOthers: (Long) -> Unit,
     onRename: (Long) -> Unit,
     onReload: (Long) -> Unit,
+    showLogo: Boolean,
     settingsOpen: Boolean,
     showingSettings: Boolean,
     onSettings: () -> Unit,
@@ -527,7 +531,7 @@ private fun FileBar(
     val newTabReveal = remember { BringIntoViewRequester() }
     // The mark deliberately overflows this slim strip onto the text below it.
     Box(Modifier.fillMaxWidth().height(FileBarHeight).background(toolbarColor())) {
-        BoxWithConstraints(Modifier.fillMaxSize().padding(start = 90.dp, end = 4.dp)) {
+        BoxWithConstraints(Modifier.fillMaxSize().padding(start = if (showLogo) 90.dp else 4.dp, end = 4.dp)) {
             Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).widthIn(min = maxWidth),
                 verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
                 workspace.documents.forEach { document ->
@@ -567,7 +571,7 @@ private fun FileBar(
         }
         Box(Modifier.align(Alignment.BottomStart).fillMaxWidth().height(1.dp).background(
             Brush.horizontalGradient(listOf(Color.Transparent, colors.primary, colors.primary.copy(alpha = .15f), Color.Transparent))))
-        Image(
+        if (showLogo) Image(
             painterResource(Res.drawable.plush_notebook), "NotebookPlush logo",
             Modifier.align(Alignment.TopStart).offset(x = 2.dp, y = 2.dp)
                 .wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(80.dp)
@@ -909,7 +913,8 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     fullScreen: Boolean, onFullScreenChanged: (Boolean) -> Unit,
     tabSize: Int, onTabSizeChanged: (Int) -> Unit,
     automaticUpdates: Boolean, onAutomaticUpdatesChanged: (Boolean) -> Unit,
-    updateCheckReady: Boolean, onCheckUpdates: () -> Unit) {
+    updateCheckReady: Boolean, onCheckUpdates: () -> Unit,
+    showLogo: Boolean, onShowLogoChanged: (Boolean) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(start = 24.dp, end = 24.dp, top = PageInset, bottom = PageInset),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -923,6 +928,7 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
             automaticUpdates, onAutomaticUpdatesChanged, footer = {
                 OutlinedButton(onClick = onCheckUpdates, enabled = updateCheckReady) { Text("Check now") }
             })
+        SettingToggle("Show app icon", "The plush notebook beside the tabs", showLogo, onShowLogoChanged)
     }
 }
 
