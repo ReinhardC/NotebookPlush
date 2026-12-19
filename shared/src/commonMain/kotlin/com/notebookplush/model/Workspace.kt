@@ -10,6 +10,18 @@ data class Document(
     val cursorColumn: Int = 0,
 ) {
     val modified: Boolean get() = text != savedText
+    /** Markdown tabs offer the rendered preview beside their source. */
+    val isMarkdown: Boolean get() = isMarkdownFile(name)
+}
+
+fun isMarkdownFile(name: String): Boolean = name.endsWith(".md", true) || name.endsWith(".markdown", true)
+
+/** How a Markdown tab divides the window between its source and the rendered preview. */
+enum class PreviewMode {
+    Off, Split, Full;
+
+    /** The toolbar button's cycle: off, split, full, and back to off. */
+    val next: PreviewMode get() = entries[(ordinal + 1) % entries.size]
 }
 
 data class Workspace(

@@ -26,6 +26,8 @@ kotlin {
             implementation(libs.compose.material)
             implementation(libs.compose.ui)
             implementation(libs.compose.resources)
+            implementation(libs.markdown.renderer)
+            implementation(libs.markdown.renderer.m2)
         }
     }
 }

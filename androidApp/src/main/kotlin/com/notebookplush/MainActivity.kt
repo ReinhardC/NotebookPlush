@@ -22,9 +22,12 @@ import androidx.compose.material.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.notebookplush.model.Document
+import com.notebookplush.model.PreviewMode
 import com.notebookplush.model.Workspace
+import com.notebookplush.model.isMarkdownFile
 import com.notebookplush.storage.WorkspaceSession
 import com.notebookplush.update.UpdatesDialog
 import com.notebookplush.update.UpdatesViewModel
@@ -63,6 +66,8 @@ class MainActivity : ComponentActivity() {
     private var showWhitespace by mutableStateOf(false)
     private var fullScreen by mutableStateOf(false)
     private var tabSize by mutableStateOf(2)
+    /** For Markdown tabs: source only, source with the rendered preview, or the preview alone. */
+    private var previewMode by mutableStateOf(PreviewMode.Split)
     /** Null while the search bar is closed. */
     private var searchQuery by mutableStateOf<String?>(null)
     private var searchStatus by mutableStateOf("")
@@ -101,7 +106,12 @@ class MainActivity : ComponentActivity() {
     }
     private val saveAs = registerForActivityResult(object : ActivityResultContracts.CreateDocument("text/plain") {
         override fun createIntent(context: Context, input: String): Intent =
-            super.createIntent(context, input).setType(if (input.endsWith(".json", true)) "application/json" else "text/plain")
+            super.createIntent(context, input).setType(when {
+                input.endsWith(".json", true) -> "application/json"
+                // The picker appends .txt to a Markdown name saved as plain text.
+                isMarkdownFile(input) -> "text/markdown"
+                else -> "text/plain"
+            })
     }) { uri ->
         val exported = exportDocument
         if (uri != null && exported != null) { keepAccess(uri); writeDocument(uri, exported) }
@@ -121,6 +131,8 @@ class MainActivity : ComponentActivity() {
         fullScreen = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("fullScreen", false)
         tabSize = getSharedPreferences("notebook", MODE_PRIVATE).getInt("tabSize", 2).coerceIn(1, 8)
         getSharedPreferences("notebook", MODE_PRIVATE).let { prefs ->
+            previewMode = prefs.getString("previewMode", null)
+                ?.let { saved -> PreviewMode.entries.firstOrNull { it.name == saved } } ?: PreviewMode.Split
             matchCase = prefs.getBoolean("matchCase", false)
             wholeWord = prefs.getBoolean("wholeWord", false)
             findHistory = SearchHistory.decode(prefs.getString("findHistory", null))
@@ -145,6 +157,7 @@ class MainActivity : ComponentActivity() {
                 automaticUpdates = automaticUpdates, onAutomaticUpdatesChanged = { updates.setAutomaticChecks(it) },
                 updateCheckReady = updateState.initialized && !updateState.busy,
                 onCheckUpdates = { updates.check() },
+                previewMode = previewMode, onPreviewModeChanged = { setPreviewMode(it) },
                 onUndo = { activeEditor()?.undo(); refreshEditorState() },
                 onRedo = { activeEditor()?.redo(); refreshEditorState() },
                 onWrapChanged = { setWordWrap(it) },
@@ -176,7 +189,7 @@ class MainActivity : ComponentActivity() {
                 closing = closing?.documents,
                 onCancelClose = { cancelCloseTabs() },
                 onConfirmClose = { confirmCloseTabs() },
-                editor = { modifier, dark ->
+                editor = { modifier, dark, underToolbar ->
                     key(workspace.activeId) {
                         AndroidView(
                             modifier = modifier,
@@ -187,7 +200,7 @@ class MainActivity : ComponentActivity() {
                                         contentDescription = "Code editor"
                                         // The file bar (52dp) and bottom toolbar (46dp) in App overlay the editor.
                                         obscuredTop = (52 * resources.displayMetrics.density).toInt()
-                                        obscuredBottom = bottomBarsHeight()
+                                        obscuredBottom = if (underToolbar) bottomBarsHeight() else 0
                                         typefaceText = Typeface.MONOSPACE
                                         setTextSize(16f)
                                         isLineNumberEnabled = true
@@ -209,7 +222,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             update = { view ->
-                                (view as? InsetCodeEditor)?.obscuredBottom = bottomBarsHeight()
+                                (view as? InsetCodeEditor)?.obscuredBottom = if (underToolbar) bottomBarsHeight() else 0
                                 applyDisplaySettings(view)
                                 view.setWordwrap(wordWrap)
                                 if (view.tag != dark) JsonHighlighting.applyTheme(view, dark)
@@ -258,6 +271,7 @@ class MainActivity : ComponentActivity() {
                 if (event.repeatCount == 0) openReplace(fromKeyboard = true)
             }
             plain && event.keyCode == KeyEvent.KEYCODE_F3 -> {
+                showSource()
                 if (searchQuery.isNullOrEmpty()) openSearch() else findMatch(forward = !event.isShiftPressed)
             }
             else -> return false
@@ -267,6 +281,7 @@ class MainActivity : ComponentActivity() {
 
     /** Opens or refocuses search, seeding it from a single-line selection in the editor. */
     internal fun openSearch() {
+        showSource()
         seedSearch()
         searchFocusRequest++
     }
@@ -277,6 +292,7 @@ class MainActivity : ComponentActivity() {
      * ([fromKeyboard] false), or from Ctrl+H as Ctrl+F does.
      */
     internal fun openReplace(fromKeyboard: Boolean = false) {
+        showSource()
         if (searchQuery == null) if (fromKeyboard) seedSearch() else setSearchQuery("")
         if (replaceText == null) replaceText = replaceDraft
         replaceFocusRequest++
@@ -333,6 +349,24 @@ class MainActivity : ComponentActivity() {
     internal fun setFullScreen(enabled: Boolean) {
         fullScreen = enabled
         getSharedPreferences("notebook", MODE_PRIVATE).edit().putBoolean("fullScreen", enabled).apply()
+    }
+
+    internal fun setPreviewMode(mode: PreviewMode) {
+        previewMode = mode
+        getSharedPreferences("notebook", MODE_PRIVATE).edit().putString("previewMode", mode.name).apply()
+        hideKeyboardBehindPreview()
+    }
+
+    /** A full preview leaves nothing to type into, so the keyboard goes when one takes over the window. */
+    private fun hideKeyboardBehindPreview() {
+        if (previewMode == PreviewMode.Full && workspace.active.isMarkdown) {
+            WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
+        }
+    }
+
+    /** Search works on the source, so its shortcuts bring the editor back beside a full Markdown preview. */
+    private fun showSource() {
+        if (previewMode == PreviewMode.Full && workspace.active.isMarkdown) setPreviewMode(PreviewMode.Split)
     }
 
     internal fun setTabSize(size: Int) {
@@ -584,6 +618,7 @@ class MainActivity : ComponentActivity() {
         captureEditors()
         change(workspace.select(id))
         refreshEditorState()
+        hideKeyboardBehindPreview()
     }
 
     internal fun closeDocument(id: Long) {
@@ -609,6 +644,7 @@ class MainActivity : ComponentActivity() {
         ids.forEach { editors.remove(it)?.release() }
         change(workspace.close(ids, request.keepId))
         refreshEditorState()
+        hideKeyboardBehindPreview()
         request.onClosed(workspace.activeId)
     }
 
@@ -660,8 +696,12 @@ class MainActivity : ComponentActivity() {
                         if (it.moveToFirst()) it.getString(0)?.takeIf(String::isNotBlank) else null
                     }
                 }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf {
-                    it.endsWith(".json", true) || it.endsWith(".txt", true)
-                } ?: if ((mimeType ?: runCatching { contentResolver.getType(uri) }.getOrNull()) == "text/plain") "untitled.txt" else "untitled.json"
+                    it.endsWith(".json", true) || it.endsWith(".txt", true) || isMarkdownFile(it)
+                } ?: when (mimeType ?: runCatching { contentResolver.getType(uri) }.getOrNull()) {
+                    "text/plain" -> "untitled.txt"
+                    "text/markdown", "text/x-markdown" -> "untitled.md"
+                    else -> "untitled.json"
+                }
                 val text = requireNotNull(contentResolver.openInputStream(uri)).bufferedReader(Charsets.UTF_8).use { it.readText() }
                 Document(0, name, text, uri.toString(), savedText = text)
             }

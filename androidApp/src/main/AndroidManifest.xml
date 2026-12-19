@@ -31,6 +31,8 @@
                 <data android:mimeType="application/x-json" />
                 <data android:mimeType="text/json" />
                 <data android:mimeType="text/plain" />
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="text/x-markdown" />
             </intent-filter>
             <!-- Filename fallback for managers that send a generic MIME type. Suffixes
                  handle common case variants and any number of dots on Android 12+;
@@ -48,12 +50,18 @@
                 <data android:pathSuffix=".txt" tools:ignore="UnusedAttribute" />
                 <data android:pathSuffix=".TXT" tools:ignore="UnusedAttribute" />
                 <data android:pathSuffix=".Txt" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".md" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".MD" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".Md" tools:ignore="UnusedAttribute" />
                 <data android:pathPattern=".*\\.json" />
                 <data android:pathPattern=".*\\..*\\.json" />
                 <data android:pathPattern=".*\\..*\\..*\\.json" />
                 <data android:pathPattern=".*\\.txt" />
                 <data android:pathPattern=".*\\..*\\.txt" />
                 <data android:pathPattern=".*\\..*\\..*\\.txt" />
+                <data android:pathPattern=".*\\.md" />
+                <data android:pathPattern=".*\\..*\\.md" />
+                <data android:pathPattern=".*\\..*\\..*\\.md" />
             </intent-filter>
             <!-- An intent with no MIME type needs its own filter. -->
             <intent-filter>
@@ -68,12 +76,18 @@
                 <data android:pathSuffix=".txt" tools:ignore="UnusedAttribute" />
                 <data android:pathSuffix=".TXT" tools:ignore="UnusedAttribute" />
                 <data android:pathSuffix=".Txt" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".md" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".MD" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".Md" tools:ignore="UnusedAttribute" />
                 <data android:pathPattern=".*\\.json" />
                 <data android:pathPattern=".*\\..*\\.json" />
                 <data android:pathPattern=".*\\..*\\..*\\.json" />
                 <data android:pathPattern=".*\\.txt" />
                 <data android:pathPattern=".*\\..*\\.txt" />
                 <data android:pathPattern=".*\\..*\\..*\\.txt" />
+                <data android:pathPattern=".*\\.md" />
+                <data android:pathPattern=".*\\..*\\.md" />
+                <data android:pathPattern=".*\\..*\\..*\\.md" />
             </intent-filter>
         </activity>
     </application>

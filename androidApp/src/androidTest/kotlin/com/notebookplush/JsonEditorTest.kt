@@ -247,17 +247,17 @@ class JsonEditorTest {
     }
 
     @Test
-    fun fileAssociationsMatchJsonAndTxtWithoutClaimingOtherFilesOrWebLinks() {
+    fun fileAssociationsMatchJsonTxtAndMarkdownWithoutClaimingOtherFilesOrWebLinks() {
         fun matches(uri: String, mime: String?): Boolean {
             val request = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(uri), mime)
                 .setPackage(context.packageName)
             return context.packageManager.queryIntentActivities(request, PackageManager.MATCH_DEFAULT_ONLY)
                 .any { it.activityInfo.name == MainActivity::class.java.name }
         }
-        for (mime in listOf("application/json", "application/x-json", "text/json", "text/plain")) {
+        for (mime in listOf("application/json", "application/x-json", "text/json", "text/plain", "text/markdown", "text/x-markdown")) {
             assertTrue("Registered type $mime with an opaque provider URI", matches("content://example.documents/42", mime))
         }
-        for (extension in listOf("json", "txt")) {
+        for (extension in listOf("json", "txt", "md")) {
             for (mime in listOf(null, "application/octet-stream")) {
                 assertTrue("Filename fallback for $extension / $mime",
                     matches("file:///storage/emulated/0/Download/my.settings.$extension", mime))

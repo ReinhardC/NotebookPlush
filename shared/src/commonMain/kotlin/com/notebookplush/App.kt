@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layoutId
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notebookplush.model.Document
+import com.notebookplush.model.PreviewMode
 import com.notebookplush.model.Workspace
 import com.notebookplush.resources.Res
 import com.notebookplush.resources.plush_notebook
@@ -70,6 +72,7 @@ import com.notebookplush.ui.EditorIcons
 import com.notebookplush.ui.CloseAllTabsIcon
 import com.notebookplush.ui.CloseOtherTabsIcon
 import com.notebookplush.ui.EraserButton
+import com.notebookplush.ui.MarkdownPreview
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.focus.onFocusChanged
@@ -92,6 +95,13 @@ private const val ToolbarOpacity = .7f
 private val TabInset = 6.dp
 /** Width of the concave curves that join the find tab's sides to the toolbar. */
 private val TabFlare = 8.dp
+/** Heights of the file bar and of each row of the bottom toolbar, which overlay the page. */
+private val FileBarHeight = 52.dp
+private val ToolbarHeight = 46.dp
+/** Scrolling margin above and below a page, so its ends clear the bars and the logo. */
+private val PageInset = 88.dp
+/** A narrower window stacks the Markdown preview under the source instead of beside it. */
+private val SideBySideMinWidth = 600.dp
 
 /**
  * A tab header standing on the bar below: rounded top corners, and sides that flare out
@@ -176,10 +186,14 @@ fun App(
     onAutomaticUpdatesChanged: (Boolean) -> Unit,
     updateCheckReady: Boolean,
     onCheckUpdates: () -> Unit,
+    /** Shared by every Markdown tab; other tabs show only the editor. */
+    previewMode: PreviewMode,
+    onPreviewModeChanged: (PreviewMode) -> Unit,
     closing: List<Document>? = null,
     onCancelClose: () -> Unit = {},
     onConfirmClose: () -> Unit = {},
-    editor: @Composable (Modifier, Boolean) -> Unit,
+    /** [underToolbar] is false while a stacked preview sits between the editor and the bottom toolbar. */
+    editor: @Composable (modifier: Modifier, dark: Boolean, underToolbar: Boolean) -> Unit,
     overlays: @Composable () -> Unit = {},
 ) {
     val dark = isSystemInDarkTheme()
@@ -203,7 +217,11 @@ fun App(
             if (lastDocumentId != workspace.activeId) showingSettings = false
             lastDocumentId = workspace.activeId
         }
-        val searching = searchQuery != null && !showingSettings
+        val previewAvailable = workspace.active.isMarkdown && !showingSettings
+        val preview = if (previewAvailable) previewMode else PreviewMode.Off
+        // A full preview hides the editor, so the tools that act on it rest as they do behind Settings.
+        val editorHidden = showingSettings || preview == PreviewMode.Full
+        val searching = searchQuery != null && !editorHidden
         val replacing = searching && replaceText != null
         // The field that should take focus once it is composed; the find field moves between rows.
         var pendingFocus by remember { mutableStateOf<SearchFocus?>(null) }
@@ -243,7 +261,8 @@ fun App(
                     onIndentGuidesChanged, onWhitespaceChanged, fullScreen, onFullScreenChanged,
                     tabSize, onTabSizeChanged, automaticUpdates, onAutomaticUpdatesChanged,
                     updateCheckReady, onCheckUpdates)
-                else editor(Modifier.fillMaxSize(), dark)
+                else EditorWithPreview(preview, workspace.active.text,
+                    if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, editor)
                 FileBar(workspace,
                     onNew = { showingSettings = false; onNew() },
                     onSelect = { showingSettings = false; onSelect(it) },
@@ -274,7 +293,8 @@ fun App(
                     })
                 BoxWithConstraints(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
                     val barWidth = maxWidth - 24.dp
-                    val showPosition = barWidth >= 416.dp && !showingSettings && !searching
+                    val previewToolWidth = if (previewAvailable) 44.dp else 0.dp
+                    val showPosition = barWidth >= 416.dp + previewToolWidth && !editorHidden && !searching
                     // Prev + next + field; the field fills what is left beside the magnifier and Settings.
                     val searchFieldWidth = (barWidth - 196.dp).coerceIn(96.dp, 240.dp)
                     val searchGroupWidth = searchFieldWidth + 92.dp
@@ -285,7 +305,8 @@ fun App(
                     val focusManager = LocalFocusManager.current
                     val closeSearch = { focusManager.clearFocus(); onSearchChanged(null) }
                     val closeReplace = { onReplaceChanged(null) }
-                    val fileToolsWidth = 44.dp * (if (showRedo) 4 else 3)
+                    val fileToolsWidth = 44.dp * (if (showRedo) 4 else 3) + previewToolWidth
+                    val stacked = maxWidth < SideBySideMinWidth
                     val findGroup = @Composable { takesFocus: Boolean ->
                         Tool(EditorIcons.Previous, "Previous match", { onSearchPrevious(true) }, !searchQuery.isNullOrEmpty())
                         Tool(EditorIcons.Next, "Next match", { onSearchNext(true) }, !searchQuery.isNullOrEmpty())
@@ -334,10 +355,20 @@ fun App(
                                         onLongClick = onSaveAs, onLongClickLabel = "Save as")
                                     // With Redo hidden, long press Undo redoes.
                                     // Greyed out when there is nothing to undo, yet still pressable for that long press.
-                                    Tool(EditorIcons.Undo, "Undo", onUndo, (canUndo || (!showRedo && canRedo)) && !showingSettings,
+                                    Tool(EditorIcons.Undo, "Undo", onUndo, (canUndo || (!showRedo && canRedo)) && !editorHidden,
                                         dimmed = !canUndo, onLongClick = if (showRedo) null else ({ if (canRedo) onRedo() }),
                                         onLongClickLabel = if (showRedo) null else "Redo")
-                                    if (showRedo) Tool(EditorIcons.Redo, "Redo", onRedo, canRedo && !showingSettings)
+                                    if (showRedo) Tool(EditorIcons.Redo, "Redo", onRedo, canRedo && !editorHidden)
+                                    // Markdown tabs only. Each tap moves on: source only, split, preview only.
+                                    if (previewAvailable) Tool(when (previewMode) {
+                                        PreviewMode.Off -> EditorIcons.PreviewOff
+                                        PreviewMode.Split -> if (stacked) EditorIcons.PreviewBelow else EditorIcons.PreviewBeside
+                                        PreviewMode.Full -> EditorIcons.PreviewFull
+                                    }, "Markdown preview: ${previewMode.name.lowercase()}", {
+                                        // The keyboard has nothing to type into once only the preview shows.
+                                        if (previewMode.next == PreviewMode.Full) focusManager.clearFocus()
+                                        onPreviewModeChanged(previewMode.next)
+                                    }, active = previewMode != PreviewMode.Off)
                                 }
                             }
                             // Kept composed while it slides shut, so closing animates too.
@@ -363,7 +394,7 @@ fun App(
                             }
                             // Tap opens or closes search; long press opens or closes the replace row.
                             Tool(EditorIcons.Search, if (searching) "Close search" else "Search",
-                                { if (searchQuery == null) onSearchChanged("") else closeSearch() }, !showingSettings,
+                                { if (searchQuery == null) onSearchChanged("") else closeSearch() }, !editorHidden,
                                 active = searching, onLongClick = { if (replacing) closeReplace() else onOpenReplace() },
                                 onLongClickLabel = if (replacing) "Close replace" else "Replace")
                             Tool(EditorIcons.Settings, "Settings", {
@@ -422,6 +453,60 @@ fun App(
     }
 }
 
+private enum class Pane { Editor, Preview, Divider }
+
+/**
+ * The editor, the Markdown preview, or both: side by side, or stacked in a narrow window with
+ * the space between the bars shared equally. Both panes reach under the bars, as the editor
+ * does alone. The editor keeps its place in the composition through every arrangement, so its
+ * view is not rebuilt as the preview comes and goes.
+ */
+@Composable
+private fun EditorWithPreview(mode: PreviewMode, text: String, bottomBars: Dp, dark: Boolean,
+    editor: @Composable (Modifier, Boolean, Boolean) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val stacked = mode == PreviewMode.Split && maxWidth < SideBySideMinWidth
+        Layout({
+            if (mode != PreviewMode.Full) editor(Modifier.layoutId(Pane.Editor), dark, !stacked)
+            if (mode != PreviewMode.Off) MarkdownPreview(text,
+                // Stacked, the editor above already clears the file bar and the logo.
+                topInset = if (stacked) 16.dp else PageInset, bottomInset = PageInset - ToolbarHeight + bottomBars,
+                Modifier.layoutId(Pane.Preview))
+            if (mode == PreviewMode.Split) Box(Modifier.layoutId(Pane.Divider)
+                .background(lerp(MaterialTheme.colors.surface, MaterialTheme.colors.onSurface, .18f)))
+        }, Modifier.fillMaxSize()) { measurables, constraints ->
+            val width = constraints.maxWidth
+            val height = constraints.maxHeight
+            val editorPane = measurables.firstOrNull { it.layoutId == Pane.Editor }
+            val previewPane = measurables.firstOrNull { it.layoutId == Pane.Preview }
+            val divider = measurables.firstOrNull { it.layoutId == Pane.Divider }
+            val line = if (divider == null) 0 else 1.dp.roundToPx()
+            // Where the editor ends: the window's edge, or the divider when both panes show.
+            val cut = when {
+                editorPane == null -> 0
+                previewPane == null -> if (stacked) height else width
+                stacked -> {
+                    val top = FileBarHeight.roundToPx()
+                    (top + (height - top - bottomBars.roundToPx() - line) / 2).coerceIn(0, height - line)
+                }
+                else -> ((width - line) / 2).coerceAtLeast(0)
+            }
+            val rest = cut + line
+            val editorPlaceable = editorPane?.measure(
+                if (stacked) Constraints.fixed(width, cut) else Constraints.fixed(cut, height))
+            val dividerPlaceable = divider?.measure(
+                if (stacked) Constraints.fixed(width, line) else Constraints.fixed(line, height))
+            val previewPlaceable = previewPane?.measure(
+                if (stacked) Constraints.fixed(width, height - rest) else Constraints.fixed(width - rest, height))
+            layout(width, height) {
+                editorPlaceable?.place(0, 0)
+                if (stacked) { dividerPlaceable?.place(0, cut); previewPlaceable?.place(0, rest) }
+                else { dividerPlaceable?.place(cut, 0); previewPlaceable?.place(rest, 0) }
+            }
+        }
+    }
+}
+
 @Composable
 private fun FileBar(
     workspace: Workspace,
@@ -441,7 +526,7 @@ private fun FileBar(
     val colors = MaterialTheme.colors
     val newTabReveal = remember { BringIntoViewRequester() }
     // The mark deliberately overflows this slim strip onto the text below it.
-    Box(Modifier.fillMaxWidth().height(52.dp).background(toolbarColor())) {
+    Box(Modifier.fillMaxWidth().height(FileBarHeight).background(toolbarColor())) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = 90.dp, end = 4.dp)) {
             Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).widthIn(min = maxWidth),
                 verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
@@ -456,7 +541,11 @@ private fun FileBar(
                             }
                         }
                         FileTab(document.name, document.modified,
-                            if (document.name.endsWith(".json", true)) EditorIcons.Json else EditorIcons.File,
+                            when {
+                                document.name.endsWith(".json", true) -> EditorIcons.Json
+                                document.isMarkdown -> EditorIcons.Markdown
+                                else -> EditorIcons.File
+                            },
                             active, { onSelect(document.id) }, { onClose(document.id) }, onCloseAll,
                             { onCloseOthers(document.id) }, workspace.documents.size > 1 || settingsOpen,
                             { onRename(document.id) },
@@ -822,7 +911,7 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     automaticUpdates: Boolean, onAutomaticUpdatesChanged: (Boolean) -> Unit,
     updateCheckReady: Boolean, onCheckUpdates: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-        .padding(start = 24.dp, end = 24.dp, top = 88.dp, bottom = 88.dp),
+        .padding(start = 24.dp, end = 24.dp, top = PageInset, bottom = PageInset),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SettingToggle("Word wrap", "Wrap long lines to the window width", wordWrap, onWordWrapChanged)
         SettingToggle("Indent guides", "Show guides along nested JSON blocks", indentGuides, onIndentGuidesChanged)

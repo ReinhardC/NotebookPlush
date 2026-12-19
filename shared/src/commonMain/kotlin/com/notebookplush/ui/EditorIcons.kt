@@ -3,6 +3,7 @@ package com.notebookplush.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -10,7 +11,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 internal object EditorIcons {
-    private fun icon(name: String, draw: androidx.compose.ui.graphics.vector.PathBuilder.() -> Unit): ImageVector =
+    private fun icon(name: String, draw: PathBuilder.() -> Unit): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
             path(fill = null, stroke = SolidColor(Color.White), strokeLineWidth = 1.8f, pathBuilder = draw)
         }.build()
@@ -86,4 +87,34 @@ internal object EditorIcons {
         moveTo(16f, 3f); curveTo(20f, 3f, 19f, 7f, 19f, 9f); lineTo(22f, 12f); lineTo(19f, 15f)
         curveTo(19f, 17f, 20f, 21f, 16f, 21f)
     }
+    /** The Markdown mark: an M beside a down arrow, in a frame. */
+    val Markdown = icon("Markdown file") {
+        moveTo(2f, 5f); lineTo(22f, 5f); lineTo(22f, 19f); lineTo(2f, 19f); close()
+        moveTo(6f, 15f); lineTo(6f, 9f); lineTo(9f, 12f); lineTo(12f, 9f); lineTo(12f, 15f)
+        moveTo(17f, 9f); lineTo(17f, 15f); moveTo(14.5f, 12.5f); lineTo(17f, 15f); lineTo(19.5f, 12.5f)
+    }
+
+    /** The window's outline, shaded over the part the Markdown preview takes. */
+    private fun previewIcon(name: String, shade: (PathBuilder.() -> Unit)? = null, draw: PathBuilder.() -> Unit = {}): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+            if (shade != null) path(fill = SolidColor(Color.White), fillAlpha = .45f, pathBuilder = shade)
+            path(fill = null, stroke = SolidColor(Color.White), strokeLineWidth = 1.8f) {
+                moveTo(3f, 5f); lineTo(21f, 5f); lineTo(21f, 19f); lineTo(3f, 19f); close()
+                draw()
+            }
+        }.build()
+    private fun PathBuilder.block(left: Float, top: Float, right: Float, bottom: Float) {
+        moveTo(left, top); lineTo(right, top); lineTo(right, bottom); lineTo(left, bottom); close()
+    }
+    /** Source only: lines of text across the whole window. */
+    val PreviewOff = previewIcon("Preview off") {
+        moveTo(7f, 10f); lineTo(17f, 10f); moveTo(7f, 14f); lineTo(14f, 14f)
+    }
+    val PreviewBeside = previewIcon("Preview beside the source", { block(12f, 5f, 21f, 19f) }) {
+        moveTo(12f, 5f); lineTo(12f, 19f)
+    }
+    val PreviewBelow = previewIcon("Preview below the source", { block(3f, 12f, 21f, 19f) }) {
+        moveTo(3f, 12f); lineTo(21f, 12f)
+    }
+    val PreviewFull = previewIcon("Preview only", { block(3f, 5f, 21f, 19f) })
 }

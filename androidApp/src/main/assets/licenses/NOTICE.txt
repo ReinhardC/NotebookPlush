@@ -9,4 +9,15 @@ Source: https://github.com/microsoft/vscode/tree/main/extensions/json
 The grammar records its source revision in json.tmLanguage.json.
 Copyright (c) Microsoft Corporation. MIT License.
 
+Multiplatform Markdown Renderer 0.46.0
+Copyright Mike Penz
+License: Apache License 2.0
+Source: https://github.com/mikepenz/multiplatform-markdown-renderer
+Artifacts: com.mikepenz:multiplatform-markdown-renderer and com.mikepenz:multiplatform-markdown-renderer-m2
+
+JetBrains Markdown 0.7.17 (the parser behind the renderer)
+Copyright JetBrains s.r.o.
+License: Apache License 2.0
+Source: https://github.com/JetBrains/markdown
+
 Full license texts are alongside this notice and in the project third-party directory.
