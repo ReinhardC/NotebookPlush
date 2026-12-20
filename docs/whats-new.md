@@ -91,6 +91,10 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 - **History:** each field has its own history popup, newest first and filtered by what is typed. It opens when the field is focused empty, while typing, or when the field is tapped; pick an entry to use it, or press its eraser to forget it. A value is remembered once used: stepping through matches, replacing, or leaving it in the field when closing. The eraser inside a field clears it.
 - Closing search or the replace row keeps both fields' text, and reopening brings it back, including after the app restarts.
 
+### A smaller download
+
+- The published app is shrunk: the parts of its libraries that it never uses are left out. The download is about 4 MB, where it had grown to nearly 11 MB.
+
 ## September 2026: first release
 
 ### Files and tabs
