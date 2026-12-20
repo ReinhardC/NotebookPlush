@@ -188,9 +188,22 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
         try { return super.onTouchEvent(single) } finally { single.recycle() }
     }
 
+    /** Set while the view takes a new size, which with word wrap on makes Sora wrap the text again. */
+    private var resizing = false
+
+    override fun onSizeChanged(w: Int, h: Int, oldWidth: Int, oldHeight: Int) {
+        resizing = true
+        try { super.onSizeChanged(w, h, oldWidth, oldHeight) } finally { resizing = false }
+    }
+
+    /**
+     * Sora wraps in the background and, for a new width, drops the old rows first: until the new
+     * ones arrive every line is drawn unwrapped, which flickered at each step of a drag on the
+     * preview divider. For a resize the old rows stay until the new ones replace them.
+     */
     override fun createLayout(clearWordwrapCache: Boolean) {
         (layout as? InsetLayout)?.let { layout = it.content }
-        super.createLayout(clearWordwrapCache)
+        super.createLayout(clearWordwrapCache && !resizing)
         layout = InsetLayout(layout, documentInset)
     }
 
