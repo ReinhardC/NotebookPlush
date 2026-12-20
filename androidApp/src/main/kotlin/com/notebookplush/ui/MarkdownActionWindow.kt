@@ -19,6 +19,7 @@ import com.notebookplush.R
 import com.notebookplush.model.MarkdownFormat
 import com.notebookplush.model.formatMarkdown
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.InsetCodeEditor
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 
@@ -73,6 +74,29 @@ internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : Editor
             row.addView(button, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
             buttons += button
         }
+    }
+
+    /**
+     * Sora places the popup by the selection handles, which are not drawn for a mouse: there it
+     * landed at the top of the editor, and came up again at every step of a drag. With a mouse
+     * it waits for the button to come up, then sits over the start of the selection, or under
+     * its end when there is no room above, clear of the bars that cover the editor's edges.
+     */
+    override fun displayWindow() {
+        if (!codeEditor.isInMouseMode) return super.displayWindow()
+        val inset = codeEditor as? InsetCodeEditor
+        if (inset?.mouseDown == true) return
+        super.displayWindow()
+        val cursor = codeEditor.cursor
+        val row = codeEditor.rowHeight
+        val startBottom = codeEditor.layout.getCharLayoutOffset(cursor.leftLine, cursor.leftColumn)[0].toInt() - codeEditor.offsetY
+        val endBottom = codeEditor.layout.getCharLayoutOffset(cursor.rightLine, cursor.rightColumn)[0].toInt() - codeEditor.offsetY
+        val highest = inset?.obscuredTop ?: 0
+        val lowest = (codeEditor.height - (inset?.obscuredBottom ?: 0) - height).coerceAtLeast(highest)
+        val above = startBottom - row - row / 2 - height
+        val top = (if (above >= highest) above else endBottom + row / 2).coerceIn(highest, lowest)
+        val middle = (codeEditor.getOffset(cursor.leftLine, cursor.leftColumn) + codeEditor.getOffset(cursor.rightLine, cursor.rightColumn)) / 2f
+        setLocationAbsolutely((middle - width / 2f).toInt(), top)
     }
 
     override fun applyColorScheme() {

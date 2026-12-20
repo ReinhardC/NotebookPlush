@@ -12,6 +12,7 @@ import io.github.rosemoe.sora.graphics.TextRowParams
 import io.github.rosemoe.sora.lang.styling.Spans
 import io.github.rosemoe.sora.widget.component.Magnifier
 import io.github.rosemoe.sora.widget.layout.Layout
+import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import kotlin.math.max
 import kotlin.math.min
@@ -72,6 +73,32 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
     /** The driving finger lifted with only the glass finger left: the rest of the gesture is dropped. */
     private var dragEnded = false
 
+    /** Whether a mouse button is down on the editor: a selection may still be growing. */
+    var mouseDown = false
+        private set
+
+    /**
+     * Sora's mouse path asks its touch path whether a press landed on a scrollbar, and the touch
+     * path also takes hold of a selection handle under the press. The mouse path never lets it go
+     * again, and a held handle shows the grabbing hand and keeps the selection popup away, so it
+     * is let go here. Handles are not drawn for the mouse; the press hits where one was last.
+     *
+     * The popup waits for the button to come up, then shows beside the selection.
+     */
+    private fun onMouse(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> mouseDown = true
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> mouseDown = false
+        }
+        val handled = super.onTouchEvent(event)
+        eventHandler.selHandleType = -1
+        if (event.actionMasked == MotionEvent.ACTION_UP) postInLifecycle {
+            val popup = getComponent(EditorTextActionWindow::class.java)
+            if (cursor.isSelected && popup.isEnabled) popup.displayWindow()
+        }
+        return handled
+    }
+
     /**
      * Lets a selection drag pass from finger to finger: a held selection or cursor handle, or the
      * drag-select that follows a long press. A second finger landing mid-drag changes nothing;
@@ -91,7 +118,7 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
      */
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.isFromSource(InputDevice.SOURCE_MOUSE)) return super.onTouchEvent(event)
+        if (event.isFromSource(InputDevice.SOURCE_MOUSE)) return onMouse(event)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             relayDriver = event.getPointerId(0)
             relayDx = 0f
