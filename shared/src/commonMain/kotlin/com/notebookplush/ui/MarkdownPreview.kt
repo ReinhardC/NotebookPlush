@@ -104,25 +104,27 @@ private val BlackOnWhite = lightColors(primary = Color(0xFF2B5AA3), background =
  * through [images] from the device. When the document shows pictures from the device that
  * cannot be read, a notice above the text says why and offers [onAllowImages]. Tables show all
  * their columns, drawn smaller where they must be. A picture or a table can be pinched out of
- * the text to zoom it, until another [document] takes the pane.
+ * the text to zoom it, until another [document] takes the pane. While the panes are scrolled
+ * [together] it shows what the source shows.
  */
 @Composable
 internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomInset: Dp, fitWidth: Boolean, blackOnWhite: Boolean,
-    images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit, modifier: Modifier = Modifier) {
+    images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit, together: ScrollTogether, modifier: Modifier = Modifier) {
     val colors = if (blackOnWhite) BlackOnWhite else MaterialTheme.colors
     // Task-list checkboxes take Material's secondary color, which this app leaves at its default.
     MaterialTheme(colors = colors.copy(secondary = colors.primary)) {
-        PreviewPane(document, text, topInset, bottomInset, fitWidth, images, onAllowImages, onDeclineImages, modifier)
+        PreviewPane(document, text, topInset, bottomInset, fitWidth, images, onAllowImages, onDeclineImages, together, modifier)
     }
 }
 
 @Composable
 private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset: Dp, fitWidth: Boolean, images: LocalImages,
-    onAllowImages: () -> Unit, onDeclineImages: () -> Unit, modifier: Modifier) {
+    onAllowImages: () -> Unit, onDeclineImages: () -> Unit, together: ScrollTogether, modifier: Modifier) {
     val colors = MaterialTheme.colors
     val list = rememberLazyListState()
     val zoom = rememberImageZoom()
     LaunchedEffect(document) { zoom.dismiss() }
+    SideEffect { together.previewBusy = { zoom.lifted != null } }
     val pictures = rememberPreviewImages(images, zoom)
     val wanted by produceState(DevicePictures.None, text) { value = withContext(Dispatchers.Default) { devicePictures(text) } }
     val notice = images.missing(wanted)
@@ -191,6 +193,7 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
                     // The document's blocks, each a row, so only those in view are laid out.
                     val blocks = remember(parsed.node) { parsed.node.children }
                     FollowEdits(document, parsed.content, blocks, list)
+                    FollowSource(together, parsed.content, blocks, list)
                     LazyColumn(fill, list,
                         PaddingValues(start = side, end = side, top = if (notice != null) 12.dp else topInset, bottom = bottomInset)) {
                         items(blocks, key = { it.startOffset }, contentType = { it.type }) { MarkdownElement(it, components, parsed.content) }

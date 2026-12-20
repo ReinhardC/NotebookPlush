@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.sp
 import com.notebookplush.model.Document
 import com.notebookplush.model.EvenSplit
 import com.notebookplush.model.LocalImages
+import com.notebookplush.model.SourcePane
 import com.notebookplush.model.NewFile
 import com.notebookplush.model.PreviewMode
 import com.notebookplush.model.SettingDefaults
@@ -89,6 +90,9 @@ import com.notebookplush.ui.CloseOtherTabsIcon
 import com.notebookplush.ui.EraserButton
 import com.notebookplush.ui.MarkdownPreview
 import com.notebookplush.ui.ResetButton
+import com.notebookplush.ui.ScrollTogether
+import com.notebookplush.ui.TouchedPane
+import com.notebookplush.ui.scrollsTogether
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -238,6 +242,8 @@ fun App(
     onConfirmClose: () -> Unit = {},
     /** [underToolbar] is false while a stacked preview sits between the editor and the bottom toolbar. */
     editor: @Composable (modifier: Modifier, dark: Boolean, underToolbar: Boolean) -> Unit,
+    /** The active file's editor, for the preview to scroll with. */
+    sourcePane: () -> SourcePane? = { null },
     overlays: @Composable () -> Unit = {},
 ) {
     val dark = isSystemInDarkTheme()
@@ -309,7 +315,7 @@ fun App(
                 else EditorWithPreview(preview, workspace.active.id, workspace.active.text,
                     if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, previewFitWidth, previewBlackOnWhite,
                     previewSplit, onPreviewSplitChanged, onPreviewModeChanged,
-                    localImages, onAllowLocalImages, onDeclineLocalImages, editor)
+                    localImages, onAllowLocalImages, onDeclineLocalImages, sourcePane, editor)
                 FileBar(workspace,
                     onNew = { showingSettings = false; onNew(it) },
                     onSelect = { showingSettings = false; onSelect(it) },
@@ -514,7 +520,7 @@ private enum class Pane { Editor, Preview, Divider, Grip }
 private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, bottomBars: Dp, dark: Boolean, fitWidth: Boolean,
     blackOnWhite: Boolean,
     split: Float, onSplitChanged: (Float) -> Unit, onModeChanged: (PreviewMode) -> Unit,
-    images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit,
+    images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit, sourcePane: () -> SourcePane?,
     editor: @Composable (Modifier, Boolean, Boolean) -> Unit) {
     val focus = LocalFocusManager.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -531,13 +537,15 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
         var leaving by remember(mode, stacked) { mutableStateOf<PreviewMode?>(null) }
         // The share to come back to after such a drag, when split view is next chosen.
         val before = remember { floatArrayOf(EvenSplit) }
+        val currentSource by rememberUpdatedState(sourcePane)
+        val together = remember { ScrollTogether { currentSource() } }
         Layout({
             if (mode != PreviewMode.Full) editor(Modifier.layoutId(Pane.Editor), dark, !stacked || leaving == PreviewMode.Off)
             if (mode != PreviewMode.Off) MarkdownPreview(document, text,
                 // Stacked, the editor above already clears the file bar and the logo.
                 topInset = if (stacked && leaving != PreviewMode.Full) 16.dp else PageInset,
                 bottomInset = PageInset - ToolbarHeight + bottomBars,
-                fitWidth, blackOnWhite, images, onAllowImages, onDeclineImages, Modifier.layoutId(Pane.Preview))
+                fitWidth, blackOnWhite, images, onAllowImages, onDeclineImages, together, Modifier.layoutId(Pane.Preview))
             if (mode == PreviewMode.Split) {
                 val colors = MaterialTheme.colors
                 // The pill that marks the divider as movable is drawn past the divider's own hairline.
@@ -563,7 +571,7 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
                         }
                     }, Modifier.layoutId(Pane.Grip))
             }
-        }, Modifier.fillMaxSize()) { measurables, constraints ->
+        }, Modifier.fillMaxSize().then(if (mode != PreviewMode.Split) Modifier else Modifier.scrollsTogether(together, laidOut::paneAt))) { measurables, constraints ->
             val width = constraints.maxWidth
             val height = constraints.maxHeight
             val editorPane = measurables.firstOrNull { it.layoutId == Pane.Editor }
@@ -575,6 +583,7 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
             val top = if (stacked) FileBarHeight.roundToPx() else 0
             val shared = (if (stacked) height - top - bottomBars.roundToPx() - line else width - line).coerceAtLeast(0)
             laidOut.room = shared
+            laidOut.stacked = stacked
             // Where the editor ends: the window's edge, or the divider when both panes show.
             val cut = when {
                 editorPane == null -> 0
@@ -602,6 +611,7 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
             // The grip lies across the divider, over the edges of both panes.
             val gripStart = held ?: (cut + (line - reach) / 2)
             laidOut.gripStart = gripStart
+            laidOut.gripEnd = gripStart + reach
             layout(width, height) {
                 // The editor stays placed under a preview that covers it: it is a view of its own, and keeps its size.
                 editorPlaceable?.place(0, 0)
@@ -616,10 +626,18 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
     }
 }
 
-/** Where the split last put things, in pixels: the [room] the two panes have between them, and the grip's leading edge. */
+/** Where the split last put things, in pixels: the [room] the two panes have between them, and the grip's edges. */
 private class SplitLayout {
     var room = 0
+    var stacked = false
     var gripStart = 0
+    var gripEnd = 0
+
+    /** The pane at [point]; none on the grip. */
+    fun paneAt(point: Offset): TouchedPane? {
+        val place = if (stacked) point.y else point.x
+        return if (place < gripStart) TouchedPane.Source else if (place >= gripEnd) TouchedPane.Preview else null
+    }
 }
 
 /**

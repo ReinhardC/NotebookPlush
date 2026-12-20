@@ -8,6 +8,7 @@ import android.graphics.drawable.Drawable
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.PointerIcon
+import com.notebookplush.model.SourcePane
 import io.github.rosemoe.sora.graphics.TextRowParams
 import io.github.rosemoe.sora.lang.styling.Spans
 import io.github.rosemoe.sora.widget.component.Magnifier
@@ -134,8 +135,7 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
             relayY = event.getY(index) + relayDy
         }
         // Drag-select starts mid-gesture, at the long press, so the position is tracked above regardless.
-        val selecting = eventHandler.touchedHandleType != -1 || eventHandler.isDragSelecting
-        if (!selecting || event.actionMasked == MotionEvent.ACTION_DOWN) return super.onTouchEvent(event)
+        if (!pane.selecting || event.actionMasked == MotionEvent.ACTION_DOWN) return super.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_POINTER_DOWN -> {
                 val landed = event.actionIndex
@@ -239,6 +239,35 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
         .coerceIn(0, layout.rowCount - 1)
 
     override fun onCreateRenderer(): EditorRenderer = InsetRenderer(this)
+
+    /** This editor beside a preview that scrolls with it. */
+    val pane = object : SourcePane {
+        override val selecting get() = eventHandler.touchedHandleType != -1 || eventHandler.isDragSelecting
+        override val coasting get() = !scroller.isFinished
+        override val scroll get() = offsetY
+        override val scrollMax get() = scrollMaxY
+        override val clearTop get() = obscuredTop
+        override val clearBottom get() = (height - obscuredBottom).coerceAtLeast(obscuredTop)
+
+        override fun lineAt(place: Float): Int {
+            val row = ((place - documentInset) / rowHeight).toInt()
+            return layout.getRowAt(row.coerceIn(0, (layout.rowCount - 1).coerceAtLeast(0))).lineIndex
+        }
+
+        override fun lineTop(line: Int): Float =
+            if (line >= text.lineCount) (layout.layoutHeight - documentInset).toFloat()
+            else layout.getCharLayoutOffset(line, 0)[0] - rowHeight
+
+        override fun scrollBy(distance: Int) = eventHandler.scrollBy(0f, distance.toFloat())
+
+        override fun fling(velocity: Float) {
+            // As Sora flings, but only up or down, and to rest at the ends without overshooting.
+            val motion = scroller
+            motion.forceFinished(true)
+            motion.fling(offsetX, offsetY, 0, velocity.roundToInt(), offsetX, offsetX, 0, scrollMaxY, 0, 0)
+            postInvalidateOnAnimation()
+        }
+    }
 
     /**
      * Sora scrolls a position into the full view height, but the file bar and toolbar cover

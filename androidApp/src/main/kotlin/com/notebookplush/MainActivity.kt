@@ -290,6 +290,7 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 },
+                sourcePane = { (activeEditor() as? InsetCodeEditor)?.pane },
                 overlays = {
                     UpdatesDialog(updates)
                     restoreError?.let { message -> AlertDialog(
