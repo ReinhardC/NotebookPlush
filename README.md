@@ -19,6 +19,7 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 ### Files and tabs
 
 - Open files with the Android document picker, or with **Open with → NotebookPlush** from a file manager, for JSON, TXT, and Markdown files. Reopening a file selects its tab and keeps unsaved edits. Save writes back to the file; hold Save for Save as.
+- Files are read as UTF-8, UTF-16, or an older Western encoding, whichever they are in, and saved in the same one. **Text encoding** in the toolbar reads a file in another encoding or converts it.
 - Keep several files open in compact scrolling tabs, each with its own text, cursor, and undo history. A dot marks unsaved changes. `+` starts a new text file; hold it to choose JSON, Markdown, or text. Hold a tab to close it, close the others, rename it, or reload it from its file. With a mouse, a right click opens both menus too.
 - Every tab autosaves locally after 500 ms of inactivity and when the app leaves the foreground. Names, text, cursors, and the selected tab come back at the next launch. Autosave never overwrites the opened file, and closing a tab with unsaved changes asks first.
 
@@ -39,12 +40,18 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 - Hold the magnifier or press **Ctrl+H** to replace: the replace field appears with arrows that replace the selected match and step on. Hold the replace-next arrow to replace all, after a confirmation, as one undoable edit.
 - Both fields keep a history of what was used, and their text survives closing search and restarting the app.
 
+### Toolbar
+
+- **⋮** at the right end of the bottom toolbar lists every button that is not in the bar. **Toolbar buttons** in Settings chooses which are: open, save, undo, redo, search, word wrap, indent guides, show whitespace, go to line, text encoding, and settings. In a narrow window, those that do not fit move to the menu as well.
+- **Go to line**, or **Ctrl+G**, jumps to a line by its number.
+- While Redo is not in the bar, holding Undo redoes too.
+
 ### Settings
 
 The gear in the bottom toolbar opens a Settings tab. Its settings apply to every file and survive restarts, and are grouped by subject. Every setting has a reset arrow at the end of its row, greyed while the setting is at its default, and every group has one for all of its settings.
 
 - **Editor:** word wrap, indent guides for nested JSON, show whitespace, and tab size from 1 to 8 spaces.
-- **Interface:** show redo button (without it, hold Undo to redo), full screen, bar opacity for how solid the tab bar and toolbar are over the text behind them, and show app icon.
+- **Interface:** toolbar buttons, full screen, bar opacity for how solid the tab bar and toolbar are over the text behind them, and show app icon.
 - **Markdown:** Markdown reference in new files, fit preview to width, and black on white preview.
 - **Updates:** auto check for updates, with **Check now**.
 

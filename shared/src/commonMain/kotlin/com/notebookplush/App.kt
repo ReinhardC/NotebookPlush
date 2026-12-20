@@ -20,6 +20,8 @@ import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.*
@@ -63,6 +65,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -74,9 +77,13 @@ import com.notebookplush.model.NewFile
 import com.notebookplush.model.PreviewMode
 import com.notebookplush.model.SettingDefaults
 import com.notebookplush.model.SettingReset
+import com.notebookplush.model.TextEncoding
+import com.notebookplush.model.ToolbarButton
 import com.notebookplush.model.Workspace
 import com.notebookplush.model.draggedPast
 import com.notebookplush.model.draggedShare
+import com.notebookplush.model.fittingButtons
+import com.notebookplush.model.lineNumber
 import com.notebookplush.model.opacityLabel
 import com.notebookplush.model.paneShare
 import com.notebookplush.model.resetAll
@@ -92,6 +99,7 @@ import com.notebookplush.ui.MarkdownPreview
 import com.notebookplush.ui.ResetButton
 import com.notebookplush.ui.ScrollTogether
 import com.notebookplush.ui.TouchedPane
+import com.notebookplush.ui.icon
 import com.notebookplush.ui.scrollsTogether
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -123,6 +131,17 @@ private val TabFlare = 8.dp
 /** Heights of the file bar and of each row of the bottom toolbar, which overlay the page. */
 private val FileBarHeight = 52.dp
 private val ToolbarHeight = 46.dp
+/** Width of one toolbar button, and the bar's padding at either end. */
+private val ToolWidth = 44.dp
+private val ToolbarPadding = 12.dp
+/** What the search field's two arrows take, with the gap before them, and the space to its left. */
+private val SearchArrowsWidth = ToolWidth * 2 + 4.dp
+private val SearchGap = 16.dp
+/** Buttons right of the search field make way for it below this width. */
+private val SearchFieldRoom = 140.dp
+/** The bar's texts show only where they have this much: the save status, and with it the caret's position. */
+private val StatusRoom = 72.dp
+private val PositionRoom = 196.dp
 /** Scrolling margin above and below a page, so its ends clear the bars and the logo. */
 private val PageInset = 88.dp
 /** A narrower window stacks the Markdown preview under the source instead of beside it. */
@@ -158,8 +177,19 @@ fun App(
     onUndo: () -> Unit,
     onRedo: () -> Unit,
     onWrapChanged: (Boolean) -> Unit,
-    showRedo: Boolean,
-    onShowRedoChanged: (Boolean) -> Unit,
+    /** The buttons chosen for the bottom toolbar; the others are in its overflow menu. */
+    toolbarButtons: Set<ToolbarButton>,
+    onToolbarButtonsChanged: (Set<ToolbarButton>) -> Unit,
+    /** Lines in the active file, for the Go to line dialog. */
+    lineCount: Int,
+    /** Puts the caret at the start of a line, counted from 1. */
+    onGoToLine: (Int) -> Unit,
+    /** Bumped by Ctrl+G: leave Settings and ask for the line. */
+    goToLineRequest: Int,
+    /** Changes what a tab is saved in from now on, its text staying as it is. */
+    onEncodingChanged: (Long, TextEncoding) -> Unit,
+    /** Re-reads a tab from its source file in another encoding, discarding unsaved changes. */
+    onReloadAs: (Long, TextEncoding) -> Unit,
     onOpen: () -> Unit,
     onSave: () -> Unit,
     onSaveAs: () -> Unit,
@@ -263,6 +293,8 @@ fun App(
         var renamingId by rememberSaveable { mutableStateOf<Long?>(null) }
         var reloadingId by rememberSaveable { mutableStateOf<Long?>(null) }
         var confirmReplaceAll by rememberSaveable { mutableStateOf(false) }
+        var goingToLine by rememberSaveable { mutableStateOf(false) }
+        var encodingId by rememberSaveable { mutableStateOf<Long?>(null) }
         LaunchedEffect(workspace.activeId) {
             if (lastDocumentId != workspace.activeId) showingSettings = false
             lastDocumentId = workspace.activeId
@@ -286,6 +318,9 @@ fun App(
                 pendingFocus = if (searchQuery.isNullOrEmpty()) SearchFocus.Find else SearchFocus.Replace
             }
         }
+        LaunchedEffect(goToLineRequest) {
+            if (goToLineRequest > 0) { showingSettings = false; goingToLine = true }
+        }
         val muted = colors.onSurface.copy(alpha = .6f)
         // Immersive chrome draws through the cutout area.
         val chromeInsets = if (fullScreen) WindowInsets.statusBars.union(WindowInsets.navigationBars)
@@ -304,7 +339,7 @@ fun App(
                 .windowInsetsBottomHeight(keyboardInsets).background(Color.Black))
             Box(Modifier.fillMaxSize().windowInsetsPadding(chromeInsets).windowInsetsPadding(keyboardInsets)) {
                 // Draw chrome over the full editor viewport so text scrolls beneath both bars.
-                if (showingSettings) EditorSettings(wordWrap, onWrapChanged, showRedo, onShowRedoChanged,
+                if (showingSettings) EditorSettings(wordWrap, onWrapChanged, toolbarButtons, onToolbarButtonsChanged,
                     showIndentGuides, showWhitespace,
                     onIndentGuidesChanged, onWhitespaceChanged, fullScreen, onFullScreenChanged,
                     tabSize, onTabSizeChanged, automaticUpdates, onAutomaticUpdatesChanged,
@@ -345,12 +380,29 @@ fun App(
                         }
                     })
                 BoxWithConstraints(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
-                    val barWidth = maxWidth - 24.dp
-                    val previewToolWidth = if (previewAvailable) 44.dp else 0.dp
-                    val showPosition = barWidth >= 416.dp + previewToolWidth && !editorHidden && !searching
-                    // Field + prev + next; the field fills what is left beside the magnifier and Settings.
-                    val searchFieldWidth = (barWidth - 196.dp).coerceIn(96.dp, 240.dp)
-                    val searchGroupWidth = searchFieldWidth + 92.dp
+                    val barWidth = maxWidth - ToolbarPadding * 2
+                    val previewToolWidth = if (previewAvailable) ToolWidth else 0.dp
+                    // The chosen buttons, as far as they fit beside the overflow button.
+                    val resting = fittingButtons(toolbarButtons, ((barWidth - previewToolWidth) / ToolWidth).toInt() - 1)
+                    val (leading, following) = ToolbarButton.entries.filter { it in resting }.partition { it.beforeSearch }
+                    // Open search keeps its button, which also closes it, and leaves its field room to type in.
+                    val trailing = if (!searching) following.toSet() else fittingButtons(following.toSet() + ToolbarButton.Search,
+                        (((barWidth - SearchArrowsWidth - SearchGap - SearchFieldRoom) / ToolWidth).toInt() - 1).coerceAtLeast(1))
+                    val fileToolsWidth = ToolWidth * leading.size + previewToolWidth
+                    val textRoom = barWidth - fileToolsWidth - ToolWidth * (following.size + 1)
+                    val showStatus = textRoom >= StatusRoom
+                    val showPosition = textRoom >= PositionRoom && !editorHidden && !searching
+                    // Field + prev + next; the field fills what is left beside the buttons after it.
+                    val afterField = ToolWidth * (trailing.size + 1)
+                    val searchFieldWidth = (barWidth - SearchArrowsWidth - SearchGap - afterField).coerceIn(96.dp, 240.dp)
+                    val searchGroupWidth = searchFieldWidth + SearchArrowsWidth
+                    // Open search may cover buttons to its left, the leftmost first; the menu has those as well.
+                    val uncovered = if (!searching) leading.size
+                        else ((barWidth - searchGroupWidth - afterField - previewToolWidth) / ToolWidth).toInt().coerceAtLeast(0)
+                    val inMenu = ToolbarButton.entries - trailing - leading.takeLast(uncovered).toSet()
+                    // A bar that shows every button has nothing left for the menu.
+                    val showOverflow = inMenu.isNotEmpty() || !showStatus
+                    val trailingWidth = ToolWidth * (trailing.size + if (showOverflow) 1 else 0)
                     val searchReveal by animateDpAsState(if (searching) searchGroupWidth else 0.dp,
                         tween(250, easing = FastOutSlowInEasing), label = "searchReveal")
                     val replaceReveal by animateDpAsState(if (replacing) 46.dp else 0.dp,
@@ -358,7 +410,6 @@ fun App(
                     val focusManager = LocalFocusManager.current
                     val closeSearch = { focusManager.clearFocus(); onSearchChanged(null) }
                     val closeReplace = { onReplaceChanged(null) }
-                    val fileToolsWidth = 44.dp * (if (showRedo) 4 else 3) + previewToolWidth
                     val stacked = maxWidth < SideBySideMinWidth
                     val findGroup = @Composable { takesFocus: Boolean ->
                         SearchField("Search", "Search text", searching, takesFocus && pendingFocus == SearchFocus.Find,
@@ -375,12 +426,44 @@ fun App(
                         Tool(EditorIcons.Previous, "Previous match", { onSearchPrevious(true) }, !searchQuery.isNullOrEmpty())
                         Tool(EditorIcons.Next, "Next match", { onSearchNext(true) }, !searchQuery.isNullOrEmpty())
                     }
+                    val redoHidden = ToolbarButton.Redo !in leading
+                    // Each button once, for the bar and the menu alike.
+                    val tool = { button: ToolbarButton ->
+                        when (button) {
+                            ToolbarButton.Open -> ToolAction(button.icon, "Open file", { showingSettings = false; onOpen() })
+                            // Tap saves over the original file; long press picks a new name or location.
+                            ToolbarButton.Save -> ToolAction(button.icon, "Save", onSave, !showingSettings,
+                                onLongClick = onSaveAs, onLongClickLabel = "Save as")
+                            // With Redo not in the bar, long press Undo redoes.
+                            // Greyed out when there is nothing to undo, yet still pressable for that long press.
+                            ToolbarButton.Undo -> ToolAction(button.icon, "Undo", onUndo,
+                                (canUndo || (redoHidden && canRedo)) && !editorHidden, dimmed = !canUndo,
+                                onLongClick = if (redoHidden) ({ if (canRedo) onRedo() }) else null,
+                                onLongClickLabel = if (redoHidden) "Redo" else null)
+                            ToolbarButton.Redo -> ToolAction(button.icon, "Redo", onRedo, canRedo && !editorHidden)
+                            // Tap opens or closes search; long press opens or closes the replace row.
+                            ToolbarButton.Search -> ToolAction(button.icon, if (searching) "Close search" else "Search",
+                                { if (searchQuery == null) onSearchChanged("") else closeSearch() }, !editorHidden,
+                                active = searching, onLongClick = { if (replacing) closeReplace() else onOpenReplace() },
+                                onLongClickLabel = if (replacing) "Close replace" else "Replace")
+                            ToolbarButton.WordWrap -> switchTool(button, wordWrap, onWrapChanged)
+                            ToolbarButton.IndentGuides -> switchTool(button, showIndentGuides, onIndentGuidesChanged)
+                            ToolbarButton.Whitespace -> switchTool(button, showWhitespace, onWhitespaceChanged)
+                            ToolbarButton.GoToLine -> ToolAction(button.icon, button.label, { goingToLine = true }, !editorHidden)
+                            ToolbarButton.Encoding -> ToolAction(button.icon, button.label,
+                                { encodingId = workspace.active.id }, !showingSettings, note = workspace.active.encoding.label)
+                            ToolbarButton.Settings -> ToolAction(button.icon, button.label, {
+                                settingsOpen = true
+                                showingSettings = true
+                            }, active = showingSettings)
+                        }
+                    }
                     Column(Modifier.fillMaxWidth()) {
                         // Replace lifts find into a tab that rises out of the toolbar over the replace group,
                         // and the replace field takes the find field's place below.
-                        // Its end clears the bar's 12 dp padding plus the magnifier and Settings, less the tab's
+                        // Its end clears the bar's padding and the buttons after the field, less the tab's
                         // inset and flare, so the two fields line up.
-                        if (replaceReveal > 0.dp) Box(Modifier.align(Alignment.End).padding(end = 100.dp - TabInset - TabFlare)
+                        if (replaceReveal > 0.dp) Box(Modifier.align(Alignment.End).padding(end = ToolbarPadding + trailingWidth - TabInset - TabFlare)
                             .height(replaceReveal).clipToBounds()) {
                             val barColor = toolbarColor(barOpacity)
                             Row(Modifier.wrapContentHeight(Alignment.Top, unbounded = true).height(46.dp)
@@ -391,28 +474,21 @@ fun App(
                             }
                         }
                         // Tools sit at the right edge so line starts stay readable through the translucent bar.
-                        Row(Modifier.fillMaxWidth().height(46.dp).background(toolbarColor(barOpacity)).padding(horizontal = 12.dp),
+                        Row(Modifier.fillMaxWidth().height(46.dp).background(toolbarColor(barOpacity)).padding(horizontal = ToolbarPadding),
                             verticalAlignment = Alignment.CenterVertically) {
                             // As search opens, these slide left, and off the left edge when space runs out.
                             RightAnchored(fileToolsWidth, Modifier.weight(1f).fillMaxHeight()) {
                                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(saveStatus, color = muted, fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.End,
-                                        overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                    Spacer(Modifier.width(8.dp))
+                                    if (showStatus) {
+                                        Text(saveStatus, color = muted, fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.End,
+                                            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                        Spacer(Modifier.width(8.dp))
+                                    } else Spacer(Modifier.weight(1f))
                                     if (showPosition) {
                                         Text(position, color = muted, fontSize = 11.sp)
                                         Spacer(Modifier.width(8.dp))
                                     }
-                                    Tool(EditorIcons.Open, "Open file", { showingSettings = false; onOpen() })
-                                    // Tap saves over the original file; long press picks a new name or location.
-                                    Tool(EditorIcons.Save, "Save", onSave, !showingSettings,
-                                        onLongClick = onSaveAs, onLongClickLabel = "Save as")
-                                    // With Redo hidden, long press Undo redoes.
-                                    // Greyed out when there is nothing to undo, yet still pressable for that long press.
-                                    Tool(EditorIcons.Undo, "Undo", onUndo, (canUndo || (!showRedo && canRedo)) && !editorHidden,
-                                        dimmed = !canUndo, onLongClick = if (showRedo) null else ({ if (canRedo) onRedo() }),
-                                        onLongClickLabel = if (showRedo) null else "Redo")
-                                    if (showRedo) Tool(EditorIcons.Redo, "Redo", onRedo, canRedo && !editorHidden)
+                                    leading.forEach { button -> key(button) { Tool(tool(button)) } }
                                     // Markdown tabs only. Each tap moves on: source only, split, preview only.
                                     // The icon itself shows which, so it keeps the colour of the tools beside it.
                                     if (previewAvailable) Tool(when (previewMode) {
@@ -447,15 +523,10 @@ fun App(
                                     } else findGroup(true)
                                 }
                             }
-                            // Tap opens or closes search; long press opens or closes the replace row.
-                            Tool(EditorIcons.Search, if (searching) "Close search" else "Search",
-                                { if (searchQuery == null) onSearchChanged("") else closeSearch() }, !editorHidden,
-                                active = searching, onLongClick = { if (replacing) closeReplace() else onOpenReplace() },
-                                onLongClickLabel = if (replacing) "Close replace" else "Replace")
-                            Tool(EditorIcons.Settings, "Settings", {
-                                settingsOpen = true
-                                showingSettings = true
-                            }, active = showingSettings)
+                            ToolbarButton.entries.filterNot { it.beforeSearch }.forEach { button ->
+                                key(button) { ToolSlot(button in trailing) { Tool(tool(button)) } }
+                            }
+                            ToolSlot(showOverflow) { OverflowTool(inMenu.map(tool), if (showStatus) null else saveStatus) }
                         }
                     }
                 }
@@ -498,6 +569,13 @@ fun App(
                 confirmButton = { TextButton(onClick = { reloadingId = null; onReload(document.id) }) { Text("Reload") } },
                 dismissButton = { TextButton(onClick = { reloadingId = null }) { Text("Cancel") } },
             )
+        }
+        if (goingToLine) GoToLineDialog(lineCount, onDismiss = { goingToLine = false },
+            onGo = { goingToLine = false; onGoToLine(it) })
+        workspace.documents.firstOrNull { it.id == encodingId }?.let { document ->
+            EncodingDialog(document, onDismiss = { encodingId = null },
+                onUseToSave = { encodingId = null; onEncodingChanged(document.id, it) },
+                onReloadAs = { encodingId = null; onReloadAs(document.id, it) })
         }
         workspace.documents.firstOrNull { it.id == renamingId }?.let { document ->
             RenameDialog(document, onDismiss = { renamingId = null }, onRename = {
@@ -872,10 +950,135 @@ private fun RenameDialog(document: Document, onDismiss: () -> Unit, onRename: (S
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
+/** Asks for a line by its number; one past the end goes to the last line. */
+@Composable
+private fun GoToLineDialog(lineCount: Int, onDismiss: () -> Unit, onGo: (Int) -> Unit) {
+    var typed by rememberSaveable { mutableStateOf("") }
+    val focus = remember { FocusRequester() }
+    val line = lineNumber(typed, lineCount)
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    AlertDialog(onDismissRequest = onDismiss,
+        title = { Text("Go to line") },
+        text = { OutlinedTextField(typed, onValueChange = { typed = it }, singleLine = true,
+            label = { Text("Line, 1 to $lineCount") }, isError = typed.isNotBlank() && line == null,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Go),
+            keyboardActions = KeyboardActions(onGo = { if (line != null) onGo(line) }),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus)) },
+        confirmButton = { TextButton(onClick = { if (line != null) onGo(line) }, enabled = line != null) { Text("Go") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+}
+
+/**
+ * A tab's encoding, and the two things another one can be wanted for: to save the text in it from
+ * now on, or, when the file was read in the wrong one and its letters look wrong, to read it again.
+ */
+@Composable
+private fun EncodingDialog(document: Document, onDismiss: () -> Unit, onUseToSave: (TextEncoding) -> Unit,
+    onReloadAs: (TextEncoding) -> Unit) {
+    val colors = MaterialTheme.colors
+    var chosen by rememberSaveable(document.id) { mutableStateOf(document.encoding) }
+    val hasFile = document.sourceUri != null
+    AlertDialog(onDismissRequest = onDismiss,
+        title = { Text("Text encoding") },
+        text = {
+            Column {
+                Text(if (hasFile) "Reload the file if its letters look wrong, or save it in another encoding from now on."
+                    else "What this file will be saved in.", fontSize = 13.sp)
+                Spacer(Modifier.height(8.dp))
+                Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).selectableGroup()) {
+                    TextEncoding.entries.forEach { encoding ->
+                        Row(Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(8.dp))
+                            .selectable(encoding == chosen, role = Role.RadioButton, onClick = { chosen = encoding }),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(encoding == chosen, onClick = null, modifier = Modifier.padding(horizontal = 8.dp),
+                                colors = RadioButtonDefaults.colors(selectedColor = colors.primary))
+                            Text(encoding.label, color = colors.onSurface, fontSize = 14.sp)
+                        }
+                    }
+                }
+                if (hasFile && document.modified) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("This file has unsaved changes. Reloading discards them.", color = colors.error, fontSize = 13.sp)
+                }
+            }
+        },
+        confirmButton = {
+            if (hasFile) TextButton(onClick = { onReloadAs(chosen) }) { Text("Reload") }
+            TextButton(onClick = { onUseToSave(chosen) }, enabled = chosen != document.encoding) { Text("Use to save") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
+}
+
+/** What a toolbar button does and how it stands, for the bar and the overflow menu to show in their own ways. */
+private class ToolAction(val icon: ImageVector, val label: String, val onClick: () -> Unit, val enabled: Boolean = true,
+    val active: Boolean = false, val dimmed: Boolean = false,
+    val onLongClick: (() -> Unit)? = null, val onLongClickLabel: String? = null,
+    /** What it is set to, which the menu has room to say. */
+    val note: String? = null)
+
+/** A setting as a button that turns it on and off, in the accent color while it is on. */
+private fun switchTool(button: ToolbarButton, on: Boolean, onChanged: (Boolean) -> Unit) =
+    ToolAction(button.icon, button.label, { onChanged(!on) }, active = on, note = if (on) "On" else "Off")
+
+@Composable
+private fun Tool(action: ToolAction) = Tool(action.icon, action.label, action.onClick, action.enabled, action.active,
+    action.dimmed, action.onLongClick, action.onLongClickLabel)
+
+/** Room for one toolbar button that opens and closes with the search field's slide instead of jumping. */
+@Composable
+private fun ToolSlot(shown: Boolean, content: @Composable () -> Unit) {
+    val width by animateDpAsState(if (shown) ToolWidth else 0.dp, tween(250, easing = FastOutSlowInEasing), label = "toolSlot")
+    if (width > 0.dp) Box(Modifier.width(width).clipToBounds()) {
+        Box(Modifier.wrapContentWidth(Alignment.End, unbounded = true)) { content() }
+    }
+}
+
+/**
+ * The three dots at the toolbar's right end, and their menu: the buttons that are not in the bar,
+ * and the save [status] when the bar has no room for it.
+ */
+@Composable
+private fun OverflowTool(actions: List<ToolAction>, status: String?) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        Tool(EditorIcons.More, "More tools", { open = true }, active = open)
+        MaterialTheme(shapes = MaterialTheme.shapes.copy(small = RoundedCornerShape(12.dp))) {
+            DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.widthIn(min = 220.dp)) {
+                actions.forEach { action -> ToolMenuItem(action) { open = false } }
+                if (status != null) Text(status, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    color = MaterialTheme.colors.onSurface.copy(alpha = .6f), fontSize = 11.sp)
+            }
+        }
+    }
+}
+
+/** A toolbar button as a menu item. It takes the button's long press too, which a stock menu item would not. */
+@Composable
+private fun ToolMenuItem(action: ToolAction, onDone: () -> Unit) {
+    val colors = MaterialTheme.colors
+    val tint = when {
+        !action.enabled || action.dimmed -> colors.onSurface.copy(alpha = .38f)
+        action.active -> colors.primary
+        else -> colors.onSurface
+    }
+    Row(Modifier.fillMaxWidth().height(48.dp).semantics { selected = action.active }
+        .combinedClickable(enabled = action.enabled, role = Role.Button, onClick = { onDone(); action.onClick() },
+            onLongClick = action.onLongClick?.let { held -> { onDone(); held() } }, onLongClickLabel = action.onLongClickLabel)
+        .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(action.icon, null, Modifier.size(18.dp), tint = tint)
+        Spacer(Modifier.width(12.dp))
+        Text(action.label, color = tint, fontSize = 14.sp)
+        if (action.note != null) {
+            Spacer(Modifier.widthIn(min = 24.dp).weight(1f))
+            Text(action.note, color = colors.onSurface.copy(alpha = .6f), fontSize = 12.sp)
+        }
+    }
+}
+
 @Composable
 private fun Tool(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true, active: Boolean = false,
     dimmed: Boolean = false, onLongClick: (() -> Unit)? = null, onLongClickLabel: String? = null) {
-    Box(Modifier.size(44.dp).semantics { selected = active }
+    Box(Modifier.size(ToolWidth).semantics { selected = active }
         .combinedClickable(enabled = enabled, role = Role.Button,
             interactionSource = null, indication = ripple(bounded = false, radius = 22.dp),
             onClick = onClick, onLongClick = onLongClick, onLongClickLabel = onLongClickLabel),
@@ -1120,7 +1323,7 @@ private fun toolbarColor(opacity: Float): Color {
 
 @Composable
 private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Unit,
-    showRedo: Boolean, onShowRedoChanged: (Boolean) -> Unit,
+    toolbarButtons: Set<ToolbarButton>, onToolbarButtonsChanged: (Set<ToolbarButton>) -> Unit,
     indentGuides: Boolean, whitespace: Boolean,
     onIndentGuidesChanged: (Boolean) -> Unit, onWhitespaceChanged: (Boolean) -> Unit,
     fullScreen: Boolean, onFullScreenChanged: (Boolean) -> Unit,
@@ -1136,7 +1339,8 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     val guides = resetTo(indentGuides, SettingDefaults.IndentGuides, onIndentGuidesChanged)
     val spaces = resetTo(whitespace, SettingDefaults.Whitespace, onWhitespaceChanged)
     val tabs = resetTo(tabSize, SettingDefaults.TabSize, tabSizeLabel(SettingDefaults.TabSize), onTabSizeChanged)
-    val redo = resetTo(showRedo, SettingDefaults.ShowRedo, onShowRedoChanged)
+    val tools = resetTo(toolbarButtons, SettingDefaults.ToolbarButtons,
+        ToolbarButton.entries.filter { it in SettingDefaults.ToolbarButtons }.joinToString { it.label }, onToolbarButtonsChanged)
     val full = resetTo(fullScreen, SettingDefaults.FullScreen, onFullScreenChanged)
     val bars = resetTo(barOpacity, SettingDefaults.BarOpacity, opacityLabel(SettingDefaults.BarOpacity), onBarOpacityChanged)
     val logo = resetTo(showLogo, SettingDefaults.ShowLogo, onShowLogoChanged)
@@ -1148,12 +1352,15 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
         .padding(start = 24.dp, end = 24.dp, top = PageInset, bottom = PageInset),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SettingsGroup("Editor", listOf(wrap, guides, spaces, tabs), first = true)
-        SettingToggle("Word wrap", "Wrap long lines to the window width", wordWrap, onWordWrapChanged, wrap)
-        SettingToggle("Indent guides", "Show guides along nested JSON blocks", indentGuides, onIndentGuidesChanged, guides)
-        SettingToggle("Show whitespace", "Mark spaces, tabs, and line endings", whitespace, onWhitespaceChanged, spaces)
+        SettingToggle("Word wrap", "Wrap long lines to the window width", wordWrap, onWordWrapChanged, wrap,
+            icon = ToolbarButton.WordWrap.icon)
+        SettingToggle("Indent guides", "Show guides along nested JSON blocks", indentGuides, onIndentGuidesChanged, guides,
+            icon = ToolbarButton.IndentGuides.icon)
+        SettingToggle("Show whitespace", "Mark spaces, tabs, and line endings", whitespace, onWhitespaceChanged, spaces,
+            icon = ToolbarButton.Whitespace.icon)
         TabSizeSetting(tabSize, onTabSizeChanged, tabs)
-        SettingsGroup("Interface", listOf(redo, full, bars, logo))
-        SettingToggle("Show redo button", "Add Redo next to Undo in the bottom toolbar", showRedo, onShowRedoChanged, redo)
+        SettingsGroup("Interface", listOf(tools, full, bars, logo))
+        ToolbarButtonsSetting(toolbarButtons, onToolbarButtonsChanged, tools)
         SettingToggle("Full screen", "Hide system bars; swipe from an edge to show them briefly", fullScreen, onFullScreenChanged, full)
         BarOpacitySetting(barOpacity, onBarOpacityChanged, bars)
         SettingToggle("Show app icon", "The plush notebook beside the tabs", showLogo, onShowLogoChanged, logo)
@@ -1193,11 +1400,36 @@ private val SettingsWidth = 560.dp
 
 @Composable
 private fun SettingToggle(title: String, description: String, checked: Boolean, onChanged: (Boolean) -> Unit,
-    reset: SettingReset, footer: (@Composable () -> Unit)? = null) {
-    SettingRow(title, description, reset, Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChanged), footer) {
+    reset: SettingReset, icon: ImageVector? = null, footer: (@Composable () -> Unit)? = null) {
+    SettingRow(title, description, reset, Modifier.toggleable(value = checked, role = Role.Switch, onValueChange = onChanged),
+        icon, footer) {
         Switch(checked, onCheckedChange = null,
             colors = SwitchDefaults.colors(checkedThumbColor = MaterialTheme.colors.primary))
     }
+}
+
+/** Every toolbar button, in the bar's order: in full color when it is in the bar, greyed when it is in the menu. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ToolbarButtonsSetting(shown: Set<ToolbarButton>, onChanged: (Set<ToolbarButton>) -> Unit, reset: SettingReset) {
+    val colors = MaterialTheme.colors
+    SettingRow("Toolbar buttons", "Tap to show or grey out; the greyed ones are in the toolbar's \u22ee menu", reset, footer = {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            ToolbarButton.entries.forEach { button ->
+                val on = button in shown
+                val tint = colors.onSurface.copy(alpha = if (on) .9f else .35f)
+                Row(Modifier.height(44.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (on) colors.primary.copy(alpha = .16f) else colors.onSurface.copy(alpha = .04f))
+                    .toggleable(on, role = Role.Switch) { onChanged(if (on) shown - button else shown + button) }
+                    .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(button.icon, null, Modifier.size(18.dp), tint = tint)
+                    Spacer(Modifier.width(8.dp))
+                    Text(button.label, color = tint, fontSize = 13.sp)
+                }
+            }
+        }
+    }) {}
 }
 
 @Composable
@@ -1232,13 +1464,18 @@ private fun BarOpacitySetting(opacity: Float, onChanged: (Float) -> Unit, reset:
  */
 @Composable
 private fun SettingRow(title: String, description: String, reset: SettingReset, interaction: Modifier = Modifier,
-    footer: (@Composable () -> Unit)? = null,
+    /** The setting's toolbar button, for those that have one. */
+    icon: ImageVector? = null, footer: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit) {
     Column(Modifier.widthIn(max = SettingsWidth).fillMaxWidth().clip(RoundedCornerShape(12.dp))
         .background(MaterialTheme.colors.surface)) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.weight(1f).then(interaction).padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) {
+                    Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colors.onSurface.copy(alpha = .7f))
+                    Spacer(Modifier.width(14.dp))
+                }
                 Column(Modifier.weight(1f)) {
                     Text(title, color = MaterialTheme.colors.onSurface, fontSize = 15.sp)
                     Text(description, color = MaterialTheme.colors.onSurface.copy(alpha = .6f), fontSize = 12.sp)

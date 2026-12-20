@@ -4,6 +4,24 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ## December 2026
 
+### Toolbar buttons of your choice
+
+- **⋮ menu:** the three dots at the right end of the bottom toolbar open a menu with every button that is not in the bar. A button works the same in either place, held down too: hold **Save** for Save as, or **Search** to replace.
+- **Toolbar buttons** (Settings, first under Interface) lists all the buttons: open, save, undo, redo, search, word wrap, indent guides, show whitespace, go to line, text encoding, and settings. Tap one to show it in the bar or to grey it out, which puts it in the menu. Redo, word wrap, indent guides, show whitespace, and go to line start greyed.
+- This takes the place of **Show redo button**; if that was on, Redo stays in the bar. While Redo is not in the bar, holding Undo still redoes.
+- **Word wrap, indent guides, and show whitespace** can be switched from the toolbar or the menu. Their buttons are in the accent color while they are on, and their rows in Settings have the same symbols.
+- In a window too narrow for all the chosen buttons, some of them move to the menu until there is room again, text encoding first. Where the bar has no room for the save status, the menu shows it.
+
+### Go to line
+
+- **Go to line** in the toolbar's menu, or **Ctrl+G**, asks for a line number and puts the cursor at the start of that line. A number past the end goes to the last line.
+
+### Text encoding
+
+- A file is opened in the encoding it is in: UTF-8 with or without a byte order mark, UTF-16 with one, or else Western (Windows-1252). Saving keeps that encoding. Before, every file was read as UTF-8, and saving an older one lost its umlauts and accents.
+- **Text encoding** in the toolbar shows the tab's encoding and offers others, among them ISO 8859-1 and 8859-15, Windows-1250 and 1251, Shift JIS, and GB 18030. **Reload** reads the file again in the chosen one, for when its letters look wrong; **Use to save** keeps the text and converts the file at the next save.
+- Nothing is replaced by question marks: if the text has a character that the encoding lacks, the file is not saved, and a message names the character.
+
 ### Markdown preview
 
 - A tab whose name ends in `.md` or `.markdown` gets a preview button in the bottom bar, beside Undo. Other tabs do not show it. To start a Markdown file, hold `+` and choose **New Markdown file**, or rename a tab to `something.md`.

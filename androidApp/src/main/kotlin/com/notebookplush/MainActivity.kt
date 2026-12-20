@@ -35,11 +35,16 @@ import com.notebookplush.model.LocalImages
 import com.notebookplush.model.NewFile
 import com.notebookplush.model.PreviewMode
 import com.notebookplush.model.SettingDefaults
+import com.notebookplush.model.TextEncoding
+import com.notebookplush.model.ToolbarButton
 import com.notebookplush.model.Workspace
+import com.notebookplush.model.decodeToolbarButtons
+import com.notebookplush.model.encodeToolbarButtons
 import com.notebookplush.model.usableOpacity
 import com.notebookplush.model.isMarkdownFile
 import com.notebookplush.model.paneShare
 import com.notebookplush.storage.DocumentFolder
+import com.notebookplush.storage.TextCodec
 import com.notebookplush.storage.WorkspaceSession
 import com.notebookplush.update.UpdatesDialog
 import com.notebookplush.update.UpdatesViewModel
@@ -59,6 +64,7 @@ import io.github.rosemoe.sora.widget.InsetCodeEditor
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.subscribeAlways
 import java.io.File
+import java.nio.charset.CharacterCodingException
 
 class MainActivity : ComponentActivity() {
     private val handler = Handler(Looper.getMainLooper())
@@ -76,10 +82,12 @@ class MainActivity : ComponentActivity() {
         get() = session.saveStatus
         set(value) { session.saveStatus = value }
     private var position by mutableStateOf("Ln 1, Col 1")
+    private var lineCount by mutableStateOf(1)
+    private var goToLineRequest by mutableStateOf(0)
     private var canUndo by mutableStateOf(false)
     private var canRedo by mutableStateOf(false)
     private var wordWrap by mutableStateOf(false)
-    private var showRedo by mutableStateOf(false)
+    private var toolbarButtons by mutableStateOf(SettingDefaults.ToolbarButtons)
     private var showLogo by mutableStateOf(true)
     private var markdownReference by mutableStateOf(SettingDefaults.MarkdownReference)
     private var previewFitWidth by mutableStateOf(false)
@@ -158,7 +166,9 @@ class MainActivity : ComponentActivity() {
         replaceText = savedInstanceState?.getString("replaceText")
         enableEdgeToEdge()
         wordWrap = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("wrap", SettingDefaults.WordWrap)
-        showRedo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showRedo", SettingDefaults.ShowRedo)
+        toolbarButtons = getSharedPreferences("notebook", MODE_PRIVATE).let { prefs ->
+            decodeToolbarButtons(prefs.getString("toolbarButtons", null), prefs.getBoolean("showRedo", false))
+        }
         showLogo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showLogo", SettingDefaults.ShowLogo)
         markdownReference = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("markdownReference", SettingDefaults.MarkdownReference)
         previewFitWidth = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("previewFitWidth", SettingDefaults.PreviewFitWidth)
@@ -210,7 +220,10 @@ class MainActivity : ComponentActivity() {
                 onUndo = { activeEditor()?.undo(); refreshEditorState() },
                 onRedo = { activeEditor()?.redo(); refreshEditorState() },
                 onWrapChanged = { setWordWrap(it) },
-                showRedo = showRedo, onShowRedoChanged = { setShowRedo(it) },
+                toolbarButtons = toolbarButtons, onToolbarButtonsChanged = { changeToolbarButtons(it) },
+                lineCount = lineCount, onGoToLine = { goToLine(it) }, goToLineRequest = goToLineRequest,
+                onEncodingChanged = { id, encoding -> setEncoding(id, encoding) },
+                onReloadAs = { id, encoding -> reloadDocument(id, encoding) },
                 showLogo = showLogo, onShowLogoChanged = { setShowLogo(it) },
                 markdownReference = markdownReference, onMarkdownReferenceChanged = { setMarkdownReference(it) },
                 previewFitWidth = previewFitWidth, onPreviewFitWidthChanged = { setPreviewFitWidth(it) },
@@ -307,7 +320,7 @@ class MainActivity : ComponentActivity() {
     /**
      * Hardware keyboard shortcuts (DeX), handled before the focused view so they work from
      * both the editor and the search field: Ctrl+S save, Ctrl+Shift+S save as, Ctrl+F search, Ctrl+H replace,
-     * F3 / Shift+F3 next / previous match.
+     * F3 / Shift+F3 next / previous match, Ctrl+G go to line.
      */
     // androidx.core's ComponentActivity marks its override of the public Activity method @RestrictTo,
     // which lint reports for every subclass override; overriding it here is intended.
@@ -329,6 +342,9 @@ class MainActivity : ComponentActivity() {
             }
             ctrl && !event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_H -> {
                 if (event.repeatCount == 0) openReplace(fromKeyboard = true)
+            }
+            ctrl && !event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_G -> {
+                if (event.repeatCount == 0) { showSource(); goToLineRequest++ }
             }
             plain && event.keyCode == KeyEvent.KEYCODE_F3 -> {
                 showSource()
@@ -511,9 +527,20 @@ class MainActivity : ComponentActivity() {
         getSharedPreferences("notebook", MODE_PRIVATE).edit().putFloat("previewSplit", previewSplit).apply()
     }
 
-    internal fun setShowRedo(enabled: Boolean) {
-        showRedo = enabled
-        getSharedPreferences("notebook", MODE_PRIVATE).edit().putBoolean("showRedo", enabled).apply()
+    internal fun changeToolbarButtons(shown: Set<ToolbarButton>) {
+        toolbarButtons = shown
+        // The choice takes the place of the earlier switch for Redo alone.
+        getSharedPreferences("notebook", MODE_PRIVATE).edit()
+            .putString("toolbarButtons", encodeToolbarButtons(shown)).remove("showRedo").apply()
+    }
+
+    /** Puts the caret at the start of [line], counted from 1, and in view. */
+    internal fun goToLine(line: Int) {
+        val editor = activeEditor() ?: return
+        jumpToMatch = false
+        editor.setSelection((line - 1).coerceIn(0, editor.text.lineCount - 1), 0)
+        editor.requestFocus()
+        refreshEditorState()
     }
 
     internal fun setWordWrap(enabled: Boolean) {
@@ -546,6 +573,7 @@ class MainActivity : ComponentActivity() {
         canUndo = editor?.canUndo() == true
         canRedo = editor?.canRedo() == true
         position = if (editor == null) "Ln 1, Col 1" else "Ln ${editor.cursor.leftLine + 1}, Col ${editor.cursor.leftColumn + 1}"
+        lineCount = editor?.text?.lineCount ?: 1
         val searcher = editor?.searcher
         matchCount = if (searcher == null || !searcher.hasQuery()) 0 else searcher.matchedPositionCount
         searchStatus = if (searcher == null || !searcher.hasQuery()) "" else {
@@ -850,8 +878,8 @@ class MainActivity : ComponentActivity() {
                     "text/markdown", "text/x-markdown" -> "untitled.md"
                     else -> "untitled.json"
                 }
-                val text = requireNotNull(contentResolver.openInputStream(uri)).bufferedReader(Charsets.UTF_8).use { it.readText() }
-                Document(0, name, text, uri.toString(), savedText = text)
+                val read = TextCodec.detect(readBytes(uri))
+                Document(0, name, read.text, uri.toString(), savedText = read.text, encoding = read.encoding)
             }
             runOnUiThread {
                 if (!isDestroyed) {
@@ -876,15 +904,36 @@ class MainActivity : ComponentActivity() {
         captureEditors()
         val document = workspace.active
         val uri = document.sourceUri?.let(Uri::parse)
+        if (uri != null && refusesEncoding(document)) return
         if (uri == null) saveDocumentAs(document) else writeDocument(uri, document, saveAsOnFailure = true)
     }
 
     internal fun saveDocumentAs(document: Document? = null) {
         captureEditors()
         val exported = document ?: workspace.active
+        // Before the picker, which creates the file it is given a name for.
+        if (refusesEncoding(exported)) return
         exportDocument = exported
         saveAs.launch(exported.name.ifBlank { "untitled.json" })
     }
+
+    /** Says so, and is true, when [document] has a character that its encoding cannot write. */
+    private fun refusesEncoding(document: Document): Boolean {
+        val missing = TextCodec.missing(document.text, document.encoding) ?: return false
+        Toast.makeText(this, "Not saved: ${document.encoding.label} has no \u201c$missing\u201d. Choose another text encoding.",
+            Toast.LENGTH_LONG).show()
+        return true
+    }
+
+    /** What [id] is saved in from now on. A tab without a file has nothing that would differ from it. */
+    internal fun setEncoding(id: Long, encoding: TextEncoding) {
+        captureEditors()
+        change(workspace.update(id) {
+            it.copy(encoding = encoding, savedEncoding = if (it.sourceUri == null) encoding else it.savedEncoding)
+        })
+    }
+
+    private fun readBytes(uri: Uri): ByteArray = requireNotNull(contentResolver.openInputStream(uri)).use { it.readBytes() }
 
     /** Keeps read/write access to a picked or shared file across restarts, where the provider allows it. */
     private fun keepAccess(uri: Uri) {
@@ -894,17 +943,24 @@ class MainActivity : ComponentActivity() {
             .recoverCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
 
-    /** Replaces a tab's text with its source file's current contents, keeping the cursor line. */
-    internal fun reloadDocument(id: Long) {
+    /**
+     * Replaces a tab's text with its source file's current contents, keeping the cursor line: read
+     * in [encoding] when one was chosen, else in the one the file shows or had before.
+     */
+    internal fun reloadDocument(id: Long, encoding: TextEncoding? = null) {
         captureEditors()
-        val uri = workspace.documents.firstOrNull { it.id == id }?.sourceUri?.let(Uri::parse) ?: return
+        val document = workspace.documents.firstOrNull { it.id == id } ?: return
+        val uri = document.sourceUri?.let(Uri::parse) ?: return
         fileWorker.execute {
             val result = runCatching {
-                requireNotNull(contentResolver.openInputStream(uri)).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val bytes = readBytes(uri)
+                if (encoding == null) TextCodec.detect(bytes, document.savedEncoding)
+                else TextCodec.Decoded(TextCodec.decode(bytes, encoding), encoding)
             }
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
-                result.onSuccess { text ->
+                result.onSuccess { read ->
+                    val text = read.text
                     if (workspace.documents.none { it.id == id }) return@onSuccess
                     editors[id]?.let { editor ->
                         val line = editor.cursor.leftLine
@@ -913,11 +969,15 @@ class MainActivity : ComponentActivity() {
                         val target = line.coerceIn(0, editor.text.lineCount - 1)
                         editor.setSelection(target, column.coerceIn(0, editor.text.getColumnCount(target)))
                     }
-                    change(workspace.update(id) { it.copy(text = text, savedText = text) })
+                    change(workspace.update(id) {
+                        it.copy(text = text, savedText = text, encoding = read.encoding, savedEncoding = read.encoding)
+                    })
                     refreshEditorState()
                     Toast.makeText(this, "File reloaded", Toast.LENGTH_SHORT).show()
                 }.onFailure {
-                    Toast.makeText(this, "Could not reload file: ${it.localizedMessage}", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, if (it is CharacterCodingException && encoding != null)
+                        "The file is not ${encoding.label} text" else "Could not reload file: ${it.localizedMessage}",
+                        Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -945,7 +1005,9 @@ class MainActivity : ComponentActivity() {
     private fun writeDocument(uri: Uri, exported: Document, saveAsOnFailure: Boolean = false) {
         fileWorker.execute {
             val result = runCatching {
-                requireNotNull(contentResolver.openOutputStream(uri, "wt")).writer(Charsets.UTF_8).use { it.write(exported.text) }
+                // All of it in hand before the file is opened, which empties it.
+                val bytes = TextCodec.encode(exported.text, exported.encoding)
+                requireNotNull(contentResolver.openOutputStream(uri, "wt")).use { it.write(bytes) }
                 // Save as owns naming now that the duplicate filename field is gone.
                 runCatching {
                     contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
@@ -956,7 +1018,9 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 if (!isDestroyed) {
                     result.onSuccess { name ->
-                        change(workspace.update(exported.id) { it.copy(name = name, sourceUri = uri.toString(), savedText = exported.text) })
+                        change(workspace.update(exported.id) {
+                            it.copy(name = name, sourceUri = uri.toString(), savedText = exported.text, savedEncoding = exported.encoding)
+                        })
                         applyLanguage(exported.id)
                     }
                     if (result.isFailure && saveAsOnFailure && workspace.documents.any { it.id == exported.id }) {

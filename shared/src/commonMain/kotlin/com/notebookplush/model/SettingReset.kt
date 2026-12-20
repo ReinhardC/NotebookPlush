@@ -8,7 +8,7 @@ object SettingDefaults {
     const val IndentGuides = true
     const val Whitespace = false
     const val TabSize = 2
-    const val ShowRedo = false
+    val ToolbarButtons = ToolbarButton.entries.filter { it.shownByDefault }.toSet()
     const val FullScreen = false
     const val BarOpacity = DefaultBarOpacity
     const val ShowLogo = true

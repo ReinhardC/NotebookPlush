@@ -18,8 +18,11 @@ data class Document(
     val savedText: String = "",
     val cursorLine: Int = 0,
     val cursorColumn: Int = 0,
+    /** What the next save writes the file in, and what it is in now. */
+    val encoding: TextEncoding = TextEncoding.Utf8,
+    val savedEncoding: TextEncoding = encoding,
 ) {
-    val modified: Boolean get() = text != savedText
+    val modified: Boolean get() = text != savedText || encoding != savedEncoding
     /** Markdown tabs offer the rendered preview beside their source. */
     val isMarkdown: Boolean get() = isMarkdownFile(name)
 }

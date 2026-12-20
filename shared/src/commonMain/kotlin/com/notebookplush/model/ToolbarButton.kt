@@ -1,0 +1,54 @@
+package com.notebookplush.model
+
+/**
+ * The buttons the bottom toolbar can hold, in the order it shows them. Settings chooses which are
+ * in the bar; the others are items of its overflow menu, so every one of them is always at hand.
+ * The Markdown preview's button is not among them: it comes and goes with Markdown tabs.
+ */
+enum class ToolbarButton(val label: String, val shownByDefault: Boolean) {
+    Open("Open", true),
+    Save("Save", true),
+    Undo("Undo", true),
+    Redo("Redo", false),
+    Search("Search", true),
+    WordWrap("Word wrap", false),
+    IndentGuides("Indent guides", false),
+    Whitespace("Show whitespace", false),
+    GoToLine("Go to line", false),
+    Encoding("Text encoding", true),
+    Settings("Settings", true);
+
+    /** Left of the search field, and the first to slide away when it needs the room. */
+    val beforeSearch: Boolean get() = this < Search
+}
+
+/** Which buttons leave a bar too narrow for all that were chosen, first to last. */
+private val GiveWay = listOf(ToolbarButton.Encoding, ToolbarButton.GoToLine, ToolbarButton.Whitespace,
+    ToolbarButton.IndentGuides, ToolbarButton.WordWrap, ToolbarButton.Redo, ToolbarButton.Settings,
+    ToolbarButton.Open, ToolbarButton.Save, ToolbarButton.Undo, ToolbarButton.Search)
+
+/** Those of the [chosen] buttons that a bar with [room] for so many shows; the rest go to its menu. */
+fun fittingButtons(chosen: Set<ToolbarButton>, room: Int): Set<ToolbarButton> =
+    chosen - GiveWay.filter { it in chosen }.take((chosen.size - room).coerceAtLeast(0)).toSet()
+
+/**
+ * The choice as it is stored: the buttons that differ from their default, so that one added in a
+ * later version starts as that version means it to.
+ */
+fun encodeToolbarButtons(shown: Set<ToolbarButton>): String =
+    ToolbarButton.entries.filter { (it in shown) != it.shownByDefault }.joinToString(",") { it.name }
+
+/** [stored] is null before the first choice, when only the earlier Show redo button setting, [showRedo], counts. */
+fun decodeToolbarButtons(stored: String?, showRedo: Boolean = false): Set<ToolbarButton> {
+    if (stored == null) return SettingDefaults.ToolbarButtons + if (showRedo) setOf(ToolbarButton.Redo) else emptySet()
+    val changed = stored.split(',').toSet()
+    return ToolbarButton.entries.filter { it.shownByDefault != (it.name in changed) }.toSet()
+}
+
+/** The line that [typed] asks for, the last one when it is past the end; null when it names none. */
+fun lineNumber(typed: String, lineCount: Int): Int? {
+    val digits = typed.trim()
+    if (digits.isEmpty() || digits.any { it !in '0'..'9' }) return null
+    // Too long for a number is past the end of any file.
+    return (digits.toIntOrNull() ?: Int.MAX_VALUE).coerceIn(1, lineCount.coerceAtLeast(1))
+}

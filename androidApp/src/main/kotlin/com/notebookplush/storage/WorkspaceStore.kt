@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.AtomicFile
 import com.notebookplush.model.Document
 import com.notebookplush.model.NewFile
+import com.notebookplush.model.TextEncoding
 import com.notebookplush.model.Workspace
 import org.json.JSONArray
 import org.json.JSONObject
@@ -17,7 +18,8 @@ internal object WorkspaceCodec {
                 put(JSONObject().put("id", document.id).put("name", document.name)
                     .put("text", document.text).put("sourceUri", document.sourceUri ?: JSONObject.NULL)
                     .put("savedText", document.savedText).put("cursorLine", document.cursorLine)
-                    .put("cursorColumn", document.cursorColumn))
+                    .put("cursorColumn", document.cursorColumn)
+                    .put("encoding", document.encoding.name).put("savedEncoding", document.savedEncoding.name))
             }
         }).toString()
 
@@ -30,7 +32,8 @@ internal object WorkspaceCodec {
             Document(item.getLong("id"), item.getString("name"), item.getString("text"),
                 if (item.isNull("sourceUri")) null else item.getString("sourceUri"),
                 item.getString("savedText"), item.optInt("cursorLine").coerceAtLeast(0),
-                item.optInt("cursorColumn").coerceAtLeast(0))
+                item.optInt("cursorColumn").coerceAtLeast(0),
+                TextEncoding.named(item.optString("encoding")), TextEncoding.named(item.optString("savedEncoding")))
         }
         return Workspace(documents, json.getLong("activeId"))
     }
