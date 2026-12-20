@@ -15,7 +15,7 @@ class ToolbarButtonTest {
     @Test fun theButtonsStandInTheOrderAskedForWithTheRareOnesGreyed() {
         assertEquals(listOf(Open, Save, Undo, Redo, Search, WordWrap, IndentGuides, Whitespace, GoToLine, Encoding, Settings),
             ToolbarButton.entries.toList())
-        assertEquals(setOf(Open, Save, Undo, Search, Encoding, Settings), SettingDefaults.ToolbarButtons)
+        assertEquals(setOf(Open, Save, Undo, Search), SettingDefaults.ToolbarButtons)
     }
 
     @Test fun anyChoiceIsStoredAndReadBack() {
@@ -24,7 +24,14 @@ class ToolbarButtonTest {
         }
         // Only what differs from the defaults is kept, and a name this version does not know is passed over.
         assertEquals("", encodeToolbarButtons(SettingDefaults.ToolbarButtons))
-        assertEquals(SettingDefaults.ToolbarButtons - Open, decodeToolbarButtons("Open,Teleport"))
+        assertEquals("-Open,+Redo", encodeToolbarButtons(SettingDefaults.ToolbarButtons - Open + Redo))
+        assertEquals(SettingDefaults.ToolbarButtons - Open, decodeToolbarButtons("-Open,+Teleport"))
+    }
+
+    @Test fun aChoiceFromTheFirstVersionKeepsItsMeaning() {
+        // There, text encoding and settings were in the bar by default, and a name meant the other way round.
+        assertEquals(setOf(Open, Save, Undo, Search), decodeToolbarButtons("Encoding,Settings"))
+        assertEquals(setOf(Save, Undo, Redo, Search, GoToLine), decodeToolbarButtons("Open,Redo,GoToLine"))
     }
 
     @Test fun theEarlierRedoSettingCountsUntilAChoiceIsMade() {
@@ -34,7 +41,7 @@ class ToolbarButtonTest {
     }
 
     @Test fun aNarrowBarKeepsTheButtonsThatAreNeededMost() {
-        val chosen = SettingDefaults.ToolbarButtons
+        val chosen = setOf(Open, Save, Undo, Search, Encoding, Settings)
         assertEquals(chosen, fittingButtons(chosen, 6))
         assertEquals(chosen, fittingButtons(chosen, 20))
         assertEquals(chosen - Encoding, fittingButtons(chosen, 5))

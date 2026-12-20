@@ -1425,24 +1425,22 @@ private fun SettingToggle(title: String, description: String, checked: Boolean, 
     }
 }
 
-/** Every toolbar button, in the bar's order: in full color when it is in the bar, greyed when it is in the menu. */
+/** Every toolbar button's symbol, in the bar's order: in full color when it is in the bar, greyed when it is in the menu. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ToolbarButtonsSetting(shown: Set<ToolbarButton>, onChanged: (Set<ToolbarButton>) -> Unit, reset: SettingReset) {
     val colors = MaterialTheme.colors
     SettingRow("Toolbar buttons", "Tap to show or grey out; the greyed ones are in the toolbar's \u22ee menu", reset, footer = {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)) {
             ToolbarButton.entries.forEach { button ->
                 val on = button in shown
                 val tint = colors.onSurface.copy(alpha = if (on) .9f else .35f)
-                Row(Modifier.height(44.dp).clip(RoundedCornerShape(10.dp))
+                Box(Modifier.size(ToolWidth).clip(RoundedCornerShape(10.dp))
                     .background(if (on) colors.primary.copy(alpha = .16f) else colors.onSurface.copy(alpha = .04f))
-                    .toggleable(on, role = Role.Switch) { onChanged(if (on) shown - button else shown + button) }
-                    .padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(button.icon, null, Modifier.size(18.dp), tint = tint)
-                    Spacer(Modifier.width(8.dp))
-                    Text(button.label, color = tint, fontSize = 13.sp)
+                    .toggleable(on, role = Role.Switch) { onChanged(if (on) shown - button else shown + button) },
+                    contentAlignment = Alignment.Center) {
+                    Icon(button.icon, button.label, Modifier.size(20.dp), tint = tint)
                 }
             }
         }
