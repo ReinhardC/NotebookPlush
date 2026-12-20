@@ -10,7 +10,7 @@ GitHub CI is the production release publisher for [ReinhardC/NotebookPlush](http
 
 The SFTP host is `hosting.telekom.de`, the server in [Telekom's SFTP documentation](https://homepagecenter.telekom.de/hilfe/uebersicht-der-server); it is distinct from the public download hostname. `tools/update-host-known_hosts` contains the pinned Telekom host key. The publisher rejects unknown host keys. The mapping of `public_html/notebookplush` to the configured HTTPS directory is verified by downloading each published APK and manifest over HTTPS.
 
-Publishing uploads a temporary APK and renames it atomically, downloads the public HTTPS copy to check size/hash, then atomically replaces the manifest and verifies its public copy. Failed APK uploads leave the previous feed usable. Older APKs are retained. A blank `index.html` suppresses directory listings; the feed is public and its opaque filename is not an access-control mechanism.
+Publishing uploads a temporary APK and renames it atomically, downloads the public HTTPS copy to check size/hash, then atomically replaces the manifest and verifies its public copy, asking again for about three minutes while the host still serves the previous one. Failed APK uploads leave the previous feed usable. Older APKs are retained. A blank `index.html` suppresses directory listings; the feed is public and its opaque filename is not an access-control mechanism.
 
 ## Stable release signing
 

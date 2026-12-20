@@ -7,10 +7,15 @@ import os
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import uuid
 
 
 HERE = Path(__file__).resolve().parent
+
+# The host can go on serving the previous manifest for a while after the new one is in place.
+MANIFEST_ATTEMPTS = 19
+MANIFEST_PAUSE_SECONDS = 10
 
 
 def digest(path):
@@ -41,7 +46,23 @@ def fetch_public(url, target):
     ], check=True)
 
 
-def publish(sftp, config, apk, manifest_path, fetch=fetch_public):
+def verify_manifest(url, manifest, target, fetch, pause):
+    """Wait for the public manifest to be the published one; what was wrong last is the error."""
+    for attempt in range(1, MANIFEST_ATTEMPTS + 1):
+        try:
+            fetch(url + "?verify=" + uuid.uuid4().hex, target)
+            if json.loads(target.read_text(encoding="utf-8-sig")) == manifest:
+                return
+            problem = ValueError("Public manifest does not match the published release")
+        except (subprocess.CalledProcessError, OSError, ValueError) as failure:
+            problem = failure
+        if attempt < MANIFEST_ATTEMPTS:
+            print(f"Public manifest not up to date yet (attempt {attempt}): {problem}", flush=True)
+            pause(MANIFEST_PAUSE_SECONDS)
+    raise problem
+
+
+def publish(sftp, config, apk, manifest_path, fetch=fetch_public, pause=time.sleep):
     manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
     checksum = digest(apk)
     if (manifest["schema"] != 1 or manifest["applicationId"] != "com.notebookplush"
@@ -68,10 +89,8 @@ def publish(sftp, config, apk, manifest_path, fetch=fetch_public):
         if downloaded.stat().st_size != manifest["size"] or digest(downloaded) != checksum:
             raise ValueError("Public APK differs from the release; manifest was not published")
         replace_remote(sftp, manifest_path, remote + "/" + config["manifestName"])
-        fetch(config["baseUrl"] + config["manifestName"] + "?verify=" + uuid.uuid4().hex,
-              directory / "verification.json")
-        if json.loads((directory / "verification.json").read_text()) != manifest:
-            raise ValueError("Public manifest does not match the published release")
+        verify_manifest(config["baseUrl"] + config["manifestName"], manifest,
+                        directory / "verification.json", fetch, pause)
     print("Hosted APK and manifest verified over HTTPS.")
 
 

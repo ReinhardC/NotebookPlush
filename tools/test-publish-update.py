@@ -73,7 +73,8 @@ class PublishTest(unittest.TestCase):
         target.write_bytes(self.sftp.files[remote])
 
     def publish(self, fetch=None):
-        publisher.publish(self.sftp, self.config, self.apk, self.manifest, fetch or self.fetch)
+        self.pauses = []
+        publisher.publish(self.sftp, self.config, self.apk, self.manifest, fetch or self.fetch, self.pauses.append)
 
     def assert_previous_survives(self):
         self.assertEqual(b"previous manifest", self.sftp.files[self.manifest_remote])
@@ -101,6 +102,30 @@ class PublishTest(unittest.TestCase):
         with self.assertRaises(OSError):
             self.publish()
         self.assert_previous_survives()
+
+    def late_manifest(self, *answers):
+        """Serves the manifest as [answers] one after another, then as it was uploaded."""
+        waiting = list(answers)
+
+        def fetch(url, target):
+            if urlsplit(url).path.endswith(".json") and waiting:
+                answer = waiting.pop(0)
+                if isinstance(answer, Exception):
+                    raise answer
+                target.write_bytes(answer)
+            else:
+                self.fetch(url, target)
+        return fetch
+
+    def test_previous_manifest_served_for_a_while_is_waited_out(self):
+        self.publish(self.late_manifest(b'{"schema": 1}', b"<html>busy</html>",
+                                        subprocess.CalledProcessError(22, "curl")))
+        self.assertEqual([publisher.MANIFEST_PAUSE_SECONDS] * 3, self.pauses)
+
+    def test_manifest_that_never_changes_fails(self):
+        with self.assertRaisesRegex(ValueError, "does not match"):
+            self.publish(self.late_manifest(*[b'{"schema": 1}'] * publisher.MANIFEST_ATTEMPTS))
+        self.assertEqual(publisher.MANIFEST_ATTEMPTS - 1, len(self.pauses))
 
     def test_local_mismatch_never_touches_server(self):
         self.apk.write_bytes(b"wrong file")
