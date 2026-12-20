@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.drawable.Drawable
 import android.view.InputDevice
 import android.view.MotionEvent
+import android.view.PointerIcon
 import io.github.rosemoe.sora.graphics.TextRowParams
 import io.github.rosemoe.sora.lang.styling.Spans
 import io.github.rosemoe.sora.widget.component.Magnifier
@@ -36,6 +37,16 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
 
     override fun pasteText() {
         if (pastePicture?.invoke() != true) super.pasteText()
+    }
+
+    /**
+     * The mouse pointer over the editor: Sora's, a text caret over text, except in the strips
+     * the bars cover. There the editor has no say, and whatever lies over it decides: the plain
+     * arrow over a tab or a tool, the caret again over a search field.
+     */
+    override fun onResolvePointerIcon(event: MotionEvent, pointerIndex: Int): PointerIcon? {
+        val y = event.getY(pointerIndex)
+        return if (y < obscuredTop || y >= height - obscuredBottom) null else super.onResolvePointerIcon(event, pointerIndex)
     }
 
     private val glass = EdgeMagnifier(this)

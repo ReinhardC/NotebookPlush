@@ -68,6 +68,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 - **`+` starts a text file.** A tap on `+` opens `untitled.txt`, as does the first launch and closing the last tab. Hold `+` to choose **New JSON file**, **New Markdown file**, or **New text file**. The name's ending decides the rest: `.json` gets highlighting and indent guides, `.md` the preview.
 - **Right click:** with a mouse, a right click on a tab or on `+` opens the menu that holding it does.
+- **Mouse pointer:** over the tab bar and the bottom toolbar the pointer is the plain arrow; it used to stay the editor's text caret there. Over the text, and over the search and replace fields, it is the caret.
 - **Cut, copy, paste:** the popup over a selection lists its buttons in that order, after select all.
 
 ### Bars and app icon
