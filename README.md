@@ -20,8 +20,8 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 
 - Open files with the Android document picker, or with **Open with → NotebookPlush** from a file manager, for JSON, TXT, and Markdown files. Reopening a file selects its tab and keeps unsaved edits. Save writes back to the file; hold Save for Save as.
 - Files are read as UTF-8, UTF-16, or an older Western encoding, whichever they are in, and saved in the same one. **Text encoding** in the toolbar reads a file in another encoding or converts it.
-- Keep several files open in compact scrolling tabs, each with its own text, cursor, and undo history. A dot marks unsaved changes. `+` starts a new text file; hold it to choose JSON, Markdown, or text. Hold a tab to close it, close the others, rename it, or reload it from its file. With a mouse, a right click opens both menus too.
-- Every tab autosaves locally after 500 ms of inactivity and when the app leaves the foreground. Names, text, cursors, and the selected tab come back at the next launch. Autosave never overwrites the opened file, and closing a tab with unsaved changes asks first.
+- Keep several files open in compact scrolling tabs, each with its own text, cursor, and undo history. A dot marks unsaved changes, and an orange ↻ a file that another app has changed as well. `+` starts a new text file; hold it to choose JSON, Markdown, or text. Hold a tab to close it, close the others, rename it, or reload it from its file. With a mouse, a right click opens both menus too.
+- Every tab autosaves locally after 500 ms of inactivity and when the app leaves the foreground. Names, text, cursors, and the selected tab come back at the next launch. A file that another app changes is reloaded if its tab has no unsaved changes; otherwise the tab is marked, and Save asks which text to keep. Autosave never overwrites the opened file, and closing a tab with unsaved changes asks first.
 
 ### Markdown preview
 

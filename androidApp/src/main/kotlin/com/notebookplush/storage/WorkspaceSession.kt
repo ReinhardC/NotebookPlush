@@ -7,12 +7,16 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import com.notebookplush.model.Document
 import com.notebookplush.model.Workspace
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 
 /** Keep the latest draft and ordered disk writes alive across Activity recreation. */
 internal class WorkspaceSession(application: Application) : AndroidViewModel(application) {
     val store = WorkspaceStore(application)
     val fileWorker = Executors.newSingleThreadExecutor()
+    /** Looks for changes other apps made, apart from [fileWorker] so that a slow provider holds up no save. */
+    val checkWorker = Executors.newSingleThreadExecutor()
+    private val writes = ConcurrentHashMap<String, Int>()
     var workspace by mutableStateOf(Workspace())
     var savedWorkspace: Workspace? = null
     var saveStatus by mutableStateOf("Files saved locally")
@@ -29,7 +33,14 @@ internal class WorkspaceSession(application: Application) : AndroidViewModel(app
         }
     }
 
+    /** Called on [fileWorker] as it starts writing a file and again when it is done. */
+    fun countWrite(uri: String) { writes[uri] = writesTo(uri) + 1 }
+
+    /** How often [countWrite] was called for the file: odd while it is being written. */
+    fun writesTo(uri: String): Int = writes[uri] ?: 0
+
     override fun onCleared() {
+        checkWorker.shutdownNow()
         // Already queued autosaves finish even when the Activity closes.
         fileWorker.shutdown()
     }

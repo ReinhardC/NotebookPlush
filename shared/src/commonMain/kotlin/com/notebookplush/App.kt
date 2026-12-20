@@ -144,6 +144,9 @@ private val StatusRoom = 72.dp
 private val PositionRoom = 196.dp
 /** Scrolling margin above and below a page, so its ends clear the bars and the logo. */
 private val PageInset = 88.dp
+/** The mark on a tab whose file another app has changed, an orange that stands out from the blue of the app. */
+private val ChangedOutside = Color(0xFFC25700)
+private val ChangedOutsideDark = Color(0xFFFFB066)
 /** A narrower window stacks the Markdown preview under the source instead of beside it. */
 private val SideBySideMinWidth = 600.dp
 
@@ -196,6 +199,10 @@ fun App(
     /** The + tab: plain text on a tap, the kind chosen from its long-press menu otherwise. */
     onNew: (NewFile) -> Unit,
     onSelect: (Long) -> Unit,
+    /** Tabs to mark: another app changed their file while they have text of their own. */
+    changedFiles: Set<Long>,
+    /** Tabs whose file cannot be read, which count as unsaved. */
+    unreachableFiles: Set<Long>,
     onCloseTabs: (Set<Long>, Long?, (Long) -> Unit) -> Unit,
     onRename: (Long, String) -> Unit,
     /** Re-reads a tab from its source file, discarding unsaved changes. */
@@ -351,7 +358,7 @@ fun App(
                     if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, previewFitWidth, previewBlackOnWhite,
                     previewSplit, onPreviewSplitChanged, onPreviewModeChanged,
                     localImages, onAllowLocalImages, onDeclineLocalImages, sourcePane, editor)
-                FileBar(workspace,
+                FileBar(workspace, changedFiles, unreachableFiles,
                     onNew = { showingSettings = false; onNew(it) },
                     onSelect = { showingSettings = false; onSelect(it) },
                     onClose = { id -> onCloseTabs(setOf(id), null) { lastDocumentId = it } },
@@ -535,9 +542,10 @@ fun App(
         if (closing != null) AlertDialog(
             onDismissRequest = onCancelClose,
             title = { Text(if (closing.size == 1) "Close ${closing.single().name.ifBlank { "untitled.json" }}?" else "Close ${closing.size} tabs?") },
-            text = { Text(if (closing.size == 1)
-                "This file has unsaved changes. Closing it discards them. Use Save to keep them."
-                else "${closing.count { it.modified }} of these files have unsaved changes. Closing the tabs discards them. Use Save to keep them.") },
+            text = { Text(if (closing.size == 1 && !closing.single().modified)
+                "The file itself no longer has this text. Closing the tab discards it. Use Save as to keep it."
+                else if (closing.size == 1) "This file has unsaved changes. Closing it discards them. Use Save to keep them."
+                else "${closing.count { it.modified || it.id in unreachableFiles || it.id in changedFiles }} of these files have unsaved changes. Closing the tabs discards them. Use Save to keep them.") },
             confirmButton = { TextButton(onClick = onConfirmClose) { Text(if (closing.size == 1) "Close file" else "Close tabs") } },
             dismissButton = { TextButton(onClick = onCancelClose) { Text("Keep open") } },
         )
@@ -747,6 +755,8 @@ private fun SplitGrip(stacked: Boolean, laidOut: SplitLayout, share: () -> Float
 @Composable
 private fun FileBar(
     workspace: Workspace,
+    changedFiles: Set<Long>,
+    unreachableFiles: Set<Long>,
     onNew: (NewFile) -> Unit,
     onSelect: (Long) -> Unit,
     onClose: (Long) -> Unit,
@@ -779,7 +789,7 @@ private fun FileBar(
                                 reveal.bringIntoView()
                             }
                         }
-                        FileTab(document.name, document.modified,
+                        FileTab(document.name, document.modified || document.id in unreachableFiles, document.id in changedFiles,
                             when {
                                 document.name.endsWith(".json", true) -> EditorIcons.Json
                                 document.isMarkdown -> EditorIcons.Markdown
@@ -797,7 +807,7 @@ private fun FileBar(
                     LaunchedEffect(showingSettings) {
                         if (showingSettings) { newTabReveal.bringIntoView(); reveal.bringIntoView() }
                     }
-                    FileTab("Settings", false, EditorIcons.Settings, showingSettings, onSettings,
+                    FileTab("Settings", false, false, EditorIcons.Settings, showingSettings, onSettings,
                         onCloseSettings, onCloseAll, onCloseOtherForSettings, workspace.documents.isNotEmpty(),
                         null, null, Modifier.bringIntoViewRequester(reveal))
                 }
@@ -872,7 +882,7 @@ private fun NewFileTab(onNew: (NewFile) -> Unit, modifier: Modifier) {
 }
 
 @Composable
-private fun FileTab(name: String, modified: Boolean, icon: ImageVector, active: Boolean,
+private fun FileTab(name: String, modified: Boolean, changedOutside: Boolean, icon: ImageVector, active: Boolean,
     onClick: () -> Unit, onClose: () -> Unit, onCloseAll: () -> Unit,
     onCloseOthers: () -> Unit, hasOtherTabs: Boolean, onRename: (() -> Unit)?, onReload: (() -> Unit)?,
     modifier: Modifier) {
@@ -885,7 +895,11 @@ private fun FileTab(name: String, modified: Boolean, icon: ImageVector, active: 
             .background(face, shape).clip(shape).onRightClick { menu = true }
             .combinedClickable(role = Role.Tab, onClick = onClick,
                 onLongClick = { menu = true }, onLongClickLabel = "Tab options")
-            .semantics { selected = active; contentDescription = if (icon == EditorIcons.Settings) "Settings tab" else "File tab: $name" }
+            .semantics { selected = active; contentDescription = when {
+                icon == EditorIcons.Settings -> "Settings tab"
+                changedOutside -> "File tab: $name, changed outside"
+                else -> "File tab: $name"
+            } }
             .drawBehind {
                 if (active) drawRect(colors.primary, Offset(0f, size.height - 3.dp.toPx()),
                     androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx()))
@@ -897,7 +911,10 @@ private fun FileTab(name: String, modified: Boolean, icon: ImageVector, active: 
                 color = if (active) colors.primary else colors.onSurface.copy(alpha = .7f), fontSize = 13.sp,
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier.weight(1f, fill = false))
-            if (modified) Text(" •", color = colors.primary, fontSize = 16.sp)
+            if (changedOutside) {
+                Spacer(Modifier.width(5.dp))
+                Icon(EditorIcons.Reload, null, Modifier.size(15.dp), tint = if (colors.isLight) ChangedOutside else ChangedOutsideDark)
+            } else if (modified) Text(" •", color = colors.primary, fontSize = 16.sp)
         }
         MaterialTheme(shapes = MaterialTheme.shapes.copy(small = RoundedCornerShape(12.dp))) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false },

@@ -43,9 +43,15 @@ import com.notebookplush.model.encodeToolbarButtons
 import com.notebookplush.model.usableOpacity
 import com.notebookplush.model.isMarkdownFile
 import com.notebookplush.model.paneShare
+import com.notebookplush.model.textChange
 import com.notebookplush.storage.DocumentFolder
+import com.notebookplush.storage.FileNow
+import com.notebookplush.storage.OutsideChange
 import com.notebookplush.storage.TextCodec
 import com.notebookplush.storage.WorkspaceSession
+import com.notebookplush.storage.checkFile
+import com.notebookplush.storage.fileNow
+import com.notebookplush.storage.outsideChange
 import com.notebookplush.update.UpdatesDialog
 import com.notebookplush.update.UpdatesViewModel
 import com.notebookplush.ui.ImmersiveSystemBars
@@ -130,6 +136,14 @@ class MainActivity : ComponentActivity() {
     private data class TabCloseRequest(val documents: List<Document>, val keepId: Long?,
         val onClosed: (Long) -> Unit = {})
     private var closing by mutableStateOf<TabCloseRequest?>(null)
+    /** Tabs whose file another app changed while they have text of their own. */
+    private var changedFiles by mutableStateOf(emptySet<Long>())
+    /** Tabs whose file could not be read when last looked at; their text may be all there is of it. */
+    private var unreachableFiles by mutableStateOf(emptySet<Long>())
+    /** One of [changedFiles], while the question which text is to stay is up. */
+    private var askingAbout by mutableStateOf<Long?>(null)
+    /** Tabs whose file is being looked at. */
+    private val checking = mutableSetOf<Long>()
     private val restoreError get() = session.restoreError
     private val editors = mutableMapOf<Long, CodeEditor>()
     private var viewIntentHandled = false
@@ -150,7 +164,7 @@ class MainActivity : ComponentActivity() {
             })
     }) { uri ->
         val exported = exportDocument
-        if (uri != null && exported != null) { keepAccess(uri); writeDocument(uri, exported) }
+        if (uri != null && exported != null) { keepAccess(uri); writeDocument(uri, exported, overwrite = true) }
         exportDocument = null
     }
 
@@ -233,7 +247,8 @@ class MainActivity : ComponentActivity() {
                 onOpen = { openFile.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
                 onSave = { saveDocument() },
                 onSaveAs = { saveDocumentAs() },
-                onNew = { newDocument(it) }, onSelect = { selectDocument(it) },
+                onNew = { newDocument(it) }, onSelect = { selectDocument(it); askAboutChange(it) },
+                changedFiles = changedFiles, unreachableFiles = unreachableFiles,
                 onCloseTabs = { ids, keepId, onClosed -> requestCloseTabs(ids, keepId, onClosed) },
                 onRename = { id, name -> renameDocument(id, name) },
                 onReload = { reloadDocument(it) },
@@ -306,6 +321,20 @@ class MainActivity : ComponentActivity() {
                 sourcePane = { (activeEditor() as? InsetCodeEditor)?.pane },
                 overlays = {
                     UpdatesDialog(updates)
+                    workspace.documents.firstOrNull { it.id == askingAbout && it.id in changedFiles }?.let { document ->
+                        AlertDialog(
+                            onDismissRequest = { askingAbout = null },
+                            title = { Text("${document.name.ifBlank { "untitled.json" }} was changed outside") },
+                            text = { Text("Another app has changed this file since it was opened or saved here. Reload takes " +
+                                "the file\u2019s text, Overwrite puts the text of this tab in the file, and Save as keeps both.") },
+                            confirmButton = {
+                                TextButton(onClick = { askingAbout = null; saveDocumentAs(document) }) { Text("Save as") }
+                                TextButton(onClick = { askingAbout = null; overwriteDocument(document.id) }) { Text("Overwrite") }
+                                TextButton(onClick = { askingAbout = null; reloadDocument(document.id) }) { Text("Reload") }
+                            },
+                            dismissButton = { TextButton(onClick = { askingAbout = null }) { Text("Not now") } },
+                        )
+                    }
                     restoreError?.let { message -> AlertDialog(
                         onDismissRequest = {}, title = { Text("Workspace recovery") }, text = { Text(message) },
                         confirmButton = { TextButton(onClick = { finish() }) { Text("Close app") } },
@@ -793,6 +822,7 @@ class MainActivity : ComponentActivity() {
         change(workspace.select(id))
         refreshEditorState()
         hideKeyboardBehindPreview()
+        checkFiles(listOf(id))
     }
 
     internal fun closeDocument(id: Long) {
@@ -802,7 +832,9 @@ class MainActivity : ComponentActivity() {
     internal fun requestCloseTabs(ids: Set<Long>, keepId: Long? = null, onClosed: (Long) -> Unit = {}) {
         captureEditors()
         val request = TabCloseRequest(workspace.documents.filter { it.id in ids }, keepId, onClosed)
-        if (request.documents.any { it.modified }) closing = request else closeTabs(request)
+        // A tab can hold the last copy of a text whose file is gone or has another one now.
+        if (request.documents.any { it.modified || it.id in unreachableFiles || it.id in changedFiles }) closing = request
+        else closeTabs(request)
     }
 
     internal fun cancelCloseTabs() { closing = null }
@@ -816,6 +848,8 @@ class MainActivity : ComponentActivity() {
         captureEditors()
         val ids = request.documents.map { it.id }.toSet()
         ids.forEach { editors.remove(it)?.release() }
+        changedFiles = changedFiles - ids
+        unreachableFiles = unreachableFiles - ids
         change(workspace.close(ids, request.keepId))
         refreshEditorState()
         hideKeyboardBehindPreview()
@@ -943,6 +977,90 @@ class MainActivity : ComponentActivity() {
             .recoverCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
 
+    /** Saves over a file that another app has changed, its text now known to be unwanted. */
+    private fun overwriteDocument(id: Long) {
+        captureEditors()
+        val document = workspace.documents.firstOrNull { it.id == id } ?: return
+        val uri = document.sourceUri?.let(Uri::parse) ?: return
+        if (!refusesEncoding(document)) writeDocument(uri, document, saveAsOnFailure = true, overwrite = true)
+    }
+
+    /** Asks what to do about [id] if its file was changed outside; a tap on its marked tab leads here. */
+    private fun askAboutChange(id: Long) {
+        if (id in changedFiles) askingAbout = id
+    }
+
+    /** Looks for changes that other apps made to the files of the tabs [ids], the tab in front first. */
+    private fun checkFiles(ids: List<Long>) {
+        if (restoreError != null) return
+        workspace.documents.filter { it.id in ids && it.id !in checking }.sortedByDescending { it.id == workspace.activeId }
+            .forEach { document ->
+                val source = document.sourceUri ?: return@forEach
+                checking += document.id
+                session.checkWorker.execute {
+                    val now = checkFile(document, writes = { session.writesTo(source) }, read = { readBytes(Uri.parse(source)) })
+                    runOnUiThread {
+                        checking -= document.id
+                        if (now != null && !isDestroyed) onFileChecked(document, now)
+                    }
+                }
+            }
+    }
+
+    /** [checked] is the tab as it was when its file was read. */
+    private fun onFileChecked(checked: Document, now: FileNow) {
+        captureEditors()
+        val id = checked.id
+        val document = workspace.documents.firstOrNull { it.id == id } ?: return
+        // Saved or reloaded meanwhile: the comparison was with what is no longer there.
+        if (document.sourceUri != checked.sourceUri || document.savedText != checked.savedText ||
+            document.savedEncoding != checked.savedEncoding) return
+        when (now) {
+            FileNow.Unreachable -> unreachableFiles = unreachableFiles + id
+            FileNow.AsSaved -> fileSettled(id)
+            is FileNow.Changed -> {
+                unreachableFiles = unreachableFiles - id
+                when (document.outsideChange(now.read)) {
+                    OutsideChange.Ask -> changedFiles = changedFiles + id
+                    OutsideChange.Settled -> takeFileText(id, now.read)
+                    OutsideChange.Reload -> {
+                        takeFileText(id, now.read)
+                        Toast.makeText(this, "${document.name} reloaded", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
+    }
+
+    /** The tab and its file agree again, or the user has said which is to stay. */
+    private fun fileSettled(id: Long) {
+        changedFiles = changedFiles - id
+        unreachableFiles = unreachableFiles - id
+    }
+
+    /** Puts what was [read] from its file into the tab [id], as one step for Undo, the caret staying with its text. */
+    private fun takeFileText(id: Long, read: TextCodec.Decoded) {
+        editors[id]?.let { editor ->
+            val content = editor.text
+            val edit = textChange(content.toString(), read.text) ?: return@let
+            val line = editor.cursor.leftLine
+            val column = editor.cursor.leftColumn
+            val caret = edit.caretAfter(editor.cursor.left)
+            if (edit.replacement.isEmpty()) content.delete(edit.start, edit.end)
+            else content.replace(edit.start, edit.end, edit.replacement)
+            if (caret != null) content.indexer.getCharPosition(caret).let { editor.setSelection(it.line, it.column) }
+            else {
+                val target = line.coerceIn(0, content.lineCount - 1)
+                editor.setSelection(target, column.coerceIn(0, content.getColumnCount(target)))
+            }
+        }
+        change(workspace.update(id) {
+            it.copy(text = read.text, savedText = read.text, encoding = read.encoding, savedEncoding = read.encoding)
+        })
+        fileSettled(id)
+        refreshEditorState()
+    }
+
     /**
      * Replaces a tab's text with its source file's current contents, keeping the cursor line: read
      * in [encoding] when one was chosen, else in the one the file shows or had before.
@@ -960,19 +1078,8 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 if (isDestroyed) return@runOnUiThread
                 result.onSuccess { read ->
-                    val text = read.text
                     if (workspace.documents.none { it.id == id }) return@onSuccess
-                    editors[id]?.let { editor ->
-                        val line = editor.cursor.leftLine
-                        val column = editor.cursor.leftColumn
-                        editor.setText(text)
-                        val target = line.coerceIn(0, editor.text.lineCount - 1)
-                        editor.setSelection(target, column.coerceIn(0, editor.text.getColumnCount(target)))
-                    }
-                    change(workspace.update(id) {
-                        it.copy(text = text, savedText = text, encoding = read.encoding, savedEncoding = read.encoding)
-                    })
-                    refreshEditorState()
+                    takeFileText(id, read)
                     Toast.makeText(this, "File reloaded", Toast.LENGTH_SHORT).show()
                 }.onFailure {
                     Toast.makeText(this, if (it is CharacterCodingException && encoding != null)
@@ -1002,8 +1109,21 @@ class MainActivity : ComponentActivity() {
         return true
     }
 
-    private fun writeDocument(uri: Uri, exported: Document, saveAsOnFailure: Boolean = false) {
+    /** Unless it is to [overwrite] whatever is there, a file that another app has changed is asked about first. */
+    private fun writeDocument(uri: Uri, exported: Document, saveAsOnFailure: Boolean = false, overwrite: Boolean = false) {
         fileWorker.execute {
+            // A file that cannot be read may still be one that can be written.
+            val found = if (overwrite) null else runCatching { exported.fileNow(readBytes(uri)) }.getOrNull()
+            if (found is FileNow.Changed && exported.outsideChange(found.read) != OutsideChange.Settled) {
+                runOnUiThread {
+                    if (!isDestroyed && workspace.documents.any { it.id == exported.id }) {
+                        changedFiles = changedFiles + exported.id
+                        askingAbout = exported.id
+                    }
+                }
+                return@execute
+            }
+            session.countWrite(uri.toString())
             val result = runCatching {
                 // All of it in hand before the file is opened, which empties it.
                 val bytes = TextCodec.encode(exported.text, exported.encoding)
@@ -1022,6 +1142,7 @@ class MainActivity : ComponentActivity() {
                             it.copy(name = name, sourceUri = uri.toString(), savedText = exported.text, savedEncoding = exported.encoding)
                         })
                         applyLanguage(exported.id)
+                        fileSettled(exported.id)
                     }
                     if (result.isFailure && saveAsOnFailure && workspace.documents.any { it.id == exported.id }) {
                         // The original is read-only to us (or gone), so let the user pick a location instead.
@@ -1033,12 +1154,21 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             }
+            // After the result is on its way, so that a check that starts now finds the tab up to date.
+            session.countWrite(uri.toString())
         }
     }
 
     override fun onResume() {
         super.onResume()
         filesAccess = DocumentFolder.hasAccess(this)
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) checkFiles(workspace.documents.map { it.id })
+    }
+
+    /** Also comes when the user turns to this window from another one beside it, as on DeX. */
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if (isTopResumedActivity) checkFiles(workspace.documents.map { it.id })
     }
 
     override fun onPause() {

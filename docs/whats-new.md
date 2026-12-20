@@ -12,6 +12,15 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 - **Word wrap, indent guides, and show whitespace** can be switched from the toolbar or the menu. Their buttons are in the accent color while they are on, and their rows in Settings have the same symbols.
 - In a window too narrow for all the chosen buttons, some of them move to the menu until there is room again, text encoding first. Where the bar has no room for the save status, the menu shows it.
 
+### Files changed by other apps
+
+- The app looks for changes that other apps made to the open files when you return to it, when you turn to its window from another one beside it, when you select a tab, and before it saves. It compares the contents, so it does not depend on file dates.
+- **A tab without unsaved changes** takes the file's new text by itself and says so. The cursor stays with its text, and Undo brings the old text back while the tab has been in use since the app started.
+- **A tab with unsaved changes** gets an orange **↻** in place of its dot, and nothing is touched. Tap the tab, or save, to choose: **Reload** takes the file's text, **Overwrite** saves the tab's text over it, and **Save as** keeps both. Before, Save overwrote such a file without a word.
+- A file that is suddenly empty is asked about too, whether or not its tab has unsaved changes.
+- **A file that cannot be reached**, because it was deleted or moved or its storage is away, leaves its tab as it is. The tab counts as unsaved, so closing it asks first.
+- **Reload from file** can be undone now, and keeps the steps before it.
+
 ### Go to line
 
 - **Go to line** in the toolbar's menu, or **Ctrl+G**, asks for a line number and puts the cursor at the start of that line. A number past the end goes to the last line.
