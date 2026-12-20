@@ -45,10 +45,12 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mikepenz.markdown.compose.LocalMarkdownPadding
 import com.mikepenz.markdown.compose.MarkdownElement
 import org.intellij.markdown.ast.getTextInNode
 import org.intellij.markdown.MarkdownTokenTypes
 import com.mikepenz.markdown.compose.components.markdownComponents
+import com.mikepenz.markdown.compose.elements.MarkdownParagraph
 import com.mikepenz.markdown.m2.elements.MarkdownCheckBox
 import com.mikepenz.markdown.m2.Markdown
 import com.mikepenz.markdown.m2.markdownColor
@@ -130,6 +132,10 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
     val state = rememberMarkdownState(parsable.text, retainState = true, referenceLinkHandler = links)
     val components = remember(zoom) {
         markdownComponents(
+            paragraph = {
+                val gap = if (followsParagraphInListItem(it.node)) LocalMarkdownPadding.current.block else 0.dp
+                MarkdownParagraph(it.content, it.node, Modifier.padding(top = gap), it.typography.paragraph)
+            },
             checkbox = { MarkdownCheckBox(it.content, it.node, it.typography.text) },
             table = { PreviewTable(it.content, it.node, it.typography.table, zoom) },
         )
@@ -256,6 +262,15 @@ private fun ImageNotice(state: ImageAccess, beside: Boolean, onAllow: () -> Unit
                 "Open it from device storage to see them.", Modifier.padding(top = 8.dp, end = 8.dp, bottom = 8.dp), style = words)
         }
     }
+}
+
+/**
+ * Whether [node] is a further paragraph of a list item. The renderer sets blocks apart everywhere
+ * but in list items, where one-line paragraphs would sit closer together than wrapped lines.
+ */
+private fun followsParagraphInListItem(node: ASTNode): Boolean {
+    val item = node.parent?.takeIf { it.type == MarkdownElementTypes.LIST_ITEM } ?: return false
+    return item.children.first { it.type == MarkdownElementTypes.PARAGRAPH } !== node
 }
 
 /** Whether [node] is the tag that starts underlining (true) or ends it (false); null for anything else. */
