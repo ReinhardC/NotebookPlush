@@ -93,6 +93,8 @@ import com.notebookplush.resources.Res
 import com.notebookplush.resources.plush_notebook
 import com.notebookplush.ui.EditorIcons
 import com.notebookplush.ui.CloseAllTabsIcon
+import com.notebookplush.ui.CloseDisc
+import com.notebookplush.ui.CloseDiscRoom
 import com.notebookplush.ui.CloseOtherTabsIcon
 import com.notebookplush.ui.EraserButton
 import com.notebookplush.ui.MarkdownPreview
@@ -353,7 +355,8 @@ fun App(
                     updateCheckReady, onCheckUpdates, previewFitWidth, onPreviewFitWidthChanged,
                     previewBlackOnWhite, onPreviewBlackOnWhiteChanged,
                     markdownReference, onMarkdownReferenceChanged,
-                    barOpacity, onBarOpacityChanged, showLogo, onShowLogoChanged)
+                    barOpacity, onBarOpacityChanged, showLogo, onShowLogoChanged,
+                    onClose = { settingsOpen = false; showingSettings = false })
                 else EditorWithPreview(preview, workspace.active.id, workspace.active.text,
                     if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, previewFitWidth, previewBlackOnWhite,
                     previewSplit, onPreviewSplitChanged, onPreviewModeChanged,
@@ -1351,7 +1354,7 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     previewBlackOnWhite: Boolean, onPreviewBlackOnWhiteChanged: (Boolean) -> Unit,
     markdownReference: Boolean, onMarkdownReferenceChanged: (Boolean) -> Unit,
     barOpacity: Float, onBarOpacityChanged: (Float) -> Unit,
-    showLogo: Boolean, onShowLogoChanged: (Boolean) -> Unit) {
+    showLogo: Boolean, onShowLogoChanged: (Boolean) -> Unit, onClose: () -> Unit) {
     val wrap = resetTo(wordWrap, SettingDefaults.WordWrap, onWordWrapChanged)
     val guides = resetTo(indentGuides, SettingDefaults.IndentGuides, onIndentGuidesChanged)
     val spaces = resetTo(whitespace, SettingDefaults.Whitespace, onWhitespaceChanged)
@@ -1365,34 +1368,40 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     val paper = resetTo(previewBlackOnWhite, SettingDefaults.PreviewBlackOnWhite, onPreviewBlackOnWhiteChanged)
     val reference = resetTo(markdownReference, SettingDefaults.MarkdownReference, onMarkdownReferenceChanged)
     val checks = resetTo(automaticUpdates, SettingDefaults.AutomaticUpdates, onAutomaticUpdatesChanged)
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-        .padding(start = 24.dp, end = 24.dp, top = PageInset, bottom = PageInset),
-        verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        SettingsGroup("Editor", listOf(wrap, guides, spaces, tabs), first = true)
-        SettingToggle("Word wrap", "Wrap long lines to the window width", wordWrap, onWordWrapChanged, wrap,
-            icon = ToolbarButton.WordWrap.icon)
-        SettingToggle("Indent guides", "Show guides along nested JSON blocks", indentGuides, onIndentGuidesChanged, guides,
-            icon = ToolbarButton.IndentGuides.icon)
-        SettingToggle("Show whitespace", "Mark spaces, tabs, and line endings", whitespace, onWhitespaceChanged, spaces,
-            icon = ToolbarButton.Whitespace.icon)
-        TabSizeSetting(tabSize, onTabSizeChanged, tabs)
-        SettingsGroup("Interface", listOf(tools, full, bars, logo))
-        ToolbarButtonsSetting(toolbarButtons, onToolbarButtonsChanged, tools)
-        SettingToggle("Full screen", "Hide system bars; swipe from an edge to show them briefly", fullScreen, onFullScreenChanged, full)
-        BarOpacitySetting(barOpacity, onBarOpacityChanged, bars)
-        SettingToggle("Show app icon", "The plush notebook beside the tabs", showLogo, onShowLogoChanged, logo)
-        SettingsGroup("Markdown", listOf(reference, fit, paper))
-        SettingToggle("Markdown reference in new files", "A new Markdown file starts with examples of what Markdown can do",
-            markdownReference, onMarkdownReferenceChanged, reference)
-        SettingToggle("Fit preview to width", "Markdown preview fills a wide window instead of a centered column",
-            previewFitWidth, onPreviewFitWidthChanged, fit)
-        SettingToggle("Black on white preview", "Markdown preview as black text on a white page, in dark mode too",
-            previewBlackOnWhite, onPreviewBlackOnWhiteChanged, paper)
-        SettingsGroup("Updates", listOf(checks))
-        SettingToggle("Auto check for updates", "Check once at startup; Later pauses reminders for a week",
-            automaticUpdates, onAutomaticUpdatesChanged, checks, footer = {
-                OutlinedButton(onClick = onCheckUpdates, enabled = updateCheckReady) { Text("Check now") }
-            })
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // The rows scroll past the close button, never under it: in a wide window it is clear of
+        // the column in the middle, and in a narrow one the column leaves it a strip at the right.
+        val start = if (maxWidth >= SettingsWidth + CloseDiscRoom * 2) CloseDiscRoom else 24.dp
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(start = start, end = CloseDiscRoom, top = PageInset, bottom = PageInset),
+            verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            SettingsGroup("Editor", listOf(wrap, guides, spaces, tabs), first = true)
+            SettingToggle("Word wrap", "Wrap long lines to the window width", wordWrap, onWordWrapChanged, wrap,
+                icon = ToolbarButton.WordWrap.icon)
+            SettingToggle("Indent guides", "Show guides along nested JSON blocks", indentGuides, onIndentGuidesChanged, guides,
+                icon = ToolbarButton.IndentGuides.icon)
+            SettingToggle("Show whitespace", "Mark spaces, tabs, and line endings", whitespace, onWhitespaceChanged, spaces,
+                icon = ToolbarButton.Whitespace.icon)
+            TabSizeSetting(tabSize, onTabSizeChanged, tabs)
+            SettingsGroup("Interface", listOf(tools, full, bars, logo))
+            ToolbarButtonsSetting(toolbarButtons, onToolbarButtonsChanged, tools)
+            SettingToggle("Full screen", "Hide system bars; swipe from an edge to show them briefly", fullScreen, onFullScreenChanged, full)
+            BarOpacitySetting(barOpacity, onBarOpacityChanged, bars)
+            SettingToggle("Show app icon", "The plush notebook beside the tabs", showLogo, onShowLogoChanged, logo)
+            SettingsGroup("Markdown", listOf(reference, fit, paper))
+            SettingToggle("Markdown reference in new files", "A new Markdown file starts with examples of what Markdown can do",
+                markdownReference, onMarkdownReferenceChanged, reference)
+            SettingToggle("Fit preview to width", "Markdown preview fills a wide window instead of a centered column",
+                previewFitWidth, onPreviewFitWidthChanged, fit)
+            SettingToggle("Black on white preview", "Markdown preview as black text on a white page, in dark mode too",
+                previewBlackOnWhite, onPreviewBlackOnWhiteChanged, paper)
+            SettingsGroup("Updates", listOf(checks))
+            SettingToggle("Auto check for updates", "Check once at startup; Later pauses reminders for a week",
+                automaticUpdates, onAutomaticUpdatesChanged, checks, footer = {
+                    OutlinedButton(onClick = onCheckUpdates, enabled = updateCheckReady) { Text("Check now") }
+                })
+        }
+        CloseDisc("Close settings", PageInset, onClose, Modifier.align(Alignment.TopEnd))
     }
 }
 

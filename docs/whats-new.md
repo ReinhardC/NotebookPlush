@@ -90,6 +90,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 ### Settings in groups, with resets
 
 - Settings are grouped by subject: **Editor**, **Interface**, **Markdown**, and **Updates**.
+- The settings stand in the middle of a wide window, and an **×** in the top right corner, like the one over a zoomed picture, closes their tab.
 - **Reset arrows:** every setting has a reset arrow at the end of its row. It is always there, and greyed while the setting is at its default, so a glance down the right edge shows which settings were changed. A long press, or a mouse's hover, says what the default is before you tap.
 - **Group resets:** the arrow at the right end of a group's heading puts back every setting of that group that was changed, and is greyed while there is none.
 

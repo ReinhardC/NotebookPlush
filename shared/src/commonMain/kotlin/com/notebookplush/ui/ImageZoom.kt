@@ -8,7 +8,6 @@ import androidx.compose.animation.core.animateDecay
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.rememberSplineBasedDecay
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateCentroid
@@ -18,9 +17,6 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -33,7 +29,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -41,13 +36,10 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.geometry.lerp
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -61,7 +53,6 @@ import androidx.compose.ui.input.pointer.util.addPointerInputChange
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -465,16 +456,7 @@ internal fun ZoomedImage(zoom: ImageZoom, top: Dp, modifier: Modifier = Modifier
             drawRect(colors.surface, alpha = zoom.veil)
             translate(zoom.corner.x, zoom.corner.y) { source.draw(this, zoom.home.size * zoom.scale) }
         }
-        // A 48 dp target around a 36 dp disc, which comes and goes with the veil.
-        Canvas(Modifier.align(Alignment.TopEnd).padding(top = (top - 6.dp).coerceAtLeast(0.dp), end = 4.dp).size(48.dp)
-            .graphicsLayer { alpha = zoom.veil }.clip(CircleShape)
-            .clickable(onClickLabel = "Close", role = Role.Button) { zoom.close() }
-            .semantics { contentDescription = "Close zoomed view" }) {
-            drawCircle(lerp(colors.surface, colors.onSurface, .14f), 18.dp.toPx(), alpha = .94f)
-            val arm = 6.dp.toPx()
-            val ink = colors.onSurface.copy(alpha = .8f)
-            drawLine(ink, center - Offset(arm, arm), center + Offset(arm, arm), 2.dp.toPx(), StrokeCap.Round)
-            drawLine(ink, center + Offset(-arm, arm), center + Offset(arm, -arm), 2.dp.toPx(), StrokeCap.Round)
-        }
+        // It comes and goes with the veil.
+        CloseDisc("Close zoomed view", top, { zoom.close() }, Modifier.align(Alignment.TopEnd), alpha = { zoom.veil })
     }
 }
