@@ -64,6 +64,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import com.notebookplush.model.ZoomRange
 import com.notebookplush.model.keptInView
 import com.notebookplush.model.movedInView
+import com.notebookplush.model.throwsPicture
 import com.notebookplush.model.zoomRange
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
@@ -414,8 +415,11 @@ private fun Modifier.zoomGestures(zoom: ImageZoom): Modifier = pointerInput(zoom
         var travel = Offset.Zero
         // Until a finger has clearly moved, the touch may still be a tap.
         var moving = false
+        var pinched: Long? = null
+        var letGo = 0L
         do {
             val event = awaitPointerEvent()
+            letGo = event.changes.maxOf { it.uptimeMillis }
             val fingers = event.changes.filter { it.pressed }
             if (fingers.size == 1) {
                 val only = fingers[0]
@@ -430,13 +434,14 @@ private fun Modifier.zoomGestures(zoom: ImageZoom): Modifier = pointerInput(zoom
             } else if (fingers.size > 1) {
                 finger = null
                 moving = true
+                pinched = letGo
                 zoom.pinch(event.calculateCentroid(), event.calculatePan(), event.calculateZoom())
             }
             // The lift itself tells a finger that had come to rest from one still moving.
             event.changes.firstOrNull { it.id == finger && it.changedToUpIgnoreConsumed() }?.let { speed.addPointerInputChange(it) }
             if (moving) event.changes.forEach { it.consume() }
         } while (event.changes.any { it.pressed })
-        val velocity = if (finger != null && moving) speed.calculateVelocity() else null
+        val velocity = if (finger != null && moving && throwsPicture(pinched, letGo)) speed.calculateVelocity() else null
         zoom.release(velocity?.let { Offset(it.x, it.y) } ?: Offset.Zero)
     }
 }

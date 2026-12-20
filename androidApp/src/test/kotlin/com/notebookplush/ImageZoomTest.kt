@@ -1,9 +1,14 @@
 package com.notebookplush
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import com.notebookplush.model.keptInView
 import com.notebookplush.model.movedInView
+import com.notebookplush.model.throwsPicture
 import com.notebookplush.model.zoomRange
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ImageZoomTest {
@@ -59,6 +64,18 @@ class ImageZoomTest {
         assertEquals(-52f, moved(from = 150f, to = -300f, length = 200f), 0f)
         assertEquals(452f, moved(from = 150f, to = 900f, length = 200f), 0f)
         assertEquals(-852f, moved(from = 0f, to = -2000f, length = 1000f), 0f)
+    }
+
+    @Test fun theFingerThatLiftsLastFromAPinchDoesNotThrowThePicture() {
+        // The second finger of a fast pinch, down for two frames more than the first, moving right and down.
+        val speed = VelocityTracker()
+        listOf(1000L to 0f, 1008L to 30f, 1016L to 60f).forEach { (time, way) -> speed.addPosition(time, Offset(way, way)) }
+        val left = speed.calculateVelocity()
+        assertTrue("$left", left.x > 2000 && left.y > 2000)
+        assertFalse(throwsPicture(pinched = 1000, letGo = 1016))
+        // One that goes on dragging by itself may, as may one that never pinched.
+        assertTrue(throwsPicture(pinched = 1000, letGo = 1300))
+        assertTrue(throwsPicture(pinched = null, letGo = 1016))
     }
 
     @Test fun aPictureSmallerThanWhatMustShowStaysWhollyInside() {

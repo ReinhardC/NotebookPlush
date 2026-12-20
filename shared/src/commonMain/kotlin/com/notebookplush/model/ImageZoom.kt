@@ -13,6 +13,17 @@ data class ZoomRange(val rest: Float, val most: Float) {
     fun closesBelow(opened: Boolean): Float = if (opened) rest * .97f else 1.1f
 }
 
+/** How long, in milliseconds, the last finger of a pinch has to go on alone before it can throw the picture. */
+private const val AloneToThrow = 150L
+
+/**
+ * Whether a finger lifted at [letGo] may throw the picture on, with the last step of a pinch in
+ * the same touch at [pinched], if there was one. The two fingers of a pinch never lift at quite
+ * the same moment, and the later one is still moving apart from the other at full speed: that is
+ * the end of the pinch, not a flick. Both times are in milliseconds.
+ */
+fun throwsPicture(pinched: Long?, letGo: Long): Boolean = pinched == null || letGo - pinched >= AloneToThrow
+
 /**
  * The range for a picture, from two scales: [fit], at which the whole picture just fits the
  * pane, and [detail], at which one pixel of the picture is one pixel of the screen. For a
