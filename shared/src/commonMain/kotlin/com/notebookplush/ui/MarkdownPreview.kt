@@ -45,7 +45,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.mikepenz.markdown.compose.LocalMarkdownPadding
 import com.mikepenz.markdown.compose.MarkdownElement
 import org.intellij.markdown.ast.getTextInNode
 import org.intellij.markdown.MarkdownTokenTypes
@@ -85,6 +84,8 @@ import org.intellij.markdown.ast.ASTNode
 /** Widest the rendered text runs, unless it is to fit the pane; a wider pane centers it. */
 private val ReadingWidth = 720.dp
 private val SideMargin = 20.dp
+/** Space between the paragraphs of one list item. */
+private val ListParagraphGap = 8.dp
 /** How much of a zoomed picture or table always stays in sight, enough to take hold of. */
 private val ZoomKeptInView = 48.dp
 /** How much of the text above and below an edit the preview brings into view with it. */
@@ -133,7 +134,7 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
     val components = remember(zoom) {
         markdownComponents(
             paragraph = {
-                val gap = if (followsParagraphInListItem(it.node)) LocalMarkdownPadding.current.block else 0.dp
+                val gap = if (followsParagraphInListItem(it.node)) ListParagraphGap else 0.dp
                 MarkdownParagraph(it.content, it.node, Modifier.padding(top = gap), it.typography.paragraph)
             },
             checkbox = { MarkdownCheckBox(it.content, it.node, it.typography.text) },
