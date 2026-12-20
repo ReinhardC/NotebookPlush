@@ -95,7 +95,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ### A smaller download
 
-- The published app is shrunk: the parts of its libraries that it never uses are left out. The download is about 4 MB, where it had grown to nearly 11 MB.
+- The published app is shrunk: the parts of its libraries that it never uses are left out. The download is about 3 MB, where it had grown to nearly 11 MB.
 
 ## September 2026: first release
 

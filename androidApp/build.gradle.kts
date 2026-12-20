@@ -66,6 +66,10 @@ android {
     }
     testBuildType = "qa"
 
+    // The highlighting engine's regex library ships tables for converting text between
+    // encodings, most of its bulk. Highlighting never converts: it matches UTF-8 only.
+    packaging { resources { excludes += "tables/Transcoder_*.bin" } }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
