@@ -19,18 +19,18 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 ### Files and tabs
 
 - Open files with the Android document picker, or with **Open with → NotebookPlush** from a file manager, for JSON, TXT, and Markdown files. Reopening a file selects its tab and keeps unsaved edits. Save writes back to the file; hold Save for Save as.
-- Keep several files open in compact scrolling tabs, each with its own text, cursor, and undo history. A dot marks unsaved changes. `+` starts a new text file; hold it to choose JSON, Markdown, or text. Hold a tab to close it, close the others, rename it, or reload it from its file.
+- Keep several files open in compact scrolling tabs, each with its own text, cursor, and undo history. A dot marks unsaved changes. `+` starts a new text file; hold it to choose JSON, Markdown, or text. Hold a tab to close it, close the others, rename it, or reload it from its file. With a mouse, a right click opens both menus too.
 - Every tab autosaves locally after 500 ms of inactivity and when the app leaves the foreground. Names, text, cursors, and the selected tab come back at the next launch. Autosave never overwrites the opened file, and closing a tab with unsaved changes asks first.
 
 ### Markdown preview
 
 - Tabs named `.md` or `.markdown` get a preview button in the bottom bar that cycles **source only**, **split**, and **preview only**. Split is side by side, or stacked in a window narrower than 600 dp. Drag the divider to resize the panes, or past its limit to show only the source or only the preview; double-tap it to even the panes out.
-- Renders GitHub-flavored Markdown: headings, emphasis, lists, task lists, tables, quotes, code blocks, links, and images.
-- Images load from the web, from the document itself (`data:` links), and from files beside it, as PNG, JPEG, GIF, WebP, or SVG. For files beside the document the preview asks once for access to the device's files. Web images are fetched from their servers, which tells those servers the file was opened.
+- Renders GitHub-flavored Markdown: headings, emphasis, lists, task lists, tables, quotes, code blocks, links, and images. A new Markdown file starts with a reference page showing each of them, which a setting turns off.
+- Images load from the web, from the document itself (`data:` links, of any length), and from files beside it, as PNG, JPEG, GIF, WebP, or SVG. For files beside the document the preview asks once for access to the device's files. Web images are fetched from their servers, which tells those servers the file was opened.
 - Tables always show all their columns, wrapped or drawn smaller to fit. Pinch an image or a table to lift it out and zoom it; it stays where you leave it until you close it with the **×**, a tap beside it, or Back.
 - The preview scrolls to the place you are editing when that is out of view.
 - In a Markdown tab the selection popup adds formatting above cut, copy, and paste: bold, italic, underline, strikethrough, code, link, headings, lists, tasks, and quote. Each is a toggle and one undo step.
-- In Settings, **Fit preview to width** lets the preview use a wide pane instead of a centered column, and **Black on white preview** draws it as black text on a white page, in dark mode too.
+- In Settings, **Markdown reference in new files** fills a new Markdown file with the reference page, **Fit preview to width** lets the preview use a wide pane instead of a centered column, and **Black on white preview** draws it as black text on a white page, in dark mode too.
 
 ### Search and replace
 
@@ -44,7 +44,7 @@ The gear in the bottom toolbar opens a Settings tab. Its settings apply to every
 
 - **Editor:** word wrap, indent guides for nested JSON, show whitespace, and tab size from 1 to 8 spaces.
 - **Interface:** show redo button (without it, hold Undo to redo), full screen, bar opacity for how solid the tab bar and toolbar are over the text behind them, and show app icon.
-- **Markdown preview:** fit preview to width, and black on white preview.
+- **Markdown:** Markdown reference in new files, fit preview to width, and black on white preview.
 - **Updates:** auto check for updates, with **Check now**.
 
 ### Updates

@@ -14,6 +14,7 @@ object SettingDefaults {
     const val ShowLogo = true
     const val PreviewFitWidth = false
     const val PreviewBlackOnWhite = false
+    const val MarkdownReference = true
     const val AutomaticUpdates = true
 }
 

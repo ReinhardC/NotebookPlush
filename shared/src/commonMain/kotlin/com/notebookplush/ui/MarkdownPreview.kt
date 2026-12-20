@@ -56,12 +56,18 @@ import com.mikepenz.markdown.m2.markdownTypography
 import com.mikepenz.markdown.model.markdownAnimations
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownPadding
+import com.mikepenz.markdown.model.ReferenceLinkHandler
+import com.mikepenz.markdown.model.ReferenceLinkHandlerImpl
 import com.mikepenz.markdown.model.rememberMarkdownState
+import org.intellij.markdown.MarkdownElementTypes
+import org.intellij.markdown.flavours.gfm.GFMTokenTypes
 import com.notebookplush.model.ImageAccess
 import com.notebookplush.model.LocalImages
 import com.notebookplush.model.blockAt
 import com.notebookplush.model.editedAt
+import com.notebookplush.model.definitionKey
 import com.notebookplush.model.hasLocalImages
+import com.notebookplush.model.liftLongDefinitions
 import com.notebookplush.model.partOfBlock
 import com.notebookplush.model.scrollToShow
 import kotlinx.coroutines.Dispatchers
@@ -112,7 +118,10 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
     val wantsLocalImages by produceState(false, text) { value = withContext(Dispatchers.Default) { hasLocalImages(text) } }
     val notice = images.access.takeIf { wantsLocalImages && it != ImageAccess.Granted }
     // Parsing runs off the main thread; the last rendering stays up until the next is ready.
-    val state = rememberMarkdownState(text, retainState = true)
+    // Pictures kept in the document are in definitions longer than the parser reads; see [PreviewLinks].
+    val parsable = remember(text) { liftLongDefinitions(text) }
+    val links = remember(parsable) { PreviewLinks(parsable.definitions) }
+    val state = rememberMarkdownState(parsable.text, retainState = true, referenceLinkHandler = links)
     val components = remember(zoom) {
         markdownComponents(
             checkbox = { MarkdownCheckBox(it.content, it.node, it.typography.text) },
@@ -239,6 +248,16 @@ private fun ImageNotice(state: ImageAccess, onAllow: () -> Unit, onDecline: () -
 }
 
 /** Whether [node] is the tag that starts underlining (true) or ends it (false); null for anything else. */
+/**
+ * The link definitions of one parse of a document: those the parser found, and the [long] ones
+ * [liftLongDefinitions] kept from it. Made anew for every text, so that none outlives its line.
+ */
+private class PreviewLinks(private val long: Map<String, String>) : ReferenceLinkHandler {
+    private val parsed = ReferenceLinkHandlerImpl()
+    override fun store(label: String, destination: String?) = parsed.store(label, destination)
+    override fun find(label: String): String = parsed.find(label).ifEmpty { long[definitionKey(label)].orEmpty() }
+}
+
 private fun underlineTag(content: String, node: ASTNode): Boolean? {
     if (node.type != MarkdownTokenTypes.HTML_TAG) return null
     val tag = node.getTextInNode(content)
@@ -255,6 +274,12 @@ private fun underlineTag(content: String, node: ASTNode): Boolean? {
  * one without its partner changes nothing. The renderer drops every other tag, as it did these.
  */
 private val Underlines = markdownAnnotator { content, child ->
+    // Code is shown as written: the renderer would drop a tag in it too, and make a link of an address.
+    if (child.parent?.type == MarkdownElementTypes.CODE_SPAN &&
+        (child.type == MarkdownTokenTypes.HTML_TAG || child.type == GFMTokenTypes.GFM_AUTOLINK)) {
+        append(child.getTextInNode(content))
+        return@markdownAnnotator true
+    }
     val opens = underlineTag(content, child) ?: return@markdownAnnotator false
     val open = ArrayDeque<ASTNode>()
     val paired = mutableSetOf<ASTNode>()

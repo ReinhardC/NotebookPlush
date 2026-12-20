@@ -17,6 +17,13 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 - **Black on white preview** (Settings, off by default) draws the preview as black text on a white page instead of in the app's colors, in dark mode too.
 - **Preview only** hides the editor and its keyboard. Undo, Redo, and Search rest until the source is back; Save still works. **Ctrl+F**, **Ctrl+H**, and **F3** return to split so the search has a source to act on.
 
+### Markdown reference in new files
+
+- A new Markdown file starts with a **reference page**: every kind of Markdown the preview draws, written out so that the source and the preview can be read side by side. It covers text styles, headings, lists and tasks, links, quotes and notices, code, tables, pictures, an SVG drawing, and lines. Keep what is useful and delete the rest.
+- The page counts as unchanged, so the tab closes without a question until something is typed into it.
+- Its two pictures are kept in the page itself, at the very end of the source, so they show without a network or a saved file.
+- **Markdown reference in new files** (Settings, on by default) turns it off, and a new Markdown file is empty again. Text and JSON files always start empty.
+
 ### Formatting from the selection popup
 
 - In a Markdown tab, the popup over a selection or at the caret has two rows of formatting above select all, cut, copy, and paste. Other tabs keep the plain popup.
@@ -33,6 +40,8 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 ### Images in the preview
 
 - Images load from the web (`https`), from the document itself (`data:` links), and from files on the device, as PNG, JPEG, GIF (first frame), WebP, or SVG. They are sized as a web page sizes them, one image pixel to one dp, and never wider than the text. An image that cannot be shown leaves a small struck-through frame.
+- **Pictures kept in the document** can be as large as they need to be, written out in the image's round brackets or named there and given on a line of their own, as `[name]: data:image/png;base64,...`. That second way keeps the long line out of the text, at the end of the file for instance.
+- A picture written as code, such as `` `![chart](chart.png)` ``, is an example of one: it is shown as written, and no longer makes the preview ask for access to files.
 - Web images are fetched from their servers when the preview shows them, which tells those servers the file was opened.
 - **Images beside the file**, such as `![chart](images/chart.png)`, need the app to read files other than the one that was opened. The first time a Markdown file refers to one, the preview asks for access to the files on the device; **Allow access** opens Android's page for it (a permission dialog on Android 10 and earlier), and **Not now** leaves a one-line reminder with the same button. The access is used only to show these images. Paths are read relative to the file's folder; `../`, absolute paths, and `file:` links work too.
 - The app has to know which folder a file is in, and only some ways of opening a file say so: the **Open** button browsing internal storage or a memory card does, as do most file managers' "Open with". Files from Recent, cloud storage, or another app's share usually do not, and neither does a tab that was never saved; the preview then says that images beside the file cannot be shown.
@@ -47,13 +56,14 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ### Settings in groups, with resets
 
-- Settings are grouped by subject: **Editor**, **Interface**, **Markdown preview**, and **Updates**.
+- Settings are grouped by subject: **Editor**, **Interface**, **Markdown**, and **Updates**.
 - **Reset arrows:** every setting has a reset arrow at the end of its row. It is always there, and greyed while the setting is at its default, so a glance down the right edge shows which settings were changed. A long press, or a mouse's hover, says what the default is before you tap.
 - **Group resets:** the arrow at the right end of a group's heading puts back every setting of that group that was changed, and is greyed while there is none.
 
 ### New files and the selection popup
 
 - **`+` starts a text file.** A tap on `+` opens `untitled.txt`, as does the first launch and closing the last tab. Hold `+` to choose **New JSON file**, **New Markdown file**, or **New text file**. The name's ending decides the rest: `.json` gets highlighting and indent guides, `.md` the preview.
+- **Right click:** with a mouse, a right click on a tab or on `+` opens the menu that holding it does.
 - **Cut, copy, paste:** the popup over a selection lists its buttons in that order, after select all.
 
 ### Bars and app icon

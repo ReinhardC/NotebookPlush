@@ -78,6 +78,7 @@ class MainActivity : ComponentActivity() {
     private var wordWrap by mutableStateOf(false)
     private var showRedo by mutableStateOf(false)
     private var showLogo by mutableStateOf(true)
+    private var markdownReference by mutableStateOf(SettingDefaults.MarkdownReference)
     private var previewFitWidth by mutableStateOf(false)
     private var previewBlackOnWhite by mutableStateOf(false)
     private var barOpacity by mutableStateOf(DefaultBarOpacity)
@@ -156,6 +157,7 @@ class MainActivity : ComponentActivity() {
         wordWrap = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("wrap", SettingDefaults.WordWrap)
         showRedo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showRedo", SettingDefaults.ShowRedo)
         showLogo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showLogo", SettingDefaults.ShowLogo)
+        markdownReference = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("markdownReference", SettingDefaults.MarkdownReference)
         previewFitWidth = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("previewFitWidth", SettingDefaults.PreviewFitWidth)
         previewBlackOnWhite = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("previewBlackOnWhite", SettingDefaults.PreviewBlackOnWhite)
         barOpacity = usableOpacity(getSharedPreferences("notebook", MODE_PRIVATE).getFloat("barOpacity", SettingDefaults.BarOpacity))
@@ -207,6 +209,7 @@ class MainActivity : ComponentActivity() {
                 onWrapChanged = { setWordWrap(it) },
                 showRedo = showRedo, onShowRedoChanged = { setShowRedo(it) },
                 showLogo = showLogo, onShowLogoChanged = { setShowLogo(it) },
+                markdownReference = markdownReference, onMarkdownReferenceChanged = { setMarkdownReference(it) },
                 previewFitWidth = previewFitWidth, onPreviewFitWidthChanged = { setPreviewFitWidth(it) },
                 previewBlackOnWhite = previewBlackOnWhite, onPreviewBlackOnWhiteChanged = { setPreviewBlackOnWhite(it) },
                 barOpacity = barOpacity, onBarOpacityChanged = { setBarOpacity(it) },
@@ -465,6 +468,11 @@ class MainActivity : ComponentActivity() {
         tabSize = size.coerceIn(1, 8)
         getSharedPreferences("notebook", MODE_PRIVATE).edit().putInt("tabSize", tabSize).apply()
         editors.values.forEach { applyDisplaySettings(it) }
+    }
+
+    internal fun setMarkdownReference(enabled: Boolean) {
+        markdownReference = enabled
+        getSharedPreferences("notebook", MODE_PRIVATE).edit().putBoolean("markdownReference", enabled).apply()
     }
 
     internal fun setShowLogo(enabled: Boolean) {
@@ -726,12 +734,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** A new empty tab of [kind]: its name's ending picks the highlighting, and for Markdown the preview. */
+    /**
+     * A new tab of [kind]: its name's ending picks the highlighting, and for Markdown the preview.
+     * It is empty, except that a Markdown file starts with the page of examples while Settings
+     * says so. That page counts as saved, so closing the tab unread asks nothing.
+     */
     internal fun newDocument(kind: NewFile = NewFile.Text) {
         captureEditors()
-        change(workspace.add(Document(workspace.nextId(), kind.fileName)))
+        val text = if (kind == NewFile.Markdown && markdownReference) markdownReferenceText() else ""
+        change(workspace.add(Document(workspace.nextId(), kind.fileName, text, savedText = text)))
         refreshEditorState()
     }
+
+    /** The page of Markdown examples shipped with the app; empty if it cannot be read, which leaves the new file empty. */
+    private fun markdownReferenceText(): String =
+        runCatching { assets.open("markdown/reference.md").bufferedReader(Charsets.UTF_8).use { it.readText() } }.getOrDefault("")
 
     internal fun selectDocument(id: Long) {
         captureEditors()

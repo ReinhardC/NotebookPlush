@@ -95,6 +95,8 @@ import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
@@ -215,6 +217,9 @@ fun App(
     /** Whether the Markdown preview is black text on a white page instead of the app's own colors. */
     previewBlackOnWhite: Boolean,
     onPreviewBlackOnWhiteChanged: (Boolean) -> Unit,
+    /** Whether a new Markdown file starts with the page of examples instead of empty. */
+    markdownReference: Boolean,
+    onMarkdownReferenceChanged: (Boolean) -> Unit,
     /** How solid the file bar and the toolbar are over the text beneath them, 0 to 1. */
     barOpacity: Float,
     onBarOpacityChanged: (Float) -> Unit,
@@ -301,6 +306,7 @@ fun App(
                     tabSize, onTabSizeChanged, automaticUpdates, onAutomaticUpdatesChanged,
                     updateCheckReady, onCheckUpdates, previewFitWidth, onPreviewFitWidthChanged,
                     previewBlackOnWhite, onPreviewBlackOnWhiteChanged,
+                    markdownReference, onMarkdownReferenceChanged,
                     barOpacity, onBarOpacityChanged, showLogo, onShowLogoChanged)
                 else EditorWithPreview(preview, workspace.active.id, workspace.active.text,
                     if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, previewFitWidth, previewBlackOnWhite,
@@ -719,7 +725,30 @@ private fun FileBar(
     }
 }
 
-/** A tap starts a plain text file; a long press offers the kinds there are. */
+/**
+ * A mouse's right button for what touch does with a long press: opening a menu. It has to come
+ * before the clickable it goes with, and takes the whole click from it, so that asking for a
+ * tab's menu does not also select the tab. A long press with the mouse still works as well.
+ */
+@Composable
+private fun Modifier.onRightClick(onRightClick: () -> Unit): Modifier {
+    val clicked by rememberUpdatedState(onRightClick)
+    return pointerInput(Unit) {
+        awaitEachGesture {
+            val press = awaitPointerEvent(PointerEventPass.Initial)
+            if (press.type == PointerEventType.Press && press.buttons.isSecondaryPressed) {
+                press.changes.forEach { it.consume() }
+                clicked()
+                do {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    event.changes.forEach { it.consume() }
+                } while (event.changes.any { it.pressed })
+            }
+        }
+    }
+}
+
+/** A tap starts a plain text file; a long press, or a right click, offers the kinds there are. */
 @Composable
 private fun NewFileTab(onNew: (NewFile) -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colors
@@ -728,6 +757,7 @@ private fun NewFileTab(onNew: (NewFile) -> Unit, modifier: Modifier) {
     Box(modifier) {
         Box(Modifier.width(40.dp).height(46.dp).shadow(2.dp, shape)
             .background(tabFace(active = false), shape).clip(shape)
+            .onRightClick { menu = true }
             .combinedClickable(role = Role.Button, onClick = { onNew(NewFile.Text) },
                 onLongClick = { menu = true }, onLongClickLabel = "Choose the kind of file")
             .semantics { contentDescription = "New file" }, contentAlignment = Alignment.Center) {
@@ -758,7 +788,8 @@ private fun FileTab(name: String, modified: Boolean, icon: ImageVector, active: 
     val face = tabFace(active)
     Box(modifier) {
         Row(Modifier.height(46.dp).widthIn(min = 88.dp, max = 168.dp).shadow(if (active) 6.dp else 2.dp, shape)
-            .background(face, shape).clip(shape).combinedClickable(role = Role.Tab, onClick = onClick,
+            .background(face, shape).clip(shape).onRightClick { menu = true }
+            .combinedClickable(role = Role.Tab, onClick = onClick,
                 onLongClick = { menu = true }, onLongClickLabel = "Tab options")
             .semantics { selected = active; contentDescription = if (icon == EditorIcons.Settings) "Settings tab" else "File tab: $name" }
             .drawBehind {
@@ -1082,6 +1113,7 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     updateCheckReady: Boolean, onCheckUpdates: () -> Unit,
     previewFitWidth: Boolean, onPreviewFitWidthChanged: (Boolean) -> Unit,
     previewBlackOnWhite: Boolean, onPreviewBlackOnWhiteChanged: (Boolean) -> Unit,
+    markdownReference: Boolean, onMarkdownReferenceChanged: (Boolean) -> Unit,
     barOpacity: Float, onBarOpacityChanged: (Float) -> Unit,
     showLogo: Boolean, onShowLogoChanged: (Boolean) -> Unit) {
     val wrap = resetTo(wordWrap, SettingDefaults.WordWrap, onWordWrapChanged)
@@ -1094,6 +1126,7 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     val logo = resetTo(showLogo, SettingDefaults.ShowLogo, onShowLogoChanged)
     val fit = resetTo(previewFitWidth, SettingDefaults.PreviewFitWidth, onPreviewFitWidthChanged)
     val paper = resetTo(previewBlackOnWhite, SettingDefaults.PreviewBlackOnWhite, onPreviewBlackOnWhiteChanged)
+    val reference = resetTo(markdownReference, SettingDefaults.MarkdownReference, onMarkdownReferenceChanged)
     val checks = resetTo(automaticUpdates, SettingDefaults.AutomaticUpdates, onAutomaticUpdatesChanged)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
         .padding(start = 24.dp, end = 24.dp, top = PageInset, bottom = PageInset),
@@ -1108,7 +1141,9 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
         SettingToggle("Full screen", "Hide system bars; swipe from an edge to show them briefly", fullScreen, onFullScreenChanged, full)
         BarOpacitySetting(barOpacity, onBarOpacityChanged, bars)
         SettingToggle("Show app icon", "The plush notebook beside the tabs", showLogo, onShowLogoChanged, logo)
-        SettingsGroup("Markdown preview", listOf(fit, paper))
+        SettingsGroup("Markdown", listOf(reference, fit, paper))
+        SettingToggle("Markdown reference in new files", "A new Markdown file starts with examples of what Markdown can do",
+            markdownReference, onMarkdownReferenceChanged, reference)
         SettingToggle("Fit preview to width", "Markdown preview fills a wide window instead of a centered column",
             previewFitWidth, onPreviewFitWidthChanged, fit)
         SettingToggle("Black on white preview", "Markdown preview as black text on a white page, in dark mode too",

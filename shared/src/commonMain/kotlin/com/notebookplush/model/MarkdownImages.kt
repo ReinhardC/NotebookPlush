@@ -88,8 +88,8 @@ private fun percentDecode(text: String): ByteArray {
 
 /**
  * Whether a Markdown document shows pictures from files on the device, which the preview can
- * only load with access to them. Reads the image syntax line by line and skips fenced code, so
- * it can run on every edit; an image written across several lines is not noticed.
+ * only load with access to them. Reads the image syntax line by line and skips code, fenced or
+ * within a line, so it can run on every edit; an image written across several lines is not noticed.
  */
 fun hasLocalImages(markdown: String): Boolean {
     if ("![" !in markdown) return false
@@ -97,24 +97,120 @@ fun hasLocalImages(markdown: String): Boolean {
     val references = ArrayList<String>()
     var fence: String? = null
     for (line in markdown.lineSequence()) {
-        val start = line.trimStart()
-        val marker = start.takeWhile { it == '`' }.ifEmpty { start.takeWhile { it == '~' } }
-        if (fence != null) {
-            if (marker.length >= fence.length && marker[0] == fence[0] && start.drop(marker.length).isBlank()) fence = null
-            continue
-        }
-        if (marker.length >= 3) { fence = marker; continue }
+        val inCode = fence != null
+        fence = fenceAfter(fence, line)
+        if (inCode || fence != null) continue
         Definition.find(line)?.let { definitions[it.groupValues[1].trim().lowercase()] = it.groupValues[2] }
         if ("![" !in line) continue
-        for (image in InlineImage.findAll(line)) if (isLocalLink(image.groupValues[1].removeSurrounding("<", ">"))) return true
-        for (image in ReferenceImage.findAll(line)) references += image.groupValues[2].ifBlank { image.groupValues[1] }
+        // An image written as code is an example of one, and loads nothing.
+        val shown = if ('`' in line) CodeSpan.replace(line, " ") else line
+        for (image in InlineImage.findAll(shown)) if (isLocalLink(image.groupValues[1].removeSurrounding("<", ">"))) return true
+        for (image in ReferenceImage.findAll(shown)) references += image.groupValues[2].ifBlank { image.groupValues[1] }
     }
     return references.any { label -> definitions[label.trim().lowercase()]?.let { isLocalLink(it.removeSurrounding("<", ">")) } == true }
 }
 
 private val InlineImage = Regex("""!\[[^\]]*]\(\s*(<[^>]*>|[^)\s]+)""")
 private val ReferenceImage = Regex("""!\[([^\]]*)](?:\[([^\]]*)])?(?!\()""")
+private val CodeSpan = Regex("""(`+)(?!`).*?(?<!`)\1(?!`)""")
 private val Definition = Regex("""^ {0,3}\[([^\]]+)]:\s*(<[^>]*>|\S+)""")
+
+/**
+ * A Markdown document as the preview's parser can read it. The parser takes a link definition,
+ * `[label]: destination`, only while the destination is under a thousand characters, and shows
+ * a longer one as text; a picture kept in the document as a `data:` link is far longer. Such
+ * lines are blanked out in [text], a space for each character so that every position stays
+ * where it was, and their destinations are kept in [definitions] under their [definitionKey].
+ */
+class ParsableMarkdown(val text: String, val definitions: Map<String, String>)
+
+/** Takes the link definitions too long for the parser out of [markdown]. Fenced code is left alone. */
+fun liftLongDefinitions(markdown: String): ParsableMarkdown {
+    if (!hasLineLongerThan(markdown, LongestParsedDestination)) return ParsableMarkdown(markdown, emptyMap())
+    val definitions = HashMap<String, String>()
+    val text = StringBuilder(markdown.length)
+    var fence: String? = null
+    var start = 0
+    while (start <= markdown.length) {
+        val end = markdown.indexOf('\n', start).let { if (it < 0) markdown.length else it }
+        val long = end - start > LongestParsedDestination
+        // A fence marker is short, so a long line never opens or closes code.
+        if (!long) fence = fenceAfter(fence, markdown.substring(start, end))
+        val definition = if (long && fence == null) longDefinition(markdown, start, end) else null
+        if (definition != null) {
+            // The first definition of a label is the one that counts.
+            if (definition.first !in definitions) definitions[definition.first] = definition.second
+            repeat(end - start) { text.append(' ') }
+        } else text.append(markdown, start, end)
+        if (end < markdown.length) text.append('\n')
+        start = end + 1
+    }
+    return if (definitions.isEmpty()) ParsableMarkdown(markdown, emptyMap()) else ParsableMarkdown(text.toString(), definitions)
+}
+
+/** How a link label is looked up: without its brackets, and with case and the run of its spaces ignored. */
+fun definitionKey(label: String): String =
+    label.trim().removeSurrounding("[", "]").trim().lowercase().replace(Spaces, " ")
+
+/** The destinations the parser reads end here; the margin keeps clear of how it counts. */
+private const val LongestParsedDestination = 900
+
+private val Spaces = Regex("""\s+""")
+private val DefinitionTitle = Regex(""""[^"]*"|'[^']*'|\([^)]*\)""")
+
+private fun hasLineLongerThan(text: String, length: Int): Boolean {
+    var start = 0
+    while (text.length - start > length) {
+        val end = text.indexOf('\n', start)
+        if (end < 0 || end - start > length) return true
+        start = end + 1
+    }
+    return false
+}
+
+/** The fence that code is in after [line], given the one it was in before; null outside code. */
+private fun fenceAfter(fence: String?, line: String): String? {
+    val start = line.trimStart()
+    val marker = start.takeWhile { it == '`' }.ifEmpty { start.takeWhile { it == '~' } }
+    return when {
+        fence == null -> marker.takeIf { it.length >= 3 }
+        marker.length >= fence.length && marker[0] == fence[0] && start.drop(marker.length).isBlank() -> null
+        else -> fence
+    }
+}
+
+/**
+ * The key and destination of the link definition on the line from [start] to [end], when it is
+ * one and its destination is too long for the parser. Read by hand: the line may be a hundred
+ * thousand characters long.
+ */
+private fun longDefinition(text: String, start: Int, end: Int): Pair<String, String>? {
+    var open = start
+    while (open < end && text[open] == ' ') open++
+    if (open - start > 3 || open >= end || text[open] != '[') return null
+    val close = text.indexOf(']', open + 1)
+    if (close < 0 || close + 1 >= end || text[close + 1] != ':') return null
+    val label = text.substring(open + 1, close)
+    if (label.isBlank() || '[' in label) return null
+    var from = close + 2
+    while (from < end && text[from].isWhitespace()) from++
+    if (from >= end) return null
+    val destination: String
+    var after: Int
+    if (text[from] == '<') {
+        after = text.indexOf('>', from + 1)
+        if (after < 0 || after >= end) return null
+        destination = text.substring(from + 1, after++)
+    } else {
+        after = from
+        while (after < end && !text[after].isWhitespace()) after++
+        destination = text.substring(from, after)
+    }
+    if (destination.length <= LongestParsedDestination) return null
+    val title = text.substring(after, end).trim()
+    if (title.isNotEmpty() && !DefinitionTitle.matches(title)) return null
+    return definitionKey(label) to destination
+}
 
 /** Whether the preview may read the pictures stored beside the open document. */
 enum class ImageAccess {
