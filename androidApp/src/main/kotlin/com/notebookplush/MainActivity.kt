@@ -34,11 +34,14 @@ import com.notebookplush.model.ImageAccess
 import com.notebookplush.model.LocalImages
 import com.notebookplush.model.NewFile
 import com.notebookplush.model.PreviewMode
+import com.notebookplush.model.RecentFile
 import com.notebookplush.model.SettingDefaults
 import com.notebookplush.model.TextEncoding
 import com.notebookplush.model.ToolbarButton
 import com.notebookplush.model.Workspace
 import com.notebookplush.model.decodeToolbarButtons
+import com.notebookplush.model.forgetRecent
+import com.notebookplush.model.recordRecent
 import com.notebookplush.model.encodeToolbarButtons
 import com.notebookplush.model.usableOpacity
 import com.notebookplush.model.isMarkdownFile
@@ -47,6 +50,7 @@ import com.notebookplush.model.textChange
 import com.notebookplush.storage.DocumentFolder
 import com.notebookplush.storage.FileNow
 import com.notebookplush.storage.OutsideChange
+import com.notebookplush.storage.RecentFilesCodec
 import com.notebookplush.storage.TextCodec
 import com.notebookplush.storage.WorkspaceSession
 import com.notebookplush.storage.checkFile
@@ -94,6 +98,8 @@ class MainActivity : ComponentActivity() {
     private var canRedo by mutableStateOf(false)
     private var wordWrap by mutableStateOf(false)
     private var toolbarButtons by mutableStateOf(SettingDefaults.ToolbarButtons)
+    /** Opened or saved, newest first. */
+    private var recentFiles by mutableStateOf(emptyList<RecentFile>())
     private var showLogo by mutableStateOf(true)
     private var markdownReference by mutableStateOf(SettingDefaults.MarkdownReference)
     private var previewFitWidth by mutableStateOf(false)
@@ -200,6 +206,7 @@ class MainActivity : ComponentActivity() {
             matchCase = prefs.getBoolean("matchCase", false)
             wholeWord = prefs.getBoolean("wholeWord", false)
             findHistory = SearchHistory.decode(prefs.getString("findHistory", null))
+            recentFiles = RecentFilesCodec.decode(prefs.getString("recentFiles", null))
             replaceHistory = SearchHistory.decode(prefs.getString("replaceHistory", null))
             searchDraft = prefs.getString("searchDraft", "").orEmpty()
             replaceDraft = prefs.getString("replaceDraft", "").orEmpty()
@@ -245,6 +252,9 @@ class MainActivity : ComponentActivity() {
                 barOpacity = barOpacity, onBarOpacityChanged = { setBarOpacity(it) },
                 previewSplit = previewSplit, onPreviewSplitChanged = { setPreviewSplit(it) },
                 onOpen = { openFile.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+                recentFiles = recentFiles,
+                onOpenRecent = { readDocument(Uri.parse(it.uri)) },
+                onForgetRecent = { file -> changeRecentFiles(forgetRecent(recentFiles, file.uri)) },
                 onSave = { saveDocument() },
                 onSaveAs = { saveDocumentAs() },
                 onNew = { newDocument(it) }, onSelect = { selectDocument(it); askAboutChange(it) },
@@ -677,6 +687,13 @@ class MainActivity : ComponentActivity() {
         saveHistories()
     }
 
+    private fun changeRecentFiles(recent: List<RecentFile>) {
+        recentFiles = recent
+        getSharedPreferences("notebook", MODE_PRIVATE).edit().putString("recentFiles", RecentFilesCodec.encode(recent)).apply()
+    }
+
+    private fun rememberRecent(uri: Uri, name: String) = changeRecentFiles(recordRecent(recentFiles, RecentFile(uri.toString(), name)))
+
     private fun saveHistories() {
         getSharedPreferences("notebook", MODE_PRIVATE).edit()
             .putString("findHistory", SearchHistory.encode(findHistory))
@@ -896,6 +913,7 @@ class MainActivity : ComponentActivity() {
         val existing = workspace.documents.firstOrNull { it.sourceUri == uri.toString() }
         if (existing != null) {
             selectDocument(existing.id)
+            rememberRecent(uri, existing.name)
             onComplete()
             return
         }
@@ -919,6 +937,7 @@ class MainActivity : ComponentActivity() {
                 if (!isDestroyed) {
                     result.fold(
                         onSuccess = { loaded ->
+                            rememberRecent(uri, loaded.name)
                             captureEditors()
                             val existing = workspace.documents.firstOrNull { it.sourceUri == uri.toString() }
                             if (existing != null) selectDocument(existing.id)
@@ -1138,6 +1157,7 @@ class MainActivity : ComponentActivity() {
             runOnUiThread {
                 if (!isDestroyed) {
                     result.onSuccess { name ->
+                        rememberRecent(uri, name)
                         change(workspace.update(exported.id) {
                             it.copy(name = name, sourceUri = uri.toString(), savedText = exported.text, savedEncoding = exported.encoding)
                         })

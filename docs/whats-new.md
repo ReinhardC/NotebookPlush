@@ -12,6 +12,12 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 - **Word wrap, indent guides, and show whitespace** can be switched from the toolbar or the menu. Their buttons are in the accent color while they are on, and their rows in Settings have the same symbols.
 - In a window too narrow for all the chosen buttons, some of them move to the menu until there is room again, text encoding first. Where the bar has no room for the save status, the menu shows it.
 
+### Recent files
+
+- **Hold Open**, or right-click it with a mouse, for the last 10 files that were opened or saved, newest first, each with the icon of its kind. Tap one to open it again; one that is already open has its tab selected. The eraser at the end of a row forgets the file, as in the search history. This works the same while Open is in the **⋮** menu.
+- A file that can no longer be read, because it was moved, deleted, or its access was taken back, says so when tapped, and stays in the list until erased.
+- **Right click:** on any toolbar button, and on the items of the **⋮** menu, a right click now does what holding does: Save as on Save, replace on Search, redo on Undo.
+
 ### Files changed by other apps
 
 - The app looks for changes that other apps made to the open files when you return to it, when you turn to its window from another one beside it, when you select a tab, and before it saves. It compares the contents, so it does not depend on file dates.

@@ -75,12 +75,14 @@ import com.notebookplush.model.LocalImages
 import com.notebookplush.model.SourcePane
 import com.notebookplush.model.NewFile
 import com.notebookplush.model.PreviewMode
+import com.notebookplush.model.RecentFile
 import com.notebookplush.model.SettingDefaults
 import com.notebookplush.model.SettingReset
 import com.notebookplush.model.TextEncoding
 import com.notebookplush.model.ToolbarButton
 import com.notebookplush.model.Workspace
 import com.notebookplush.model.draggedPast
+import com.notebookplush.model.isMarkdownFile
 import com.notebookplush.model.draggedShare
 import com.notebookplush.model.fittingButtons
 import com.notebookplush.model.lineNumber
@@ -196,6 +198,10 @@ fun App(
     /** Re-reads a tab from its source file in another encoding, discarding unsaved changes. */
     onReloadAs: (Long, TextEncoding) -> Unit,
     onOpen: () -> Unit,
+    /** Files opened or saved before, newest first, for a long press on Open. */
+    recentFiles: List<RecentFile>,
+    onOpenRecent: (RecentFile) -> Unit,
+    onForgetRecent: (RecentFile) -> Unit,
     onSave: () -> Unit,
     onSaveAs: () -> Unit,
     /** The + tab: plain text on a tap, the kind chosen from its long-press menu otherwise. */
@@ -437,10 +443,18 @@ fun App(
                         Tool(EditorIcons.Next, "Next match", { onSearchNext(true) }, !searchQuery.isNullOrEmpty())
                     }
                     val redoHidden = ToolbarButton.Redo !in leading
+                    var recentOpen by remember { mutableStateOf(false) }
+                    // Over the Open button, or over the overflow button while Open is in its menu.
+                    val recentMenu = @Composable {
+                        RecentFilesMenu(recentOpen, recentFiles, onDismiss = { recentOpen = false },
+                            onOpen = { recentOpen = false; showingSettings = false; onOpenRecent(it) }, onForget = onForgetRecent)
+                    }
                     // Each button once, for the bar and the menu alike.
                     val tool = { button: ToolbarButton ->
                         when (button) {
-                            ToolbarButton.Open -> ToolAction(button.icon, "Open file", { showingSettings = false; onOpen() })
+                            // Long press, or a right click, lists the files opened before.
+                            ToolbarButton.Open -> ToolAction(button.icon, "Open file", { showingSettings = false; onOpen() },
+                                onLongClick = { recentOpen = true }, onLongClickLabel = "Recent files")
                             // Tap saves over the original file; long press picks a new name or location.
                             ToolbarButton.Save -> ToolAction(button.icon, "Save", onSave, !showingSettings,
                                 onLongClick = onSaveAs, onLongClickLabel = "Save as")
@@ -498,7 +512,14 @@ fun App(
                                         Text(position, color = muted, fontSize = 11.sp)
                                         Spacer(Modifier.width(8.dp))
                                     }
-                                    leading.forEach { button -> key(button) { Tool(tool(button)) } }
+                                    leading.forEach { button ->
+                                        key(button) {
+                                            if (button == ToolbarButton.Open) Box {
+                                                Tool(tool(button))
+                                                if (button !in inMenu) recentMenu()
+                                            } else Tool(tool(button))
+                                        }
+                                    }
                                     // Markdown tabs only. Each tap moves on: source only, split, preview only.
                                     // The icon itself shows which, so it keeps the colour of the tools beside it.
                                     if (previewAvailable) Tool(when (previewMode) {
@@ -536,7 +557,9 @@ fun App(
                             ToolbarButton.entries.filterNot { it.beforeSearch }.forEach { button ->
                                 key(button) { ToolSlot(button in trailing) { Tool(tool(button)) } }
                             }
-                            ToolSlot(showOverflow) { OverflowTool(inMenu.map(tool), if (showStatus) null else saveStatus) }
+                            ToolSlot(showOverflow) { OverflowTool(inMenu.map(tool), if (showStatus) null else saveStatus) {
+                                if (ToolbarButton.Open in inMenu) recentMenu()
+                            } }
                         }
                     }
                 }
@@ -793,11 +816,7 @@ private fun FileBar(
                             }
                         }
                         FileTab(document.name, document.modified || document.id in unreachableFiles, document.id in changedFiles,
-                            when {
-                                document.name.endsWith(".json", true) -> EditorIcons.Json
-                                document.isMarkdown -> EditorIcons.Markdown
-                                else -> EditorIcons.File
-                            },
+                            fileIcon(document.name),
                             active, { onSelect(document.id) }, { onClose(document.id) }, onCloseAll,
                             { onCloseOthers(document.id) }, workspace.documents.size > 1 || settingsOpen,
                             { onRename(document.id) },
@@ -1058,10 +1077,11 @@ private fun ToolSlot(shown: Boolean, content: @Composable () -> Unit) {
  * and the save [status] when the bar has no room for it.
  */
 @Composable
-private fun OverflowTool(actions: List<ToolAction>, status: String?) {
+private fun OverflowTool(actions: List<ToolAction>, status: String?, anchored: @Composable () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         Tool(EditorIcons.More, "More tools", { open = true }, active = open)
+        anchored()
         MaterialTheme(shapes = MaterialTheme.shapes.copy(small = RoundedCornerShape(12.dp))) {
             DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.widthIn(min = 220.dp)) {
                 actions.forEach { action -> ToolMenuItem(action) { open = false } }
@@ -1082,6 +1102,7 @@ private fun ToolMenuItem(action: ToolAction, onDone: () -> Unit) {
         else -> colors.onSurface
     }
     Row(Modifier.fillMaxWidth().height(48.dp).semantics { selected = action.active }
+        .then(action.onLongClick?.let { held -> Modifier.onRightClick { onDone(); held() } } ?: Modifier)
         .combinedClickable(enabled = action.enabled, role = Role.Button, onClick = { onDone(); action.onClick() },
             onLongClick = action.onLongClick?.let { held -> { onDone(); held() } }, onLongClickLabel = action.onLongClickLabel)
         .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1099,6 +1120,8 @@ private fun ToolMenuItem(action: ToolAction, onDone: () -> Unit) {
 private fun Tool(icon: ImageVector, label: String, onClick: () -> Unit, enabled: Boolean = true, active: Boolean = false,
     dimmed: Boolean = false, onLongClick: (() -> Unit)? = null, onLongClickLabel: String? = null) {
     Box(Modifier.size(ToolWidth).semantics { selected = active }
+        // A mouse's right click does what a long press does.
+        .then(if (onLongClick != null && enabled) Modifier.onRightClick(onLongClick) else Modifier)
         .combinedClickable(enabled = enabled, role = Role.Button,
             interactionSource = null, indication = ripple(bounded = false, radius = 22.dp),
             onClick = onClick, onLongClick = onLongClick, onLongClickLabel = onLongClickLabel),
@@ -1264,6 +1287,48 @@ private fun BoxScope.HistoryMenu(expanded: Boolean, matches: List<String>, label
             }
         }
     }
+}
+
+/**
+ * The files opened or saved before, newest first, standing on the toolbar over the button that
+ * asked for them. A tap opens one again, or selects its tab if it is open; the eraser forgets it.
+ */
+@Composable
+private fun RecentFilesMenu(expanded: Boolean, recent: List<RecentFile>, onDismiss: () -> Unit,
+    onOpen: (RecentFile) -> Unit, onForget: (RecentFile) -> Unit) {
+    if (!expanded) return
+    val colors = MaterialTheme.colors
+    val gap = with(LocalDensity.current) { (ToolbarHeight - ToolWidth).roundToPx() / 2 + 4.dp.roundToPx() }
+    Popup(remember(gap) { StandOnEdgeAbove(gap) }, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
+        Surface(shape = RoundedCornerShape(12.dp), elevation = 8.dp,
+            color = lerp(colors.surface, Color.White, if (colors.isLight) 0f else .04f).copy(alpha = .94f)) {
+            Column(Modifier.widthIn(min = 220.dp, max = 420.dp).width(IntrinsicSize.Max)
+                .verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+                if (recent.isEmpty()) Text("No recent files yet", Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    color = colors.onSurface.copy(alpha = .6f), fontSize = 14.sp)
+                recent.forEach { file ->
+                    key(file.uri) {
+                        Row(Modifier.fillMaxWidth().height(HistoryMenuRowHeight).clickable { onOpen(file) }
+                            .padding(start = 16.dp, end = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(fileIcon(file.name), null, Modifier.size(16.dp), tint = colors.onSurface.copy(alpha = .6f))
+                            Spacer(Modifier.width(10.dp))
+                            Text(file.name, Modifier.weight(1f), color = colors.onSurface, maxLines = 1,
+                                overflow = TextOverflow.Ellipsis, fontSize = 14.sp)
+                            Spacer(Modifier.width(8.dp))
+                            EraserButton("Remove ${file.name} from recent files", { onForget(file) }, height = HistoryMenuRowHeight)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** A file's icon by the ending of its name, as on its tab. */
+private fun fileIcon(name: String): ImageVector = when {
+    name.endsWith(".json", true) -> EditorIcons.Json
+    isMarkdownFile(name) -> EditorIcons.Markdown
+    else -> EditorIcons.File
 }
 
 /** Bottom edge [gap] above the anchor's top; left-aligned with it, or right-aligned when that runs off screen. */
