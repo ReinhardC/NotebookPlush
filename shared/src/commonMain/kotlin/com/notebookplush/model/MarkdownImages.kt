@@ -10,6 +10,8 @@ sealed interface ImageLink {
     class Embedded(val bytes: ByteArray) : ImageLink
     /** A file on the device: [path] is absolute, or relative to the document's folder. */
     data class Local(val path: String) : ImageLink
+    /** Held by an app on the device, the gallery for one, under a `content:` address. */
+    data class Content(val uri: String) : ImageLink
     /** Nothing the preview can load. */
     data object Unsupported : ImageLink
 }
@@ -20,6 +22,7 @@ fun parseImageLink(link: String): ImageLink {
     return when (schemeOf(trimmed)) {
         "http", "https" -> ImageLink.Web(trimmed)
         "data" -> decodeDataLink(trimmed)?.let(ImageLink::Embedded) ?: ImageLink.Unsupported
+        "content" -> ImageLink.Content(trimmed)
         "file" -> {
             val rest = trimmed.substring(5)
             // file:///path and file://host/path both drop the host; file:/path has none.
@@ -46,10 +49,18 @@ private fun schemeOf(link: String): String? {
     return link.substring(0, colon).lowercase()
 }
 
-private fun isLocalLink(link: String): Boolean = when (schemeOf(link.trim())) {
-    null -> !link.trim().startsWith("//") && link.isNotBlank()
-    "file" -> true
-    else -> false
+/** Where on the device a link as the document writes it points, if it points there at all. */
+private fun devicePicture(written: String): DevicePictures {
+    val link = written.trim().removeSurrounding("<", ">").trim()
+    return when (schemeOf(link)) {
+        null -> when {
+            link.isBlank() || link.startsWith("//") -> DevicePictures.None
+            link.startsWith("/") -> DevicePictures.Elsewhere
+            else -> DevicePictures.Beside
+        }
+        "file", "content" -> DevicePictures.Elsewhere
+        else -> DevicePictures.None
+    }
 }
 
 /** The bytes of a `data:[type][;base64],content` link, or null when it does not decode. */
@@ -86,15 +97,26 @@ private fun percentDecode(text: String): ByteArray {
     return out.toByteArray()
 }
 
+/** What the pictures a document takes from the device ask of the app before the preview can show them. */
+enum class DevicePictures {
+    /** It takes none from the device. */
+    None,
+    /** Each says where it is in full, as a path from the root or a `content:` address: the app needs access to files. */
+    Elsewhere,
+    /** Some are found from the document's own folder, which the app has to know as well. */
+    Beside,
+}
+
 /**
- * Whether a Markdown document shows pictures from files on the device, which the preview can
- * only load with access to them. Reads the image syntax line by line and skips code, fenced or
- * within a line, so it can run on every edit; an image written across several lines is not noticed.
+ * The pictures a Markdown document takes from the device, which the preview can only load with
+ * access to them. Reads the image syntax line by line and skips code, fenced or within a line,
+ * so it can run on every edit; an image written across several lines is not noticed.
  */
-fun hasLocalImages(markdown: String): Boolean {
-    if ("![" !in markdown) return false
+fun devicePictures(markdown: String): DevicePictures {
+    if ("![" !in markdown) return DevicePictures.None
     val definitions = HashMap<String, String>()
     val references = ArrayList<String>()
+    var found = DevicePictures.None
     var fence: String? = null
     for (line in markdown.lineSequence()) {
         val inCode = fence != null
@@ -104,11 +126,16 @@ fun hasLocalImages(markdown: String): Boolean {
         if ("![" !in line) continue
         // An image written as code is an example of one, and loads nothing.
         val shown = if ('`' in line) CodeSpan.replace(line, " ") else line
-        for (image in InlineImage.findAll(shown)) if (isLocalLink(image.groupValues[1].removeSurrounding("<", ">"))) return true
+        for (image in InlineImage.findAll(shown)) found = maxOf(found, devicePicture(image.groupValues[1]))
+        if (found == DevicePictures.Beside) return found
         for (image in ReferenceImage.findAll(shown)) references += image.groupValues[2].ifBlank { image.groupValues[1] }
     }
-    return references.any { label -> definitions[label.trim().lowercase()]?.let { isLocalLink(it.removeSurrounding("<", ">")) } == true }
+    for (label in references) definitions[label.trim().lowercase()]?.let { found = maxOf(found, devicePicture(it)) }
+    return found
 }
+
+/** Whether a Markdown document shows pictures from the device at all. */
+fun hasLocalImages(markdown: String): Boolean = devicePictures(markdown) != DevicePictures.None
 
 private val InlineImage = Regex("""!\[[^\]]*]\(\s*(<[^>]*>|[^)\s]+)""")
 private val ReferenceImage = Regex("""!\[([^\]]*)](?:\[([^\]]*)])?(?!\()""")
@@ -225,13 +252,21 @@ enum class ImageAccess {
 }
 
 /**
- * The preview's way to pictures on the device. [file] turns a path as the document writes it
- * into something the image loader reads, or null when there is no such readable file. A new
+ * The preview's way to pictures on the device. [access] is for those beside the document and
+ * [elsewhere] for those addressed in full. [file] turns a path as the document writes it into
+ * something the image loader reads, or null when there is no such readable file. A new
  * instance means the answers may have changed, and the preview loads its pictures again.
  */
-class LocalImages(val access: ImageAccess, val file: (path: String) -> Any?) {
+class LocalImages(val access: ImageAccess, val elsewhere: ImageAccess, val file: (path: String) -> Any?) {
+    /** What stands between the preview and pictures of the kind [wanted], or null when nothing does. */
+    fun missing(wanted: DevicePictures): ImageAccess? = when (wanted) {
+        DevicePictures.None -> null
+        DevicePictures.Elsewhere -> elsewhere
+        DevicePictures.Beside -> access
+    }.takeIf { it != ImageAccess.Granted }
+
     companion object {
         /** No pictures from the device, and nothing to ask. */
-        val None = LocalImages(ImageAccess.Granted) { null }
+        val None = LocalImages(ImageAccess.Granted, ImageAccess.Granted) { null }
     }
 }

@@ -1,6 +1,10 @@
 package com.notebookplush
 
+import com.notebookplush.model.DevicePictures
+import com.notebookplush.model.ImageAccess
 import com.notebookplush.model.ImageLink
+import com.notebookplush.model.LocalImages
+import com.notebookplush.model.devicePictures
 import com.notebookplush.model.definitionKey
 import com.notebookplush.model.hasLocalImages
 import com.notebookplush.model.liftLongDefinitions
@@ -52,7 +56,7 @@ class MarkdownImagesTest {
     }
 
     @Test fun otherLinksAreNotLoaded() {
-        for (link in listOf("", "   ", "ftp://example.org/a.png", "content://media/1", "mailto:a@example.org", "C:\\pictures\\a.png", "#anchor", "?query")) {
+        for (link in listOf("", "   ", "ftp://example.org/a.png", "mailto:a@example.org", "C:\\pictures\\a.png", "#anchor", "?query")) {
             assertEquals(link, ImageLink.Unsupported, parseImageLink(link))
         }
     }
@@ -127,5 +131,35 @@ class MarkdownImagesTest {
         val parsable = liftLongDefinitions("[Pic]: ${long}1\n[pic]: ${long}2\n\n```\ncode\n```\n[other]: ${long}3")
         assertEquals(mapOf("pic" to "${long}1", "other" to "${long}3"), parsable.definitions)
         assertEquals(listOf(true, true, true, false, false, false, true), parsable.text.lines().map { it.isBlank() })
+    }
+
+    @Test fun picturesHeldByOtherAppsAreReadThroughThem() {
+        assertEquals(ImageLink.Content("content://media/external/file/1000016296"), parseImageLink(" content://media/external/file/1000016296 "))
+        assertEquals(ImageLink.Content("content://media/1"), parseImageLink("<content://media/1>"))
+    }
+
+    @Test fun whatDevicePicturesNeedIsToldByHowTheyAreAddressed() {
+        for ((text, needs) in listOf(
+            "![a](https://example.org/a.png) ![b](data:image/png;base64,AQID)" to DevicePictures.None,
+            "![statue](content://media/external/file/1000016296)" to DevicePictures.Elsewhere,
+            "![a](/storage/emulated/0/a.png) and ![b](file:///sdcard/b.png)" to DevicePictures.Elsewhere,
+            "![a][pic]\n\n[pic]: content://media/1" to DevicePictures.Elsewhere,
+            "![a](a.png)" to DevicePictures.Beside,
+            "![statue](content://media/1) and ![a](images/a.png)" to DevicePictures.Beside,
+            "![a](images/a.png) and ![statue](content://media/1)" to DevicePictures.Beside,
+            "![statue](content://media/1)\n\n![a][pic]\n\n[pic]: a.png" to DevicePictures.Beside,
+            "`![statue](content://media/1)`" to DevicePictures.None,
+        )) assertEquals(text, needs, devicePictures(text))
+    }
+
+    @Test fun thePreviewAsksOnlyForWhatThePicturesNeed() {
+        val untitled = LocalImages(ImageAccess.FolderUnknown, ImageAccess.Granted) { null }
+        assertEquals(null, untitled.missing(DevicePictures.None))
+        assertEquals(null, untitled.missing(DevicePictures.Elsewhere))
+        assertEquals(ImageAccess.FolderUnknown, untitled.missing(DevicePictures.Beside))
+        val unasked = LocalImages(ImageAccess.Ask, ImageAccess.Ask) { null }
+        assertEquals(ImageAccess.Ask, unasked.missing(DevicePictures.Elsewhere))
+        assertEquals(ImageAccess.Ask, unasked.missing(DevicePictures.Beside))
+        assertEquals(null, LocalImages.None.missing(DevicePictures.Beside))
     }
 }

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -42,12 +43,13 @@ import com.notebookplush.model.LocalImages
 import com.notebookplush.model.parseImageLink
 
 /**
- * Loads the preview's pictures: over https, out of `data:` links, and through [local] from the
- * device; bitmaps and SVG alike. The same instance comes back until [local] changes, so pictures
- * load once and not again on every edit. A loaded picture can be lifted out of the text by [zoom].
+ * Loads the preview's pictures: over https, out of `data:` links, through [local] from the
+ * device's files, and from the apps that hold them under `content:` addresses; bitmaps and SVG
+ * alike. The same instance comes back until [local] changes, so pictures load once and not
+ * again on every edit. A loaded picture can be lifted out of the text by [zoom].
  */
 @Composable
-internal fun rememberPreviewImages(local: LocalImages, zoom: ImageZoom): ImageTransformer {
+internal fun rememberPreviewImages(local: LocalImages, zoom: ImageZoom): PreviewImages {
     val context = LocalPlatformContext.current
     val density = LocalDensity.current.density
     val mark = MaterialTheme.colors.onSurface.copy(alpha = .45f)
@@ -59,7 +61,7 @@ internal fun rememberPreviewImages(local: LocalImages, zoom: ImageZoom): ImageTr
  * drawn 400 pixels wide is 400 dp wide on any screen, and no wider than the text column. The
  * renderer would otherwise give one image pixel one screen pixel, a third of that on a phone.
  */
-private class PreviewImages(
+internal class PreviewImages(
     private val local: LocalImages,
     private val loader: ImageLoader,
     private val density: Float,
@@ -68,6 +70,10 @@ private class PreviewImages(
 ) : ImageTransformer {
     private val pending = Mark(mark, missing = false)
     private val missing = Mark(mark, missing = true)
+    private val failed = mutableStateMapOf<String, Boolean>()
+
+    /** Whether the picture at [link] could not be loaded. Compose state: a reader is told when it changes. */
+    fun failed(link: String): Boolean = failed[link] == true
 
     @Composable
     override fun transform(link: String): ImageData {
@@ -79,6 +85,8 @@ private class PreviewImages(
                 // Bytes have no identity of their own for the memory cache to go by.
                 is ImageLink.Embedded -> builder.data(source.bytes).memoryCacheKey("embedded:${link.length}:${link.hashCode()}")
                 is ImageLink.Local -> builder.data(local.file(source.path))
+                // Read through the app that holds it, which lets us or does not.
+                is ImageLink.Content -> builder.data(source.uri)
                 ImageLink.Unsupported -> builder.data(null)
             }
             builder.build()
@@ -99,6 +107,7 @@ private class PreviewImages(
             val drawn = next.painter?.intrinsicSize?.takeIf { it.isSpecified && it.width > 0f && it.height > 0f }
             val vector = (state as? State.Success)?.result?.image is DrawnAtDensity
             loaded.value = state is State.Success
+            if (state is State.Error) failed[link] = true else if (state is State.Success) failed.remove(link)
             sharp.value = vector
             shown.value = when {
                 drawn == null -> Size.Unspecified

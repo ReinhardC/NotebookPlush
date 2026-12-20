@@ -114,7 +114,7 @@ A picture can come from three places:
 | A file beside this one | `![Chart](images/chart.png)` |
 | The document itself | `![Dot](data:image/png;base64,...)` |
 
-The two pictures above are kept in the document itself, at the very end of the source, so that they show without a network or a saved file. They are named in the text and given below, as the third link under Links is.
+The two pictures above are kept in the document itself, at the very end of the source, so that they show without a network or a saved file. They are named in the text and given below, as the third link under Links is. A picture pasted from the clipboard is written the same way.
 
 ## Lines
 

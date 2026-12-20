@@ -59,14 +59,20 @@ import com.mikepenz.markdown.model.markdownPadding
 import com.mikepenz.markdown.model.ReferenceLinkHandler
 import com.mikepenz.markdown.model.ReferenceLinkHandlerImpl
 import com.mikepenz.markdown.model.rememberMarkdownState
+import com.mikepenz.markdown.utils.MARKDOWN_TAG_IMAGE_URL
+import com.mikepenz.markdown.utils.resolveImageAlt
+import com.mikepenz.markdown.utils.resolveImageLink
+import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.text.withStyle
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes
+import com.notebookplush.model.DevicePictures
 import com.notebookplush.model.ImageAccess
 import com.notebookplush.model.LocalImages
 import com.notebookplush.model.blockAt
 import com.notebookplush.model.editedAt
 import com.notebookplush.model.definitionKey
-import com.notebookplush.model.hasLocalImages
+import com.notebookplush.model.devicePictures
 import com.notebookplush.model.liftLongDefinitions
 import com.notebookplush.model.partOfBlock
 import com.notebookplush.model.scrollToShow
@@ -115,8 +121,8 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
     val zoom = rememberImageZoom()
     LaunchedEffect(document) { zoom.dismiss() }
     val pictures = rememberPreviewImages(images, zoom)
-    val wantsLocalImages by produceState(false, text) { value = withContext(Dispatchers.Default) { hasLocalImages(text) } }
-    val notice = images.access.takeIf { wantsLocalImages && it != ImageAccess.Granted }
+    val wanted by produceState(DevicePictures.None, text) { value = withContext(Dispatchers.Default) { devicePictures(text) } }
+    val notice = images.missing(wanted)
     // Parsing runs off the main thread; the last rendering stays up until the next is ready.
     // Pictures kept in the document are in definitions longer than the parser reads; see [PreviewLinks].
     val parsable = remember(text) { liftLongDefinitions(text) }
@@ -128,6 +134,8 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
             table = { PreviewTable(it.content, it.node, it.typography.table, zoom) },
         )
     }
+    val described = SpanStyle(color = colors.onSurface.copy(alpha = .65f), fontStyle = FontStyle.Italic)
+    val annotator = remember(links, pictures, described) { previewAnnotator(links, pictures, described) }
     val body = TextStyle(color = colors.onSurface, fontSize = 15.sp, lineHeight = 22.sp)
     fun heading(size: Int) = body.copy(fontSize = size.sp, lineHeight = (size * 1.3f).sp, fontWeight = FontWeight.SemiBold)
     BoxWithConstraints(modifier.background(colors.surface).semantics { contentDescription = "Markdown preview" }
@@ -142,7 +150,7 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
         Column(Modifier.fillMaxSize()) {
             if (notice != null) {
                 Spacer(Modifier.height(topInset))
-                ImageNotice(notice, onAllowImages, onDeclineImages, Modifier.padding(horizontal = side))
+                ImageNotice(notice, wanted == DevicePictures.Beside, onAllowImages, onDeclineImages, Modifier.padding(horizontal = side))
             }
             Markdown(
                 markdownState = state,
@@ -166,7 +174,7 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
                     alertTitle = body.copy(fontWeight = FontWeight.Bold),
                     table = body.copy(fontSize = 14.sp, lineHeight = 20.sp),
                 ),
-                annotator = Underlines,
+                annotator = annotator,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 padding = markdownPadding(block = 6.dp),
                 // The default size animation would clip text to its old bounds whenever the
@@ -221,16 +229,19 @@ private fun FollowEdits(document: Long, content: String, blocks: List<ASTNode>, 
     }
 }
 
-/** Why the pictures beside the document are missing, and for [ImageAccess.Ask] and [ImageAccess.Declined] the way to get them. */
+/**
+ * Why the pictures from the device are missing, and for [ImageAccess.Ask] and [ImageAccess.Declined]
+ * the way to get them. [beside] tells pictures found from the document's folder from those addressed in full.
+ */
 @Composable
-private fun ImageNotice(state: ImageAccess, onAllow: () -> Unit, onDecline: () -> Unit, modifier: Modifier = Modifier) {
+private fun ImageNotice(state: ImageAccess, beside: Boolean, onAllow: () -> Unit, onDecline: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colors
     val words = TextStyle(color = colors.onSurface.copy(alpha = .8f), fontSize = 13.sp, lineHeight = 18.sp)
     Column(modifier.fillMaxWidth().background(colors.onSurface.copy(alpha = .06f), RoundedCornerShape(10.dp))
         .padding(start = 14.dp, end = 6.dp, top = if (state == ImageAccess.Ask) 12.dp else 2.dp, bottom = 2.dp)) {
         when (state) {
             ImageAccess.Ask -> {
-                Text("This file shows images stored beside it. To display them, NotebookPlush needs access to the files on this device.",
+                Text("This file shows images stored ${if (beside) "beside it" else "on this device"}. To display them, NotebookPlush needs access to the files on this device.",
                     Modifier.padding(end = 8.dp), style = words)
                 Row(Modifier.align(Alignment.End)) {
                     TextButton(onClick = onDecline) { Text("Not now", color = colors.onSurface.copy(alpha = .7f)) }
@@ -238,7 +249,7 @@ private fun ImageNotice(state: ImageAccess, onAllow: () -> Unit, onDecline: () -
                 }
             }
             ImageAccess.Declined -> Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Images beside this file are hidden.", Modifier.weight(1f), style = words)
+                Text(if (beside) "Images beside this file are hidden." else "Images from this device are hidden.", Modifier.weight(1f), style = words)
                 TextButton(onClick = onAllow) { Text("Allow access") }
             }
             else -> Text("Images beside this file can't be shown, because its folder isn't known. " +
@@ -269,15 +280,28 @@ private fun underlineTag(content: String, node: ASTNode): Boolean? {
 }
 
 /**
+ * What the preview adds to the renderer's reading of a line of text.
+ *
  * Underlining, which Markdown has no marks for: text between `<u>` and `</u>` is underlined, as
  * the editor's underline button writes it. The tags are paired within their paragraph first, so
  * one without its partner changes nothing. The renderer drops every other tag, as it did these.
+ *
+ * A picture that could not be loaded is followed by what its brackets say it shows, in the style
+ * [described], as a web page would show it. The renderer leaves only the mark of a missing picture.
  */
-private val Underlines = markdownAnnotator { content, child ->
+private fun previewAnnotator(links: ReferenceLinkHandler, pictures: PreviewImages, described: SpanStyle) = markdownAnnotator { content, child ->
     // Code is shown as written: the renderer would drop a tag in it too, and make a link of an address.
     if (child.parent?.type == MarkdownElementTypes.CODE_SPAN &&
         (child.type == MarkdownTokenTypes.HTML_TAG || child.type == GFMTokenTypes.GFM_AUTOLINK)) {
         append(child.getTextInNode(content))
+        return@markdownAnnotator true
+    }
+    if (child.type == MarkdownElementTypes.IMAGE) {
+        val link = child.resolveImageLink(content, links) ?: return@markdownAnnotator false
+        val shows = child.resolveImageAlt(content)?.takeIf { pictures.failed(link) } ?: return@markdownAnnotator false
+        // The mark first, written as the renderer writes a picture, then the words.
+        appendInlineContent("${MARKDOWN_TAG_IMAGE_URL}_$link", link)
+        withStyle(described) { append(" $shows") }
         return@markdownAnnotator true
     }
     val opens = underlineTag(content, child) ?: return@markdownAnnotator false

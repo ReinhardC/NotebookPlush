@@ -31,6 +31,13 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
         if (drawingNativeRows) it and WhitespaceMarkers.inv() else it
     }
 
+    /** Asked first on every paste: takes the clipboard when it holds a picture for this document, and says so. */
+    var pastePicture: (() -> Boolean)? = null
+
+    override fun pasteText() {
+        if (pastePicture?.invoke() != true) super.pasteText()
+    }
+
     private val glass = EdgeMagnifier(this)
 
     init {

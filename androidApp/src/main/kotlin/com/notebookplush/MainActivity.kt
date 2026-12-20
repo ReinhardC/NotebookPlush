@@ -45,6 +45,9 @@ import com.notebookplush.update.UpdatesDialog
 import com.notebookplush.update.UpdatesViewModel
 import com.notebookplush.ui.ImmersiveSystemBars
 import com.notebookplush.ui.MarkdownActionWindow
+import com.notebookplush.ui.clipboardPicture
+import com.notebookplush.ui.insertPicture
+import com.notebookplush.ui.readPastedPicture
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
@@ -263,6 +266,7 @@ class MainActivity : ComponentActivity() {
                                         // The selection popup, with Markdown formatting for Markdown tabs.
                                         replaceComponent(EditorTextActionWindow::class.java,
                                             MarkdownActionWindow(this).apply { markdown = document.isMarkdown })
+                                        pastePicture = { pastePicture(this, document.id) }
                                         setText(document.text)
                                         val line = document.cursorLine.coerceIn(0, text.lineCount - 1)
                                         setSelection(line, document.cursorColumn.coerceIn(0, text.getColumnCount(line)))
@@ -437,7 +441,12 @@ class MainActivity : ComponentActivity() {
             imagesDeclined -> ImageAccess.Declined
             else -> ImageAccess.Ask
         }
-        return LocalImages(access) { path ->
+        val elsewhere = when {
+            filesAccess -> ImageAccess.Granted
+            imagesDeclined -> ImageAccess.Declined
+            else -> ImageAccess.Ask
+        }
+        return LocalImages(access, elsewhere) { path ->
             (if (path.startsWith("/")) File(path) else folder?.let { File(it, path) })?.takeIf { it.isFile && it.canRead() }
         }
     }
@@ -911,6 +920,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Pastes the clipboard's picture into the Markdown document [id] shown in [editor], kept in
+     * the document itself. False when the clipboard holds no picture or the document is not
+     * Markdown, and the paste is the editor's to do.
+     */
+    private fun pastePicture(editor: CodeEditor, id: Long): Boolean {
+        if (workspace.documents.firstOrNull { it.id == id }?.isMarkdown != true) return false
+        val picture = clipboardPicture(this) ?: return false
+        fileWorker.execute {
+            val result = runCatching { readPastedPicture(this, picture) }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                result.onSuccess { link -> if (editors[id] === editor) editor.insertPicture(link) }
+                    .onFailure { Toast.makeText(this, "Could not paste the picture: ${it.localizedMessage}", Toast.LENGTH_LONG).show() }
+            }
+        }
+        return true
     }
 
     private fun writeDocument(uri: Uri, exported: Document, saveAsOnFailure: Boolean = false) {
