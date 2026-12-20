@@ -83,13 +83,11 @@ From PowerShell in this folder:
 uv run --python 3.13 python tools/test-publish-update.py
 # With a device or emulator connected:
 .\gradlew.bat :androidApp:installDebug
-# The shrunk release, to try on a device before publishing:
-.\gradlew.bat :androidApp:assembleTrial
 ```
 
 The APK is generated at `androidApp/build/outputs/apk/debug/androidApp-debug.apk`.
 
-Release builds are shrunk, which makes the download about a third of what it would otherwise be. `assembleTrial` builds that same shrunk code as `com.notebookplush.trial`, signed with the debug key, so it installs beside the real app as **NotebookPlush trial**; it does not update itself. Rules for the shrinker go in `androidApp/proguard-rules.pro`.
+Release builds are shrunk, which makes the download about a third of what it would otherwise be. Rules for the shrinker go in `androidApp/proguard-rules.pro`.
 
 Device tests install a separate `com.notebookplush.testing` app, preserving the normal app and its drafts.
 

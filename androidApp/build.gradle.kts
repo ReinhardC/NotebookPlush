@@ -58,16 +58,6 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
-        // The release as it is published, shrinking included, under a name of its own and signed
-        // with the debug key: it installs beside the real app, to try a release build on a device
-        // before it is published. It never updates itself, as only com.notebookplush does.
-        create("trial") {
-            initWith(getByName("release"))
-            applicationIdSuffix = ".trial"
-            versionNameSuffix = "-trial"
-            signingConfig = signingConfigs.getByName("debug")
-            matchingFallbacks += "release"
-        }
         create("qa") {
             initWith(getByName("debug"))
             applicationIdSuffix = ".testing"
