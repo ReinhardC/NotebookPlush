@@ -139,7 +139,7 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
 
     /** How much of the picture stays inside [view], in pixels along each axis. */
     private var keep = 0f
-    private var range = ZoomRange(1f, 2.5f, 4f)
+    private var range = ZoomRange(1f, 4f)
 
     /** Whether the picture has been let go and stayed up; until then a small pinch puts it back. */
     private var opened = false
@@ -147,6 +147,9 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
 
     /** Whether the last touch came down while the picture was moving, and so was there to stop it. */
     private var caught = false
+
+    /** Whether the picture is on its way back to the text, which no touch interrupts. */
+    private var closing = false
 
     /**
      * Makes a loaded picture in the text one that can be lifted, and leaves its place empty
@@ -217,6 +220,7 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
         corner = place.topLeft
         veil = 0f
         opened = false
+        closing = false
         lifted = source
         measure()
         return true
@@ -246,7 +250,7 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
      * last finger off there is no middle, and nothing to do.
      */
     fun pinch(centroid: Offset, pan: Offset, zoom: Float) {
-        if (lifted == null || !centroid.isSpecified) return
+        if (lifted == null || closing || !centroid.isSpecified) return
         hold()
         // One already past a limit, after the pane changed, is not brought back by a touch.
         val next = (scale * zoom).coerceIn(minOf(scale, range.rest * .5f), maxOf(scale, range.most))
@@ -257,13 +261,14 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
 
     /** A step of a one-finger drag, which stops short of taking the picture out of sight. */
     fun drag(by: Offset) {
-        if (lifted == null) return
+        if (lifted == null || closing) return
         hold()
         corner = moved(corner, corner + by, scale)
     }
 
     /** A new touch stops the picture where it is. */
     fun touch() {
+        if (closing) return
         caught = motion?.isActive == true
         hold()
     }
@@ -283,7 +288,7 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
      * otherwise stays exactly where and as large as it was let go, or coasts on at [velocity].
      */
     fun release(velocity: Offset = Offset.Zero) {
-        if (lifted == null) return
+        if (lifted == null || closing) return
         if (scale < range.closesBelow(opened)) return close()
         opened = true
         veil = veilAt(scale)
@@ -291,21 +296,14 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
         if (velocity.getDistance() > flick) motion = scope.launch { coast(velocity) }
     }
 
-    /** A double tap at [point]: in to where the picture's detail shows, or back out to all of it, about that point. */
-    fun toggle(point: Offset) {
-        if (lifted == null) return
-        val to = if (scale > range.rest * 1.05f) range.rest else range.near
-        hold()
-        opened = true
-        motion = scope.launch { glide(to, moved(corner, point - (point - corner) * (to / scale), to), 1f) }
-    }
-
     private fun covers(point: Offset) = Rect(corner, home.size * scale).contains(point)
 
     /** Returns the picture to its place in the text, or lets it fade if that place is gone. */
     fun close() {
         val source = lifted ?: return
+        if (closing) return
         hold()
+        closing = true
         motion = scope.launch {
             val back = placeOf(source)
             if (back != null) glide(back.width / home.width, back.topLeft, 0f) else glide(scale, corner, 0f)
@@ -411,11 +409,11 @@ internal fun Modifier.liftsPictures(zoom: ImageZoom): Modifier = pointerInput(zo
 }
 
 /**
- * The lifted picture's own gestures: pinch, drag with a coasting release, double tap, and a tap
- * to put it back. A finger that rests on it and lifts again is not a tap.
+ * The lifted picture's own gestures: pinch, drag with a coasting release, and a tap to put it
+ * back. A finger that rests on it and lifts again is not a tap.
  */
 private fun Modifier.zoomGestures(zoom: ImageZoom): Modifier = pointerInput(zoom) {
-    detectTapGestures(onDoubleTap = zoom::toggle, onLongPress = {}, onTap = zoom::tap)
+    detectTapGestures(onLongPress = {}, onTap = zoom::tap)
 }.pointerInput(zoom) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)

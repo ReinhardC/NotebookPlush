@@ -54,7 +54,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 ### Tables and zooming
 
 - **Tables** always show all their columns, without sideways scrolling. Columns are as wide as their contents; in a narrow pane the cells wrap, and a table that is still too wide is drawn smaller as a whole. Column alignment (`:--`, `:-:`, `--:`) is followed.
-- **Zooming an image or a table:** pinch it in the preview to lift it out of the text and zoom it. Once it is larger it stays up, over the preview pane only: pinch to zoom further, drag to move it, and double-tap to jump between all of it and its full detail.
+- **Zooming an image or a table:** pinch it in the preview to lift it out of the text and zoom it. Once it is larger it stays up, over the preview pane only: pinch to zoom further, and drag to move it.
 - It stays exactly where and as large as you leave it, partly off the edge too, and never moves by itself; it only cannot be pushed out of sight altogether, a finger's width of it always stays in the pane. A flick carries it on a little; set down, it stays put.
 - The **×** in the corner, pinching it smaller again, a single tap on it or beside it, or Back returns it to the text. Two fingers moving together still scroll, and switching tabs puts it back.
 - Tables and SVG images stay sharp at any size, since they are drawn from their text and shapes; photos soften beyond their own pixels.
