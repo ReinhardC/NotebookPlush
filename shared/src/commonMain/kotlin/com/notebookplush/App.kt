@@ -296,6 +296,7 @@ fun App(
     localImages: LocalImages = LocalImages.None,
     onAllowLocalImages: () -> Unit = {},
     onDeclineLocalImages: () -> Unit = {},
+    onTask: (Int) -> Unit = {},
     closing: List<Document>? = null,
     onCancelClose: () -> Unit = {},
     onConfirmClose: () -> Unit = {},
@@ -381,7 +382,7 @@ fun App(
                 else EditorWithPreview(preview, workspace.active.id, workspace.active.text,
                     if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, previewFitWidth, previewBlackOnWhite,
                     previewSplit, onPreviewSplitChanged, onPreviewModeChanged,
-                    localImages, onAllowLocalImages, onDeclineLocalImages, sourcePane, editor)
+                    localImages, onAllowLocalImages, onDeclineLocalImages, onTask, sourcePane, editor)
                 FileBar(workspace, changedFiles, unreachableFiles,
                     onNew = { showingSettings = false; onNew(it) },
                     onSelect = { showingSettings = false; onSelect(it) },
@@ -647,7 +648,8 @@ private enum class Pane { Editor, Preview, Divider, Grip }
 private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, bottomBars: Dp, dark: Boolean, fitWidth: Boolean,
     blackOnWhite: Boolean,
     split: Float, onSplitChanged: (Float) -> Unit, onModeChanged: (PreviewMode) -> Unit,
-    images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit, sourcePane: () -> SourcePane?,
+    images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit, onTask: (Int) -> Unit,
+    sourcePane: () -> SourcePane?,
     editor: @Composable (Modifier, Boolean, Boolean) -> Unit) {
     val focus = LocalFocusManager.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -672,7 +674,7 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
                 // Stacked, the editor above already clears the file bar and the logo.
                 topInset = if (stacked && leaving != PreviewMode.Full) 16.dp else PageInset,
                 bottomInset = PageInset - ToolbarHeight + bottomBars,
-                fitWidth, blackOnWhite, images, onAllowImages, onDeclineImages, together, Modifier.layoutId(Pane.Preview))
+                fitWidth, blackOnWhite, images, onAllowImages, onDeclineImages, together, onTask, Modifier.layoutId(Pane.Preview))
             if (mode == PreviewMode.Split) {
                 val colors = MaterialTheme.colors
                 // The pill that marks the divider as movable is drawn past the divider's own hairline.

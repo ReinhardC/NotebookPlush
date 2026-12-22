@@ -27,6 +27,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import com.notebookplush.model.taskMark
+import com.notebookplush.model.turnedMark
 import com.notebookplush.model.BaseColor
 import com.notebookplush.model.DefaultBarOpacity
 import com.notebookplush.model.usableBaseColor
@@ -244,6 +246,7 @@ class MainActivity : ComponentActivity() {
                 previewMode = previewMode, onPreviewModeChanged = { setPreviewMode(it) },
                 localImages = localImages, onAllowLocalImages = { allowLocalImages() },
                 onDeclineLocalImages = { declineLocalImages() },
+                onTask = { turnTask(it) },
                 onUndo = { activeEditor()?.undo(); refreshEditorState() },
                 onRedo = { activeEditor()?.redo(); refreshEditorState() },
                 onWrapChanged = { setWordWrap(it) },
@@ -1062,6 +1065,22 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /**
+     * Ticks or clears the task box at [offset] of the active tab, as one step for Undo, with the
+     * caret put behind it so that the source shows the line. View only may never have had an editor.
+     */
+    private fun turnTask(offset: Int) {
+        val editor = activeEditor()
+        val text = editor?.text?.toString() ?: workspace.active.text
+        val mark = taskMark(text, offset) ?: return
+        val turned = turnedMark(text[mark])
+        if (editor != null) {
+            editor.text.replace(mark, mark + 1, turned)
+            editor.text.indexer.getCharPosition(mark + 2).let { editor.setSelection(it.line, it.column) }
+            refreshEditorState()
+        } else change(workspace.update(workspace.activeId) { it.copy(text = text.replaceRange(mark, mark + 1, turned)) })
     }
 
     /** The tab and its file agree again, or the user has said which is to stay. */

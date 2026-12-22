@@ -1,4 +1,5 @@
 2026-12-22
+- Markdown: tap the box of a task in the Markdown view to tick it
 - Updates: the update dialog lists what is new
 - Settings: choose the app's color, with nine presets or your own
 - Settings: more compact, with larger headings

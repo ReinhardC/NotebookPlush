@@ -49,7 +49,7 @@ A line that starts with one to six `#` is a heading. The title of this page has 
 
 - [x] A task that is done
 - [ ] A task that is open
-- [ ] Write `[x]` in place of `[ ]` to tick one
+- [ ] Tap a box in the Markdown view to tick it, or write `[x]` in place of `[ ]`
 
 ## Links
 

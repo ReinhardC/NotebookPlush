@@ -17,22 +17,28 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material.Checkbox
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.material.lightColors
+import androidx.compose.material.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -50,7 +56,8 @@ import org.intellij.markdown.ast.getTextInNode
 import org.intellij.markdown.MarkdownTokenTypes
 import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.compose.elements.MarkdownParagraph
-import com.mikepenz.markdown.m2.elements.MarkdownCheckBox
+import com.notebookplush.model.isTicked
+import com.notebookplush.model.taskMark
 import com.mikepenz.markdown.m2.Markdown
 import com.mikepenz.markdown.m2.markdownColor
 import com.mikepenz.markdown.m2.markdownTypography
@@ -115,22 +122,23 @@ private val BlackOnWhite = lightColors(primary = Color(0xFF2B5AA3), background =
  * cannot be read, a notice above the text says why and offers [onAllowImages]. Tables show all
  * their columns, drawn smaller where they must be. A picture or a table can be pinched out of
  * the text to zoom it, until another [document] takes the pane. While the panes are scrolled
- * [together] it shows what the source shows.
+ * [together] it shows what the source shows. A tap on a task's box calls [onTask] with where the
+ * box starts in the text.
  */
 @Composable
 internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomInset: Dp, fitWidth: Boolean, blackOnWhite: Boolean,
-    images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit, together: ScrollTogether, modifier: Modifier = Modifier) {
+    images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit, together: ScrollTogether, onTask: (Int) -> Unit, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     val colors = if (blackOnWhite) BlackOnWhite.copy(primary = palette.tone(BlackOnWhite.primary)) else MaterialTheme.colors
     // Task-list checkboxes take Material's secondary color, which this app leaves at its default.
     MaterialTheme(colors = colors.copy(secondary = colors.primary)) {
-        PreviewPane(document, text, topInset, bottomInset, fitWidth, images, onAllowImages, onDeclineImages, together, modifier)
+        PreviewPane(document, text, topInset, bottomInset, fitWidth, images, onAllowImages, onDeclineImages, together, onTask, modifier)
     }
 }
 
 @Composable
 private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset: Dp, fitWidth: Boolean, images: LocalImages,
-    onAllowImages: () -> Unit, onDeclineImages: () -> Unit, together: ScrollTogether, modifier: Modifier) {
+    onAllowImages: () -> Unit, onDeclineImages: () -> Unit, together: ScrollTogether, onTask: (Int) -> Unit, modifier: Modifier) {
     val colors = MaterialTheme.colors
     val list = rememberLazyListState()
     val zoom = rememberImageZoom()
@@ -144,6 +152,7 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
     val parsable = remember(text) { liftLongDefinitions(text) }
     val links = remember(parsable) { PreviewLinks(parsable.definitions) }
     val state = rememberMarkdownState(parsable.text, retainState = true, referenceLinkHandler = links)
+    val turnTask by rememberUpdatedState(onTask)
     val components = remember(zoom) {
         markdownComponents(
             paragraph = {
@@ -161,7 +170,7 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
                 }
             },
             checkbox = {
-                Box(Modifier.asTallAsLine(it.typography.text)) { MarkdownCheckBox(it.content, it.node, it.typography.text) }
+                TaskBox(it.content, it.node.startOffset, it.typography.text) { offset -> turnTask(offset) }
             },
             table = { PreviewTable(it.content, it.node, it.typography.table, zoom) },
         )
@@ -288,6 +297,16 @@ private fun ImageNotice(state: ImageAccess, beside: Boolean, onAllow: () -> Unit
             else -> Text("Images beside this file can't be shown, because its folder isn't known. " +
                 "Open it from device storage to see them.", Modifier.padding(top = 8.dp, end = 8.dp, bottom = 8.dp), style = words)
         }
+    }
+}
+
+/** The box of the task that starts at [offset] of [content]. The touches it takes reach past its small square. */
+@Composable
+private fun TaskBox(content: String, offset: Int, style: TextStyle, onTask: (Int) -> Unit) {
+    val ticked = taskMark(content, offset)?.let { isTicked(content[it]) } == true
+    Box(Modifier.toggleable(ticked, remember { MutableInteractionSource() }, ripple(bounded = false, radius = CheckboxSize),
+        role = Role.Checkbox) { onTask(offset) }.asTallAsLine(style)) {
+        Checkbox(ticked, onCheckedChange = null, Modifier.padding(end = 4.dp))
     }
 }
 
