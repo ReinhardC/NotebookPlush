@@ -16,6 +16,7 @@ import io.github.rosemoe.sora.widget.component.Magnifier
 import io.github.rosemoe.sora.widget.layout.Layout
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
+import io.github.rosemoe.sora.widget.style.LineNumberTipTextProvider
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -61,7 +62,14 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
         // Equal explicit margins replace Sora's default extra half-screen below the last line.
         setVerticalExtraSpaceFactor(0f)
         replaceComponent(Magnifier::class.java, glass)
+        // Sora names the first line of the view, which is behind the tab bar.
+        setLineNumberTipTextProvider(object : LineNumberTipTextProvider {
+            override fun getCurrentText(editor: CodeEditor) = topLine()
+        })
     }
+
+    /** What the box beside a held scrollbar says: the first line that shows below the tab bar. */
+    private fun topLine() = "L${pane.lineAt((offsetY + obscuredTop).toFloat()) + 1}"
 
     // Relay: the finger driving a selection drag, and the offset from it to the single-pointer
     // drag Sora sees (zero until a handoff). relayX/Y track that drag's position throughout.
@@ -334,6 +342,29 @@ private class InsetRenderer(private val insetEditor: InsetCodeEditor) : EditorRe
         insetEditor.drawingNativeRows = whitespace
         try { super.drawView(canvas) } finally { insetEditor.drawingNativeRows = false }
         if (whitespace && insetEditor.isEditable()) drawWhitespace(canvas)
+    }
+
+    /** Whether Sora is drawing the vertical scrollbar's handle; the line number box waits for it. */
+    private var drawingHandle = false
+
+    /**
+     * Sora 0.24.6 draws the line number box of a held scrollbar first, and in doing so overwrites
+     * the place it has worked out for the handle: the handle landed on the box and covered the
+     * number. Here the box comes after the handle, and stays clear of the bars.
+     */
+    override fun drawScrollBarVertical(canvas: Canvas) {
+        drawingHandle = true
+        try { super.drawScrollBarVertical(canvas) } finally { drawingHandle = false }
+        val editor = insetEditor
+        if (!editor.eventHandler.holdVerticalScrollBar()) return
+        val room = editor.lineInfoTextSize * .75f + editor.dpUnit * 12
+        val center = getVerticalScrollBarRect().centerY()
+            .coerceAtMost(editor.height - editor.obscuredBottom - room).coerceAtLeast(editor.obscuredTop + room)
+        drawLineInfoPanel(canvas, center, 0f, editor.dpUnit * 30)
+    }
+
+    override fun drawLineInfoPanel(canvas: Canvas, topY: Float, length: Float, rightOffset: Float) {
+        if (!drawingHandle) super.drawLineInfoPanel(canvas, topY, length, rightOffset)
     }
 
     private fun drawWhitespace(canvas: Canvas) {

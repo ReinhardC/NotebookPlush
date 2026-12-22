@@ -12,6 +12,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 - Tap the **tab bar** where it is empty, left of the tabs or on the notebook, to scroll all the way up. Tap the **bottom toolbar** where it is empty, left of its buttons or on the save status, to scroll all the way down.
 - It scrolls what is in view: the text, the Markdown view, or both in split view. The cursor stays where it is.
+- Dragging the **scrollbar** of the text shows the number of the line at the top of the view beside it, such as L128. That box used to be empty and grey, and the scrollbar's handle vanished while you held it; now the handle stays, in the app's color.
 
 ### A color of your own
 

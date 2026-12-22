@@ -43,7 +43,10 @@ internal object JsonHighlighting {
         editor.colorScheme = TextMateColorScheme.create(registry)
         // Attached to the editor the scheme starts over, so what the theme file does not set comes after.
         editor.colorScheme.run {
-            setColor(EditorColorScheme.SELECTION_HANDLE, Palette(base).tone(Color(0xFF3D7FE0)).toArgb())
+            val handle = Palette(base).tone(Color(0xFF3D7FE0)).toArgb()
+            setColor(EditorColorScheme.SELECTION_HANDLE, handle)
+            // The library's is nearly black, which is lost on the dark page.
+            setColor(EditorColorScheme.SCROLL_BAR_THUMB_PRESSED, handle)
             // The library averages two colors as whole numbers, which gives the guides a hue of their own.
             val guide = lerp(Color(getColor(EditorColorScheme.WHOLE_BACKGROUND)), Color(getColor(EditorColorScheme.TEXT_NORMAL)), .5f)
             setColor(EditorColorScheme.BLOCK_LINE, guide.copy(alpha = .53f).toArgb())
