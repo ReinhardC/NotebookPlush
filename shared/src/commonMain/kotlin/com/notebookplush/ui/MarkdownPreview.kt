@@ -64,7 +64,14 @@ import com.mikepenz.markdown.utils.MARKDOWN_TAG_IMAGE_URL
 import com.mikepenz.markdown.utils.resolveImageAlt
 import com.mikepenz.markdown.utils.resolveImageLink
 import androidx.compose.foundation.text.appendInlineContent
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
+import com.mikepenz.markdown.compose.elements.MarkdownBulletList
+import com.mikepenz.markdown.compose.elements.MarkdownOrderedList
+import com.mikepenz.markdown.compose.elements.listDepth
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.flavours.gfm.GFMTokenTypes
 import com.notebookplush.model.DevicePictures
@@ -77,6 +84,7 @@ import com.notebookplush.model.devicePictures
 import com.notebookplush.model.liftLongDefinitions
 import com.notebookplush.model.partOfBlock
 import com.notebookplush.model.scrollToShow
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.intellij.markdown.ast.ASTNode
@@ -86,6 +94,8 @@ private val ReadingWidth = 720.dp
 private val SideMargin = 20.dp
 /** Space between the paragraphs of one list item. */
 private val ListParagraphGap = 8.dp
+/** Space above every list item, the first of a nested list too, so that all of them are equally far apart. */
+private val ListItemGap = 12.dp
 /** How much of a zoomed picture or table always stays in sight, enough to take hold of. */
 private val ZoomKeptInView = 48.dp
 /** How much of the text above and below an edit the preview brings into view with it. */
@@ -140,7 +150,19 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
                 val gap = if (followsParagraphInListItem(it.node)) ListParagraphGap else 0.dp
                 MarkdownParagraph(it.content, it.node, Modifier.padding(top = gap), it.typography.paragraph)
             },
-            checkbox = { MarkdownCheckBox(it.content, it.node, it.typography.text) },
+            orderedList = {
+                Box(Modifier.padding(bottom = if (it.listDepth == 0) ListItemGap / 2 else 0.dp)) {
+                    MarkdownOrderedList(it.content, it.node, it.typography.ordered, it.listDepth)
+                }
+            },
+            unorderedList = {
+                Box(Modifier.padding(bottom = if (it.listDepth == 0) ListItemGap / 2 else 0.dp)) {
+                    MarkdownBulletList(it.content, it.node, it.typography.bullet, it.listDepth)
+                }
+            },
+            checkbox = {
+                Box(Modifier.asTallAsLine(it.typography.text)) { MarkdownCheckBox(it.content, it.node, it.typography.text) }
+            },
             table = { PreviewTable(it.content, it.node, it.typography.table, zoom) },
         )
     }
@@ -186,7 +208,7 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
                 ),
                 annotator = annotator,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                padding = markdownPadding(block = 6.dp),
+                padding = markdownPadding(block = 6.dp, list = 0.dp, listItemTop = ListItemGap, listItemBottom = 0.dp),
                 // The default size animation would clip text to its old bounds whenever the
                 // pane is resized or a paragraph is retyped.
                 animations = markdownAnimations(animateTextSize = { this }),
@@ -268,6 +290,30 @@ private fun ImageNotice(state: ImageAccess, beside: Boolean, onAllow: () -> Unit
         }
     }
 }
+
+/**
+ * Sizes a checkbox to a line of [style] and centers it on that line. At its own size it is taller
+ * than the text, which spread the items of a task list, and it hung below the words beside it.
+ */
+@Composable
+private fun Modifier.asTallAsLine(style: TextStyle): Modifier {
+    val measurer = rememberTextMeasurer()
+    val line = remember(measurer, style) { measurer.measure("x", style).size.height }
+    return layout { measurable, _ ->
+        val box = measurable.measure(Constraints())
+        val scale = line * 1.1f / CheckboxSize.toPx()
+        layout((box.width * scale).roundToInt(), line) {
+            box.placeWithLayer(0, ((line - box.height * scale) / 2f).roundToInt()) {
+                transformOrigin = TransformOrigin(0f, 0f)
+                scaleX = scale
+                scaleY = scale
+            }
+        }
+    }
+}
+
+/** The square Material draws for a checkbox. */
+private val CheckboxSize = 20.dp
 
 /**
  * Whether [node] is a further paragraph of a list item. The renderer sets blocks apart everywhere
