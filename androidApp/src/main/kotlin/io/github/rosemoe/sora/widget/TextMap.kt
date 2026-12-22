@@ -16,8 +16,9 @@ import kotlin.math.min
 
 /**
  * The whole text in miniature, for beside the scrollbar while it is dragged: very faint, with the places
- * standing out where the search has found something, and a box around the part in view. It fits between
- * the bars and is wide enough to be seen beside the finger on the scrollbar.
+ * standing out where the search has found something, and a box around the part in view. It is on a strip
+ * that joins the two bars in their own color, reaches the right edge behind the scrollbar, and is wide
+ * enough to be seen beside the finger on the scrollbar.
  *
  * Sora has a map of its own, but its rows have a fixed height, so of a longer text it shows a part.
  */
@@ -31,22 +32,18 @@ internal class TextMap(private val editor: InsetCodeEditor) {
     private var picture: Bitmap? = null
     private var pictureOf = emptyList<Any?>()
 
-    /** Draws the map to the left of the scrollbar, which begins at [scrollbar]. */
-    fun draw(canvas: Canvas, scrollbar: Float) {
+    /** Draws the strip and the map on it, clear of the scrollbar, which goes over the strip. */
+    fun draw(canvas: Canvas) {
         val dp = editor.dpUnit
         val rows = editor.layout?.rowCount ?: 0
-        panel.set(editor.width - min(dp * 150, editor.width * .45f), editor.obscuredTop + dp * 8,
-            scrollbar - dp * 6, editor.height - editor.obscuredBottom - dp * 8)
-        if (rows == 0 || panel.width() < dp * 24 || panel.height() < dp * 48) return
-        val dark = editor.colorScheme.isDark
-        paint.shade(if (dark) EditorColorScheme.WHOLE_BACKGROUND else EditorColorScheme.CURRENT_LINE, 0xFF)
-        canvas.drawRoundRect(panel, dp * 6, dp * 6, paint)
-        if (dark) {
-            // About half as bright as the page.
-            paint.color = 0x78000000
-            canvas.drawRoundRect(panel, dp * 6, dp * 6, paint)
-        }
-        panel.inset(dp * 4, dp * 4)
+        panel.set(ceil(editor.width - min(dp * 150, editor.width * .45f)), editor.obscuredTop.toFloat(),
+            editor.width.toFloat(), (editor.height - editor.obscuredBottom).toFloat())
+        if (panel.height() <= 0) return
+        paint.color = editor.barColor
+        canvas.drawRect(panel, paint)
+        // Sora's scrollbar is 10 dp wide.
+        panel.set(panel.left + dp * 6, panel.top + dp * 6, panel.right - dp * 16, panel.bottom - dp * 6)
+        if (rows == 0 || panel.width() < dp * 16 || panel.height() < dp * 40) return
         val scale = TextMapScale(editor.getRowTop(0).toFloat(), rows * editor.rowHeight.toFloat(), panel.height())
 
         val top = scale.at((editor.offsetY + editor.obscuredTop).toFloat())

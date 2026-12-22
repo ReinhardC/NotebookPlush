@@ -10,8 +10,10 @@ import android.view.MotionEvent
 import android.view.PointerIcon
 import com.notebookplush.model.DocumentEnd
 import com.notebookplush.model.SourcePane
+import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.graphics.TextRowParams
 import io.github.rosemoe.sora.lang.styling.Spans
+import io.github.rosemoe.sora.util.IntPair
 import io.github.rosemoe.sora.widget.component.Magnifier
 import io.github.rosemoe.sora.widget.layout.Layout
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
@@ -30,6 +32,8 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
     /** Heights of the translucent bars drawn over the editor; positions under them count as hidden. */
     var obscuredTop = 0
     var obscuredBottom = 0
+    /** The color of those bars, translucent as they are. */
+    var barColor = 0
 
     override fun getNonPrintablePaintingFlags(): Int = super.getNonPrintablePaintingFlags().let {
         if (drawingNativeRows) it and WhitespaceMarkers.inv() else it
@@ -200,6 +204,10 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
 
     override fun onSizeChanged(w: Int, h: Int, oldWidth: Int, oldHeight: Int) {
         resizing = true
+        // Sora scrolls to the selection when the keyboard takes some of the height. When the keyboard is not
+        // up for the text, but for a search field, only a selection that was in view is kept in view.
+        if (layout != null) getProps().adjustToSelectionOnResize =
+            hasFocus() || layout.getRowIndexForPosition(cursor.right) in rowsInView(oldHeight)
         try { super.onSizeChanged(w, h, oldWidth, oldHeight) } finally { resizing = false }
     }
 
@@ -244,6 +252,51 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
     override fun getFirstVisibleRow() = ((offsetY - documentInset) / rowHeight).coerceAtLeast(0)
     override fun getLastVisibleRow() = ((offsetY + height - documentInset) / rowHeight)
         .coerceIn(0, layout.rowCount - 1)
+
+    /** The rows in full view between the bars, once a scroll has come to rest; none in a view without height. */
+    private fun rowsInView(viewHeight: Int = height): IntRange {
+        val top = (if (scroller.isFinished) offsetY else scroller.finalY) - documentInset
+        val first = max(0, (top + obscuredTop + rowHeight - 1) / rowHeight)
+        val end = min(layout.rowCount, (top + viewHeight - obscuredBottom) / rowHeight)
+        return first until end
+    }
+
+    /**
+     * Selects the first match from the selection's start on, or from the top of the part in view when the
+     * selection is outside it: a search begins where the reader is, not at a caret left somewhere else.
+     * With [staying], a match outside the part in view is left alone, so that the text stays in place.
+     *
+     * It reads the results itself, because right after a search Sora's gotoNext() can still find them invalid.
+     */
+    fun selectNearestMatch(staying: Boolean) {
+        val found = searcher.lastResults ?: return
+        if (found.size() == 0) {
+            if (!staying) cursor.left().let { setSelection(it.line, it.column, false) }
+            return
+        }
+        val rows = rowsInView()
+        val from = if (rows.isEmpty() || layout.getRowIndexForPosition(cursor.left) in rows) cursor.left
+            else layout.getRowAt(rows.first).let { text.getCharIndex(it.lineIndex, it.startColumn) }
+        val next = found.lowerBoundByFirst(from)
+        if (staying && next == found.size()) return
+        // After the last match comes the first.
+        val match = found.get(if (next < found.size()) next else 0)
+        if (staying && layout.getRowIndexForPosition(IntPair.getFirst(match)) !in rows) return
+        val start = text.indexer.getCharPosition(IntPair.getFirst(match))
+        val end = text.indexer.getCharPosition(IntPair.getSecond(match))
+        setSelectionRegion(start.line, start.column, end.line, end.column, SelectionChangeEvent.CAUSE_SEARCH)
+    }
+
+    /** Steps from match to match. The first step goes from the part in view when the caret is outside it. */
+    fun stepToMatch(forward: Boolean) {
+        val rows = rowsInView()
+        if (searcher.matchedPositionCount > 0 && !searcher.isMatchedPositionSelected && !rows.isEmpty() &&
+            layout.getRowIndexForPosition(cursor.left) !in rows) {
+            val row = layout.getRowAt(if (forward) rows.first else rows.last)
+            setSelection(row.lineIndex, if (forward) row.startColumn else row.endColumn, false)
+        }
+        if (forward) searcher.gotoNext() else searcher.gotoPrevious()
+    }
 
     override fun onCreateRenderer(): EditorRenderer = InsetRenderer(this)
 
@@ -341,9 +394,9 @@ private class InsetRenderer(private val insetEditor: InsetCodeEditor) : EditorRe
 
     private val map = TextMap(insetEditor)
 
-    override fun drawScrollBarVertical(canvas: Canvas) {
-        super.drawScrollBarVertical(canvas)
-        if (insetEditor.eventHandler.holdVerticalScrollBar()) map.draw(canvas, getVerticalScrollBarRect().left) else map.drop()
+    /** Sora shows the track of a held scrollbar, just before its handle. The map takes the track's place. */
+    override fun drawScrollBarTrackVertical(canvas: Canvas) {
+        if (insetEditor.eventHandler.holdVerticalScrollBar()) map.draw(canvas) else map.drop()
     }
 
     private fun drawWhitespace(canvas: Canvas) {

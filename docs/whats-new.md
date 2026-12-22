@@ -10,7 +10,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ### A map of the text beside the scrollbar
 
-- While you drag the **scrollbar** of the text, a small map of the whole text shows to the left of it, very faint and, in dark mode, on a background darker than the page. A box in it marks the part in view and moves along as you drag. It reaches far enough to the left to be seen beside your finger.
+- While you drag the **scrollbar** of the text, a small map of the whole text shows to the left of it, very faint, on a strip that joins the tab bar and the toolbar. The strip has their color and opacity, and reaches the right edge behind the scrollbar. A box in it marks the part in view and moves along as you drag. It reaches far enough to the left to be seen beside your finger.
 - While a search is open, its **matches stand out** in the map, in yellow, or in orange in light mode. One too far to the right for the map shows at its right edge. Drag until the box is over one.
 - The letters are drawn as long as they can be read. In a longer text every word is a small bar, as the whole text always fits.
 - The map takes the place of the box with a line number, and the scrollbar's handle stays under your finger, in the app's color.
@@ -147,7 +147,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ### Search and replace
 
-- **Search:** tap the magnifier in the bottom bar (or press **Ctrl+F**; a single-line selection becomes the query). Matches are found as you type, and the nearest one at or after the cursor is selected; the field shows its position and the total, such as `3/12`. Step with the arrow buttons to the right of the field, **Enter** / **Shift+Enter**, or **F3** / **Shift+F3**. **Escape** or the magnifier closes search.
+- **Search:** tap the magnifier in the bottom bar (or press **Ctrl+F**; a single-line selection becomes the query). Matches are found as you type, and the nearest one at or after the cursor is selected, or after the top of the part in view if you have scrolled away from the cursor. Opening search does not scroll the text: it selects a match only if one is in view, and the arrows take you to the others; the field shows its position and the total, such as `3/12`. Step with the arrow buttons to the right of the field, **Enter** / **Shift+Enter**, or **F3** / **Shift+F3**. **Escape** or the magnifier closes search.
 - **Options:** **Aa** in the search field matches case, and **ab** matches whole words only. Both apply to replacing too and are remembered across launches.
 - **Replace:** hold the magnifier (or press **Ctrl+H**), whether search is open or not. The search field and its arrows rise into a tab above the toolbar, and the replace field takes their place with its own arrows, to its right as well: replace the selected match, then step to the next or previous one. When the selection is not a match, the first press only finds one. An empty replacement deletes the match. Hold the magnifier again to close just the replace row.
 - **Replace all:** hold the replace-next arrow. After a confirmation that names the count and options, every match is replaced in a single edit, so one Undo restores them all.

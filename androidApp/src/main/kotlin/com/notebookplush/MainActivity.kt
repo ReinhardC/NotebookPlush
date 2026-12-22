@@ -23,6 +23,7 @@ import androidx.compose.material.AlertDialog
 import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -77,6 +78,7 @@ import io.github.rosemoe.sora.widget.EditorSearcher
 import io.github.rosemoe.sora.widget.InsetCodeEditor
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.subscribeAlways
+import kotlin.math.roundToInt
 import java.io.File
 import java.nio.charset.CharacterCodingException
 
@@ -129,6 +131,8 @@ class MainActivity : ComponentActivity() {
     private var searchFocusRequest by mutableStateOf(0)
     /** Set when the query changes, so the next result jumps to the nearest match. */
     private var jumpToMatch = false
+    /** Set along with it when search opens: the text stays in place, so only a match in view is selected. */
+    private var stayInPlace = false
     /** Null while the replace row is closed. */
     private var replaceText by mutableStateOf<String?>(null)
     private var replaceFocusRequest by mutableStateOf(0)
@@ -296,6 +300,7 @@ class MainActivity : ComponentActivity() {
                 onCancelClose = { cancelCloseTabs() },
                 onConfirmClose = { confirmCloseTabs() },
                 editor = { modifier, dark, underToolbar ->
+                    val barColor = toolbarColor(barOpacity).toArgb()
                     key(workspace.activeId) {
                         AndroidView(
                             modifier = modifier,
@@ -305,7 +310,7 @@ class MainActivity : ComponentActivity() {
                                     InsetCodeEditor(context).apply {
                                         contentDescription = "Code editor"
                                         // The file bar (52dp) and bottom toolbar (46dp) in App overlay the editor.
-                                        obscuredTop = (52 * resources.displayMetrics.density).toInt()
+                                        obscuredTop = barHeight(52)
                                         obscuredBottom = if (underToolbar) bottomBarsHeight() else 0
                                         typefaceText = Typeface.MONOSPACE
                                         setTextSize(16f)
@@ -333,6 +338,7 @@ class MainActivity : ComponentActivity() {
                             },
                             update = { view ->
                                 (view as? InsetCodeEditor)?.obscuredBottom = if (underToolbar) bottomBarsHeight() else 0
+                                (view as? InsetCodeEditor)?.barColor = barColor
                                 applyDisplaySettings(view)
                                 view.setWordwrap(wordWrap)
                                 JsonHighlighting.applyTheme(view, dark, baseColor)
@@ -429,7 +435,7 @@ class MainActivity : ComponentActivity() {
     /** Ctrl+F and Ctrl+H: a searchable selection replaces the query, as in desktop editors. */
     private fun seedSearch() {
         val selected = searchableSelection()
-        if (selected != null) setSearchQuery(selected)
+        if (selected != null) setSearchQuery(selected, opening = true)
         else if (searchQuery == null) setSearchQuery("")
     }
 
@@ -443,8 +449,10 @@ class MainActivity : ComponentActivity() {
     }
 
     /** The bottom toolbar, plus the find row above it while replacing. */
-    private fun bottomBarsHeight() =
-        ((if (searchQuery != null && replaceText != null) 92 else 46) * resources.displayMetrics.density).toInt()
+    private fun bottomBarsHeight() = barHeight(46) * if (searchQuery != null && replaceText != null) 2 else 1
+
+    /** Rounded as Compose rounds the bar itself, so that what the editor draws meets it without a gap or an overlap. */
+    private fun barHeight(dp: Int) = (dp * resources.displayMetrics.density).roundToInt()
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -653,8 +661,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Opens (empty string), updates, or closes (null) the search across all open editors. */
-    internal fun setSearchQuery(value: String?) {
+    /**
+     * Opens (empty string), updates, or closes (null) the search across all open editors.
+     * [opening] it, or coming back to it with a shortcut, does not scroll the text to a match.
+     */
+    internal fun setSearchQuery(value: String?, opening: Boolean = searchQuery == null) {
         var query = value
         if (query == null) {
             // Closing keeps both fields' text for next time, and remembers it in their histories.
@@ -667,6 +678,7 @@ class MainActivity : ComponentActivity() {
         }
         searchQuery = query
         jumpToMatch = !query.isNullOrEmpty()
+        stayInPlace = opening
         editors.values.forEach { applySearch(it) }
         refreshEditorState()
     }
@@ -684,6 +696,7 @@ class MainActivity : ComponentActivity() {
             .putBoolean("matchCase", caseSensitive).putBoolean("wholeWord", wholeWords).apply()
         // The selected match may no longer be one; settle on the nearest under the new rules.
         jumpToMatch = !searchQuery.isNullOrEmpty()
+        stayInPlace = false
         editors.values.forEach { applySearch(it) }
         refreshEditorState()
     }
@@ -735,14 +748,10 @@ class MainActivity : ComponentActivity() {
             }
         }
         if (editor != activeEditor()) return
-        // Search as you type: select the first match at or after the cursor.
+        // Search as you type: select the first match from the cursor or the part in view on.
         if (jumpToMatch && editor.searcher.hasQuery()) {
             jumpToMatch = false
-            val start = editor.cursor.left()
-            editor.withoutTakingFocus {
-                editor.setSelection(start.line, start.column)
-                editor.searcher.gotoNext()
-            }
+            editor.withoutTakingFocus { (editor as? InsetCodeEditor)?.selectNearestMatch(stayInPlace) }
         }
         refreshEditorState()
     }
@@ -759,12 +768,12 @@ class MainActivity : ComponentActivity() {
         recordFind()
         if (focusEditor) {
             val keyboardShown = ViewCompat.getRootWindowInsets(editor)?.isVisible(WindowInsetsCompat.Type.ime()) == true
-            if (forward) searcher.gotoNext() else searcher.gotoPrevious()
+            (editor as? InsetCodeEditor)?.stepToMatch(forward)
             editor.requestFocus()
             // Hand the on-screen keyboard over from the search field instead of dropping it.
             if (keyboardShown) editor.showSoftInput()
         } else {
-            editor.withoutTakingFocus { if (forward) searcher.gotoNext() else searcher.gotoPrevious() }
+            editor.withoutTakingFocus { (editor as? InsetCodeEditor)?.stepToMatch(forward) }
         }
         refreshEditorState()
     }
@@ -789,7 +798,7 @@ class MainActivity : ComponentActivity() {
                 searcher.replaceCurrentMatch(replacement)
                 // Search back from the replacement's start, so it can't match itself.
                 if (!forward) editor.setSelection(start.line, start.column)
-            } else if (forward) searcher.gotoNext() else searcher.gotoPrevious()
+            } else (editor as? InsetCodeEditor)?.stepToMatch(forward)
         }
         if (focusEditor) {
             val keyboardShown = ViewCompat.getRootWindowInsets(editor)?.isVisible(WindowInsetsCompat.Type.ime()) == true

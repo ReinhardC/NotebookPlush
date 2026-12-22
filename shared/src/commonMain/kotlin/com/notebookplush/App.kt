@@ -1448,7 +1448,7 @@ private fun tabBehindInk(): Color = WhiteText.copy(alpha = if (MaterialTheme.col
 
 /** The bars' chrome, with the scrolling text showing through as far as [opacity] leaves it. */
 @Composable
-private fun toolbarColor(opacity: Float): Color {
+fun toolbarColor(opacity: Float): Color {
     val colors = MaterialTheme.colors
     // In light mode a shade of the page's blue; in dark mode the surface, darkened.
     val chrome = if (colors.isLight) lerp(colors.background, colors.primary, .16f) else lerp(colors.surface, Color.Black, .22f)
