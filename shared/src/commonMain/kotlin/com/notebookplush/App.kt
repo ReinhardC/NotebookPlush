@@ -159,6 +159,9 @@ private val PositionRoom = 196.dp
 private val PageInset = 88.dp
 /** Text in dark mode: a plain white, whatever color the app is tinted with. */
 private val WhiteText = Color(0xFFEDEDED)
+/** The tabs behind the active one, in light and in dark mode: dark shades of the app's color, to be toned like it. */
+private val TabBehindOnLight = Color(0xFF35598A)
+private val TabBehindOnDark = Color(0xFF1A3052)
 /** The mark on a tab whose file another app has changed, an orange that stands out from the blue of the app. */
 private val ChangedOutside = Color(0xFFC25700)
 private val ChangedOutsideDark = Color(0xFFFFB066)
@@ -900,7 +903,6 @@ private fun Modifier.onRightClick(onRightClick: () -> Unit): Modifier {
 /** A tap starts a plain text file; a long press, or a right click, offers the kinds there are. */
 @Composable
 private fun NewFileTab(onNew: (NewFile) -> Unit, modifier: Modifier) {
-    val colors = MaterialTheme.colors
     var menu by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp)
     Box(modifier) {
@@ -910,7 +912,7 @@ private fun NewFileTab(onNew: (NewFile) -> Unit, modifier: Modifier) {
             .combinedClickable(role = Role.Button, onClick = { onNew(NewFile.Text) },
                 onLongClick = { menu = true }, onLongClickLabel = "Choose the kind of file")
             .semantics { contentDescription = "New file" }, contentAlignment = Alignment.Center) {
-            Text("+", color = colors.onSurface.copy(alpha = .7f), fontSize = 20.sp)
+            Text("+", color = tabBehindInk(), fontSize = 20.sp)
         }
         MaterialTheme(shapes = MaterialTheme.shapes.copy(small = RoundedCornerShape(12.dp))) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -935,6 +937,7 @@ private fun FileTab(name: String, modified: Boolean, changedOutside: Boolean, ic
     var menu by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp)
     val face = tabFace(active)
+    val ink = if (active) colors.primary else tabBehindInk()
     Box(modifier) {
         Row(Modifier.height(46.dp).widthIn(min = 88.dp, max = 168.dp).shadow(if (active) 6.dp else 2.dp, shape)
             .background(face, shape).clip(shape).onRightClick { menu = true }
@@ -950,16 +953,18 @@ private fun FileTab(name: String, modified: Boolean, changedOutside: Boolean, ic
                     androidx.compose.ui.geometry.Size(size.width, 3.dp.toPx()))
             }.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(icon,
-                null, tint = if (active) colors.primary else colors.onSurface.copy(alpha = .6f), modifier = Modifier.size(16.dp))
+                null, tint = ink, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             Text(name.ifBlank { "untitled.json" }, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                color = if (active) colors.primary else colors.onSurface.copy(alpha = .7f), fontSize = 13.sp,
+                color = ink, fontSize = 13.sp,
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier.weight(1f, fill = false))
+            // The marks take their dark mode colors on a tab behind the active one, which is dark in light mode too.
             if (changedOutside) {
                 Spacer(Modifier.width(5.dp))
-                Icon(EditorIcons.Reload, null, Modifier.size(15.dp), tint = if (colors.isLight) ChangedOutside else ChangedOutsideDark)
-            } else if (modified) Text(" •", color = colors.primary, fontSize = 16.sp)
+                Icon(EditorIcons.Reload, null, Modifier.size(15.dp),
+                    tint = if (active && colors.isLight) ChangedOutside else ChangedOutsideDark)
+            } else if (modified) Text(" •", color = if (active) colors.primary else LocalPalette.current.tone(AccentOnDark), fontSize = 16.sp)
         }
         MaterialTheme(shapes = MaterialTheme.shapes.copy(small = RoundedCornerShape(12.dp))) {
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false },
@@ -1410,17 +1415,18 @@ private fun RightAnchored(minWidth: Dp, modifier: Modifier, content: @Composable
     }
 }
 
-/** A tab's face: the page's paper for the tab in front, and for the others a lighter shade of the bar they stand on. */
+/** A tab's face: the page's paper for the tab in front, and for the others a dark shade of the app's color. */
 @Composable
 private fun tabFace(active: Boolean): Color {
     val colors = MaterialTheme.colors
-    return when {
-        active -> colors.surface
-        // The paper is warm, and thinned over the blue bar it turns grey, so light mode takes the page's blue.
-        colors.isLight -> colors.background.copy(alpha = .8f)
-        else -> colors.surface.copy(alpha = .65f)
-    }
+    // Solid: thinned over the bar and the tab's own shadow, any color turns grey.
+    return if (active) colors.surface
+        else LocalPalette.current.tone(if (colors.isLight) TabBehindOnLight else TabBehindOnDark)
 }
+
+/** The name and icon on a tab behind the active one, light in both modes as its face is dark. */
+@Composable
+private fun tabBehindInk(): Color = WhiteText.copy(alpha = if (MaterialTheme.colors.isLight) .85f else .7f)
 
 /** The bars' chrome, with the scrolling text showing through as far as [opacity] leaves it. */
 @Composable
