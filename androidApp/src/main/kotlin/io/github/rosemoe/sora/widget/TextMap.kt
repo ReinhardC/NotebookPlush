@@ -3,6 +3,7 @@ package io.github.rosemoe.sora.widget
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.PorterDuff
 import android.graphics.RectF
 import com.notebookplush.model.TextMapScale
 import com.notebookplush.model.mapRow
@@ -15,8 +16,8 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The whole text in miniature, for beside the scrollbar while it is dragged: very faint, with the places
- * standing out where the search has found something, and a box around the part in view. It is on a strip
+ * The whole text in miniature, for beside the scrollbar while it is dragged: very faint, with the words
+ * standing out that the search has found, and a box around the part in view. It is on a strip
  * that joins the two bars in their own color, reaches the right edge behind the scrollbar, and is wide
  * enough to be seen beside the finger on the scrollbar.
  *
@@ -78,8 +79,13 @@ internal class TextMap(private val editor: InsetCodeEditor) {
         val letter = ink.measureText("0") * scale.scale
         val narrowest = editor.dpUnit * 1.5f
         // Shrunk as much in width as in height, a long text would be a thin strip. Its letters could not be read either.
-        if (letter >= narrowest) drawLetters(canvas, scale, letter) else drawWords(canvas, scale, narrowest)
-        found?.let { drawMatches(canvas, it, scale, max(letter, narrowest)) }
+        if (letter >= narrowest) {
+            drawLetters(canvas, scale, letter)
+            found?.let { drawFoundWords(canvas, it, scale, letter) }
+        } else {
+            drawWords(canvas, scale, narrowest)
+            found?.let { drawFoundBars(canvas, it, scale, narrowest) }
+        }
         picture = drawn
         pictureOf = of
         return drawn
@@ -111,32 +117,99 @@ internal class TextMap(private val editor: InsetCodeEditor) {
         }
     }
 
-    /** Covers what was [found] with a color nothing else here has. A match beyond the map's right edge shows at the edge. */
-    private fun drawMatches(canvas: Canvas, found: LongArrayList, scale: TextMapScale, column: Float) {
+    /** Writes the [found] words again, over their faint selves. One that begins beyond the map's right edge goes at the edge. */
+    private fun drawFoundWords(canvas: Canvas, found: LongArrayList, scale: TextMapScale, column: Float) {
+        val layout = editor.layout
+        val text = editor.text
+        val columns = ceil(canvas.width / column).toInt()
+        val baseline = editor.getRowBaseline(0) * scale.scale
+        val height = editor.rowHeight * scale.scale
+        val size = ink.textSize
+        ink.strokeJoin = Paint.Join.ROUND
+        var lastRow = -1
+        var lastEnd = 0f
+        eachMatch(found, scale) { start, end ->
+            val first = text.indexer.getCharPosition(start)
+            val (firstLine, firstColumn) = first.line to first.column
+            val last = text.indexer.getCharPosition(end)
+            val (lastLine, lastColumn) = last.line to last.column
+            // One that is wrapped goes on in the next row.
+            for (index in layout.getRowIndexForPosition(start)..layout.getRowIndexForPosition(end)) {
+                val row = layout.getRowAt(index)
+                val from = if (row.lineIndex == firstLine) max(firstColumn, row.startColumn) else row.startColumn
+                val to = if (row.lineIndex == lastLine) min(lastColumn, row.endColumn) else row.endColumn
+                if (from >= to) continue
+                val line = text.getLine(row.lineIndex)
+                val word = mapRow(line, from, to, editor.tabWidth, columns)
+                val width = ink.measureText(word)
+                val place = ink.measureText(mapRow(line, row.startColumn, from, editor.tabWidth, columns))
+                val left = min(place, canvas.width - min(width, canvas.width / 2f))
+                val top = scale.at(editor.getRowTop(index).toFloat())
+                if (left < place) {
+                    if (index == lastRow && left < lastEnd) continue
+                    canvas.save()
+                    canvas.clipRect(left, top, canvas.width.toFloat(), top + height)
+                    canvas.drawColor(0, PorterDuff.Mode.CLEAR)
+                    canvas.restore()
+                }
+                lastRow = index
+                lastEnd = left + width
+                if (!editor.colorScheme.isDark) {
+                    ink.style = Paint.Style.STROKE
+                    ink.strokeWidth = size * .3f
+                    ink.shade(EditorColorScheme.TEXT_NORMAL, EdgeOpacity)
+                    canvas.drawText(word, left, top + baseline, ink)
+                }
+                ink.style = Paint.Style.FILL_AND_STROKE
+                ink.strokeWidth = size * .06f
+                ink.color = MatchColor
+                canvas.drawText(word, left, top + baseline, ink)
+            }
+        }
+        ink.style = Paint.Style.FILL
+    }
+
+    /** A bar for each of the [found], where the words are bars too. One beyond the map's right edge shows at the edge. */
+    private fun drawFoundBars(canvas: Canvas, found: LongArrayList, scale: TextMapScale, column: Float) {
         val dp = editor.dpUnit
         val layout = editor.layout
         val text = editor.text
         val columns = ceil(canvas.width / column).toInt()
         val thickness = max(editor.rowHeight * scale.scale, dp * 3)
-        paint.color = if (editor.colorScheme.isDark) MatchOnDark else MatchOnLight
+        val bars = ArrayList<RectF>()
+        eachMatch(found, scale) { start, end ->
+            val index = layout.getRowIndexForPosition(start)
+            val top = min(scale.at(editor.getRowTop(index).toFloat()), canvas.height - thickness)
+            val row = layout.getRowAt(index)
+            val before = mapRow(text.getLine(row.lineIndex), row.startColumn, text.indexer.getCharPosition(start).column,
+                editor.tabWidth, columns).length
+            val left = min(before * column, canvas.width - dp * 5)
+            bars += RectF(left, top, left + max(min(end - start, columns) * column, dp * 5), top + thickness)
+        }
+        // All the edges first: those of close rows would cover each other's bars.
+        if (!editor.colorScheme.isDark) {
+            val edge = dp * .7f
+            paint.shade(EditorColorScheme.TEXT_NORMAL, EdgeOpacity)
+            for (bar in bars) canvas.drawRect(bar.left - edge, bar.top - edge, bar.right + edge, bar.bottom + edge, paint)
+        }
+        paint.color = MatchColor
+        for (bar in bars) canvas.drawRect(bar, paint)
+    }
+
+    private inline fun eachMatch(found: LongArrayList, scale: TextMapScale, draw: (start: Int, end: Int) -> Unit) {
         var pixel = -1
         var here = 0
         for (at in 0 until found.size()) {
             val match = found.get(at)
             val start = IntPair.getFirst(match)
-            val length = IntPair.getSecond(match) - start
-            if (start + length > text.length) break
-            val index = layout.getRowIndexForPosition(start)
-            val top = min(scale.at(editor.getRowTop(index).toFloat()), canvas.height - thickness)
-            if (top.toInt() != pixel) {
-                pixel = top.toInt()
+            val end = IntPair.getSecond(match)
+            if (end > editor.text.length) break
+            val top = scale.at(editor.getRowTop(editor.layout.getRowIndexForPosition(start)).toFloat()).toInt()
+            if (top != pixel) {
+                pixel = top
                 here = 0
             } else if (++here > MostMatchesInAPixel) continue
-            val row = layout.getRowAt(index)
-            val before = mapRow(text.getLine(row.lineIndex), row.startColumn, text.indexer.getCharPosition(start).column,
-                editor.tabWidth, columns).length
-            val left = min(before * column, canvas.width - dp * 5)
-            canvas.drawRect(left, top, left + max(min(length, columns) * column, dp * 5), top + thickness, paint)
+            draw(start, end)
         }
     }
 
@@ -146,9 +219,9 @@ internal class TextMap(private val editor: InsetCodeEditor) {
     }
 
     private companion object {
-        /** The yellow of the magnifier's aim point, and an orange that shows as well on a light page. */
-        const val MatchOnDark = 0xFFFFD600.toInt()
-        const val MatchOnLight = 0xFFE07800.toInt()
+        /** A bright yellow, which in light mode gets a dark edge, as it would be lost on the light strip. */
+        const val MatchColor = 0xFFFFF200.toInt()
+        const val EdgeOpacity = 0xD8
         /** In a long text thousands of matches can share a pixel's height. */
         const val MostMatchesInAPixel = 60
     }

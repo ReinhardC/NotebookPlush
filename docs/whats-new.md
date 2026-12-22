@@ -18,8 +18,8 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 ### A map of the text beside the scrollbar
 
 - While you drag the **scrollbar** of the text, a small map of the whole text shows to the left of it, very faint, on a strip that joins the tab bar and the toolbar. The strip has their color and opacity, and reaches the right edge behind the scrollbar. A box in it marks the part in view and moves along as you drag. It reaches far enough to the left to be seen beside your finger.
-- While a search is open, its **matches stand out** in the map, in yellow, or in orange in light mode. One too far to the right for the map shows at its right edge. Drag until the box is over one.
-- The letters are drawn as long as they can be read. In a longer text every word is a small bar, as the whole text always fits.
+- While a search is open, the **words it has found stand out** in the map in bright yellow, with a dark edge around them in light mode. One too far to the right for the map shows at its right edge. Drag until the box is over one.
+- The letters are drawn as long as they can be read. In a longer text every word is a small bar, also one that was found, as the whole text always fits.
 - The map takes the place of the box with a line number, and the scrollbar's handle stays under your finger, in the app's color.
 
 ### To the top or the bottom with a tap
