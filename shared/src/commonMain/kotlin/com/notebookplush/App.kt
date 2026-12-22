@@ -539,7 +539,7 @@ fun App(
                                         PreviewMode.Off -> EditorIcons.PreviewOff
                                         PreviewMode.Split -> if (stacked) EditorIcons.PreviewBelow else EditorIcons.PreviewBeside
                                         PreviewMode.Full -> EditorIcons.PreviewFull
-                                    }, "Markdown preview: ${previewMode.name.lowercase()}", {
+                                    }, "Markdown view: ${previewMode.name.lowercase()}", {
                                         // The keyboard has nothing to type into once only the preview shows.
                                         if (previewMode.next == PreviewMode.Full) focusManager.clearFocus()
                                         onPreviewModeChanged(previewMode.next)
@@ -776,7 +776,7 @@ private class SplitLayout {
 private fun SplitGrip(stacked: Boolean, laidOut: SplitLayout, share: () -> Float, onDragged: (Float, PreviewMode?) -> Unit,
     onHeld: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val held by rememberUpdatedState(onHeld)
-    Box(modifier.semantics { contentDescription = "Divider between editor and preview" }
+    Box(modifier.semantics { contentDescription = "Divider between editor and Markdown view" }
         .pointerInput(Unit) { detectTapGestures(onDoubleTap = { onDragged(EvenSplit, null); held(false) }) }
         .pointerInput(stacked, laidOut) {
             var from = EvenSplit
@@ -1474,9 +1474,9 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
             SettingsGroup("Markdown", listOf(reference, fit, paper))
             SettingToggle("Markdown reference in new files", "A new Markdown file starts with examples of what Markdown can do",
                 markdownReference, onMarkdownReferenceChanged, reference)
-            SettingToggle("Fit preview to width", "Markdown preview fills a wide window instead of a centered column",
+            SettingToggle("Fit Markdown view to width", "It fills a wide window instead of a centered column",
                 previewFitWidth, onPreviewFitWidthChanged, fit)
-            SettingToggle("Black on white preview", "Markdown preview as black text on a white page, in dark mode too",
+            SettingToggle("Black on white Markdown view", "Black text on a white page, in dark mode too",
                 previewBlackOnWhite, onPreviewBlackOnWhiteChanged, paper)
             SettingsGroup("Updates", listOf(checks))
             SettingToggle("Auto check for updates", "Check once at startup; Later pauses reminders for a week",

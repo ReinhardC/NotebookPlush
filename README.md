@@ -23,16 +23,16 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 - Keep several files open in compact scrolling tabs, each with its own text, cursor, and undo history. A dot marks unsaved changes, and an orange ↻ a file that another app has changed as well. `+` starts a new text file; hold it to choose JSON, Markdown, or text. Hold a tab to close it, close the others, rename it, or reload it from its file. With a mouse, a right click opens both menus too.
 - Every tab autosaves locally after 500 ms of inactivity and when the app leaves the foreground. Names, text, cursors, and the selected tab come back at the next launch. A file that another app changes is reloaded if its tab has no unsaved changes; otherwise the tab is marked, and Save asks which text to keep. Autosave never overwrites the opened file, and closing a tab with unsaved changes asks first.
 
-### Markdown preview
+### Markdown view
 
-- Tabs named `.md` or `.markdown` get a preview button in the bottom bar that cycles **source only**, **split**, and **preview only**. Split is side by side, or stacked in a window narrower than 600 dp. Drag the divider to resize the panes, or past its limit to show only the source or only the preview; double-tap it to even the panes out.
+- Tabs named `.md` or `.markdown` get a view button in the bottom bar that cycles **source only**, **split**, and **view only**. Split is side by side, or stacked in a window narrower than 600 dp. Drag the divider to resize the panes, or past its limit to show only the source or only the view; double-tap it to even the panes out.
 - Renders GitHub-flavored Markdown: headings, emphasis, lists, task lists, tables, quotes, code blocks, links, and images. A new Markdown file starts with a reference page showing each of them, which a setting turns off.
-- Images load from the web, from the document itself (`data:` links, of any length), from files beside it, and from `content:` addresses, as PNG, JPEG, GIF, WebP, or SVG. For pictures on the device the preview asks once for access to its files. A picture that cannot be loaded shows the text in its brackets.
+- Images load from the web, from the document itself (`data:` links, of any length), from files beside it, and from `content:` addresses, as PNG, JPEG, GIF, WebP, or SVG. For pictures on the device the Markdown view asks once for access to its files. A picture that cannot be loaded shows the text in its brackets.
 - Paste a picture from the clipboard into a Markdown tab and it is kept in the document itself, made smaller first if it is over 100 KB. Web images are fetched from their servers, which tells those servers the file was opened.
 - Tables always show all their columns, wrapped or drawn smaller to fit. Pinch an image or a table to lift it out and zoom it; it stays where you leave it until you close it with the **×**, a tap, or Back.
-- The preview scrolls to the place you are editing when that is out of view. In split view, one finger on each pane scrolls both together.
+- The Markdown view scrolls to the place you are editing when that is out of view. In split view, one finger on each pane scrolls both together.
 - In a Markdown tab the selection popup adds formatting above cut, copy, and paste: bold, italic, underline, strikethrough, code, link, headings, lists, tasks, and quote. Each is a toggle and one undo step.
-- In Settings, **Markdown reference in new files** fills a new Markdown file with the reference page, **Fit preview to width** lets the preview use a wide pane instead of a centered column, and **Black on white preview** draws it as black text on a white page, in dark mode too.
+- In Settings, **Markdown reference in new files** fills a new Markdown file with the reference page, **Fit Markdown view to width** lets it use a wide pane instead of a centered column, and **Black on white Markdown view** draws it as black text on a white page, in dark mode too.
 
 ### Search and replace
 
@@ -52,7 +52,7 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 
 - **Editor:** word wrap, indent guides for nested JSON, show whitespace, and tab size from 1 to 8 spaces.
 - **Interface:** toolbar buttons, full screen, bar opacity for how solid the tab bar and toolbar are over the text behind them, and show app icon.
-- **Markdown:** Markdown reference in new files, fit preview to width, and black on white preview.
+- **Markdown:** Markdown reference in new files, fit Markdown view to width, and black on white Markdown view.
 - **Updates:** auto check for updates, with **Check now**.
 
 ### Updates
@@ -126,7 +126,7 @@ Deployment only updates compatible installations and never uninstalls an app. Se
 - `androidApp/src/main/kotlin/com/notebookplush/MainActivity.kt`: Sora editor adapter, document picker, and local autosave.
 - `androidApp/src/main/kotlin/com/notebookplush/JsonHighlighting.kt`: offline TextMate grammar/theme setup.
 - `shared/src/commonMain/kotlin/com/notebookplush/model/Workspace.kt`: document tabs and selection.
-- `shared/src/commonMain/kotlin/com/notebookplush/ui/`: the Markdown preview, its images, tables, and zoom.
+- `shared/src/commonMain/kotlin/com/notebookplush/ui/`: the Markdown view, its images, tables, and zoom.
 - `androidApp/src/main/kotlin/com/notebookplush/storage/`: atomic workspace persistence and state retained across rotation.
 - `androidApp/src/main/kotlin/com/notebookplush/update/`: hosted checks, download verification, reminders, and installer handoff.
 - `tools/`: shared hosting configuration and publication scripts.

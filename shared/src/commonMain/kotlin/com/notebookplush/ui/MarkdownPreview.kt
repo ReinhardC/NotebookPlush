@@ -170,7 +170,7 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
     val annotator = remember(links, pictures, described) { previewAnnotator(links, pictures, described) }
     val body = TextStyle(color = colors.onSurface, fontSize = 15.sp, lineHeight = 22.sp)
     fun heading(size: Int) = body.copy(fontSize = size.sp, lineHeight = (size * 1.3f).sp, fontWeight = FontWeight.SemiBold)
-    BoxWithConstraints(modifier.background(colors.surface).semantics { contentDescription = "Markdown preview" }
+    BoxWithConstraints(modifier.background(colors.surface).semantics { contentDescription = "Markdown view" }
         .onGloballyPositioned { zoom.pane = it }.liftsPictures(zoom)) {
         val side = if (fitWidth) SideMargin else maxOf(SideMargin, (maxWidth - ReadingWidth) / 2)
         // A zoomed picture rests where the text does: between the bars.

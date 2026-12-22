@@ -1,6 +1,6 @@
 # Markdown reference
 
-A new Markdown file starts with this page: each thing Markdown can do, written out so the source and the preview can be read side by side. Keep what is useful and delete the rest. To start with an empty file instead, turn off **Markdown reference in new files** in Settings.
+A new Markdown file starts with this page: each thing Markdown can do, written out so the source and the Markdown view can be read side by side. Keep what is useful and delete the rest. To start with an empty file instead, turn off **Markdown reference in new files** in Settings.
 
 Select some text and the popup over it does most of this for you.
 
@@ -94,7 +94,7 @@ Columns are set apart with `|`, and the line under the headings sets how each is
 | Pears | ripe | 4 |
 | Plums | **very** ripe | 12 |
 
-Pinch a table in the preview to lift it out and zoom it.
+Pinch a table in the Markdown view to lift it out and zoom it.
 
 ## Pictures
 
@@ -122,7 +122,7 @@ Three dashes on a line of their own draw a line across the page:
 
 ---
 
-That is all of it. The preview button in the bottom bar switches between source only, both, and preview only.
+That is all of it. The view button in the bottom bar switches between source only, both, and Markdown view only.
 
 [picture]: data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAPAAAAB4CAMAAAD7aI8VAAAAYFBMVEX/4pby2ZzczKHLwKW9uKizsaqpq6ygpa6Wn7GLmLOBkrV5jbdxh7hpg7pjfrtde71Yd75SdL9McMBMbJ1LapxKap1KapxKaptFa8JJbsFAaL87XqYsRHMsRHIsRHErQnDGz9FXAAAE7ElEQVR42u3b22KqOBQG4AWBQDjYmYHSmano+7/lzgkIIhhOEkP+m90WjX57hUBWLfx/soADO7ADO7ADO7BB4H9PFgd2YAf+cPB/J4sDWw/+52RxYAe2Dfz3yeLA1oP/Olkc2IFtA3+dLA5sPfhysjiwkckHX1gMzvMLPfUuGQ3/Il+Hhtz0XL7yBCPfo/H9kGSMvCLGg7+y0AMlXpCsIpsNzi4PXB6UfK0AZybnEg+5LJj+XyyM0eA8hJGgLLcQnCMYjZ/m1oGnvExsGTjNA5iMny0iQ2poshheJMiXjGssOPVegSHOLAJnwUsvm9T2gJPXBQaI0mQ+ODEyOgVmK/X8kQ0FaxWYnsWpJeA00vJCYAmYpIEe2E/IbDAxMYmvB/ZIMnfozwZDTOwAx54mGCdnAxMHfgWODQyJNb0QkrljGwmOtSscWQImupelKLakwkjzxiO2AxzFoR4YxbNLDJGZ0TuJw3j2wIaCY1/vFI5sAUeh5oy2BYwjf58CR4DNjE6Jg2jBwKaCcfTyyuQv8ZoLxvjFpPaWjWowOJy+NAULwaGxmRYHeNmoBoNpRsXeUq/h4HDkPPaXj2g4OERPiuyhFQNCMB3lodOHg30yJHsoWPNiMOe1hwn2DyX7XoP2/HXcKTBCiL0avZFPSMI+/1I8CfukDUkIvRdkePaMvYIQ2mR4GBk5jGKSMmP106R6kvZgSfEZleNws7e2T+CBGgQ4IhmVNsiypJaiZKnKvrZkB9lRerjBVxRO3eayAalVJZksKdU0Ds0IO3uGKHiexribiMiYgPiHWysxb2dKh3L6fM6mI2UEG4QV4AC31pXUp2w6aBKH5qjhwrDCWm2eTp2RKEC+bwC4eVf7hY7PljRWao4+Vg27WlV0IUp9NBqq96VU0L5E++/OO8E9NMHvxx4B7tBVkZMQnQLcrWR09Raz236wQPMVs0jZ33CcAVx1l8SC8E2g/eB2dv/S2R0Hvrc72gCwik4jtDN6NbjZKT90Br7b/aJ2+Oym6AQjT/xZlrdDYI20qr5b4M9DVLo2Wz2lvX0Cy6xSKnHXkah0bbaY3b8lRbNe1tFgvt+TVI66y9zuarrvGnk1Ry3R/H6MNfAOAst3Lai1gNV1zb651oNc+YG67tyy2nPRfCGDrdSwwMoFtfRohD2Ql7zm6moWWixkGZvfsIVaB6xgRVV1pQO2rPUSNL9Qh7JDvSNYvLcWu8w6UNcdesZ2WqjZNkv05bcHb4tV1C260Ecr6lJ0jLrfR2haecZL+821HHvbDNtHXyV61pW6YbOmaBphpPwmZuoDA56HEI4ITJW2LUW9Sxr0rNndsfktioBTecY+wvSsOYrpz9M0LcSi/wujZy0v7W7Y7uJ162b3HLNsBcuCczrDD9P9nD8cJktbvyNdocUt6rIm+KuUsuMOR5X2sdD3xYWeF3i2INdvxT4r9H5oUG4sjijtZKH3QEM7jw8r7fTSvSmajgbKPD5eqy7dW6PldgCau6jarDzegq5TK3sfMBD7BP1TLFS3O/HmrAVTtT30vdtNF7K5pNVra/sy13Y7ALX5kehaaZ0U302XsOp10pqeouy1/fSsfLBPAKu76XvbK5u6rWpbbfVgA/8p4H7r5H5TmoT9XGVL8d72ZfpjfBS4Y9f9nuEgt9EO1AeCFfjQdB1pKdoAXhYHtj1/AKj+0rHteIBUAAAAAElFTkSuQmCC
 [drawing]: data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNDAgOTAiPjxyZWN0IHdpZHRoPSIyNDAiIGhlaWdodD0iOTAiIHJ4PSIxMiIgZmlsbD0iI2VhZjBmOCIvPjxjaXJjbGUgY3g9IjQ4IiBjeT0iNDUiIHI9IjI2IiBmaWxsPSIjNDE2ZGE3Ii8+PHJlY3QgeD0iOTIiIHk9IjIyIiB3aWR0aD0iNDYiIGhlaWdodD0iNDYiIHJ4PSI4IiBmaWxsPSIjZTBhOTRhIi8+PHBhdGggZD0iTTE2MCA2OCAxODYgMjIgMjEyIDY4WiIgZmlsbD0iIzVhOWE2ZSIvPjxwYXRoIGQ9Ik0yMiA4MEgyMTgiIHN0cm9rZT0iIzI5M2I1MiIgc3Ryb2tlLXdpZHRoPSIyIiBzdHJva2UtbGluZWNhcD0icm91bmQiLz48L3N2Zz4=

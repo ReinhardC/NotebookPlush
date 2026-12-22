@@ -6,7 +6,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ### A color of your own
 
-- **Settings > Interface > Color** changes the color the app is tinted with: pick one of nine, or set hue and saturation with the sliders. The app takes it on as you drag, in light and dark mode: the bars, tabs, buttons, text, selection, the notebook at the top left, and the links in the preview.
+- **Settings > Interface > Color** changes the color the app is tinted with: pick one of nine, or set hue and saturation with the sliders. The app takes it on as you drag, in light and dark mode: the bars, tabs, buttons, text, selection, the notebook at the top left, and the links in the Markdown view.
 - Text stays as readable in every color as it is in blue. JSON values keep the colors that tell them apart; one that the keys would look like, such as the green of texts when the app is green, turns blue instead.
 - The app's icon on the home screen stays blue.
 
@@ -43,25 +43,25 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 - **Text encoding** in the toolbar's menu shows the tab's encoding and offers others, among them ISO 8859-1 and 8859-15, Windows-1250 and 1251, Shift JIS, and GB 18030. **Reload** reads the file again in the chosen one, for when its letters look wrong; **Use to save** keeps the text and converts the file at the next save.
 - Nothing is replaced by question marks: if the text has a character that the encoding lacks, the file is not saved, and a message names the character.
 
-### Markdown preview
+### Markdown view
 
-- A tab whose name ends in `.md` or `.markdown` gets a preview button in the bottom bar, beside Undo. Other tabs do not show it. To start a Markdown file, hold `+` and choose **New Markdown file**, or rename a tab to `something.md`.
-- Each tap moves to the next view: **source only**, **split**, then **preview only**, and back. The button's icon shades the part of the window the preview takes, in the same color as the tools beside it. The choice applies to every Markdown tab and survives restarts; it starts at split.
-- **Split** puts the source on the left and the preview on the right. In a window narrower than 600 dp, such as a phone in portrait, the preview sits under the source instead, and the two share the space between the bars. Each pane scrolls on its own.
+- A tab whose name ends in `.md` or `.markdown` gets a view button in the bottom bar, beside Undo. Other tabs do not show it. To start a Markdown file, hold `+` and choose **New Markdown file**, or rename a tab to `something.md`.
+- Each tap moves on: **source only**, **split**, then **view only**, and back. The button's icon shades the part of the window the view takes, in the same color as the tools beside it. The choice applies to every Markdown tab and survives restarts; it starts at split.
+- **Split** puts the source on the left and the Markdown view on the right. In a window narrower than 600 dp, such as a phone in portrait, the Markdown view sits under the source instead, and the two share the space between the bars. Each pane scrolls on its own.
 - **Movable divider:** drag the divider between the panes, marked by a small pill at its middle, to give either pane more room, down to 15% for the other; double-tap it to make them equal again. The position is remembered across restarts and is the same for every Markdown tab. With word wrap on, the source no longer flickers while the divider moves.
-- **Dragging the divider past its limit** switches the view: past the preview's 15% the preview goes and the source takes the window, past the editor's 15% the editor goes and only the preview shows. The window shows the result while you hold, so you can come back within the limit to keep the split, and letting go settles it. Choosing split again brings the divider back to where it was before.
-- **Following edits:** the preview follows the text as you type, and scrolls to the place you are editing when that is out of view: to the block that changed, and within a long list, table, or code block to about the line. An edit already in view moves nothing.
-- **Scrolling both panes together:** in split view, put one finger on the source and one on the preview and move them up or down. The source scrolls, a flick included, and the preview follows to show the same part of the document; both reach the top and the bottom together. With a finger in only one pane, that pane scrolls alone as before.
+- **Dragging the divider past its limit** switches too: past the Markdown view's 15% it goes and the source takes the window, past the editor's 15% the editor goes and only the Markdown view shows. The window shows the result while you hold, so you can come back within the limit to keep the split, and letting go settles it. Choosing split again brings the divider back to where it was before.
+- **Following edits:** the Markdown view follows the text as you type, and scrolls to the place you are editing when that is out of view: to the block that changed, and within a long list, table, or code block to about the line. An edit already in view moves nothing.
+- **Scrolling both panes together:** in split view, put one finger on the source and one on the Markdown view and move them up or down. The source scrolls, a flick included, and the Markdown view follows to show the same part of the document; both reach the top and the bottom together. With a finger in only one pane, that pane scrolls alone as before.
 - It renders GitHub-flavored Markdown: headings, emphasis, lists, task lists, tables, quotes, code blocks, images, and links, which open in the browser.
 - **Paragraphs in a list item** are set apart like those outside lists, so they no longer sit closer together than the lines of wrapped text.
 - **List items** are all equally far apart, with a little more room than before. The first item of a nested list used to sit closer to its parent than the parents did to each other. The checkboxes of a task list are as tall as the text and level with it.
-- **Fit preview to width** (Settings, off by default): on a wide window the text keeps a readable width and is centered; with the setting on, text, tables, and images use the whole pane instead, and follow it as the divider is moved. Images still grow no larger than their own size.
-- **Black on white preview** (Settings, off by default) draws the preview as black text on a white page instead of in the app's colors, in dark mode too.
-- **Preview only** hides the editor and its keyboard. Undo, Redo, and Search rest until the source is back; Save still works. **Ctrl+F**, **Ctrl+H**, and **F3** return to split so the search has a source to act on.
+- **Fit Markdown view to width** (Settings, off by default): on a wide window the text keeps a readable width and is centered; with the setting on, text, tables, and images use the whole pane instead, and follow it as the divider is moved. Images still grow no larger than their own size.
+- **Black on white Markdown view** (Settings, off by default) draws it as black text on a white page instead of in the app's colors, in dark mode too.
+- **View only** hides the editor and its keyboard. Undo, Redo, and Search rest until the source is back; Save still works. **Ctrl+F**, **Ctrl+H**, and **F3** return to split so the search has a source to act on.
 
 ### Markdown reference in new files
 
-- A new Markdown file starts with a **reference page**: every kind of Markdown the preview draws, written out so that the source and the preview can be read side by side. It covers text styles, headings, lists and tasks, links, quotes and notices, code, tables, pictures, an SVG drawing, and lines. Keep what is useful and delete the rest.
+- A new Markdown file starts with a **reference page**: every kind of Markdown the Markdown view draws, written out so that the source and the Markdown view can be read side by side. It covers text styles, headings, lists and tasks, links, quotes and notices, code, tables, pictures, an SVG drawing, and lines. Keep what is useful and delete the rest.
 - The page counts as unchanged, so the tab closes without a question until something is typed into it.
 - Its two pictures are kept in the page itself, at the very end of the source, so they show without a network or a saved file.
 - **Markdown reference in new files** (Settings, on by default) turns it off, and a new Markdown file is empty again. Text and JSON files always start empty.
@@ -73,29 +73,29 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 - **Every button is a toggle.** Bold on bold text takes the bold off, a heading 2 on a heading 2 makes it plain again, and a list button on a list removes its markers.
 - **The words stay selected** and the popup stays up, so formats can follow one another: bold, then italic. Each press is one step for Undo.
 - **Inline formats** wrap the selection and hug the words when it takes in the spaces around them. Over several lines each line gets its own pair. With only a caret, a word under it is formatted whole, and anywhere else an empty pair is put in to type into.
-- **Underline** has no Markdown marks, so it is written `<u>like this</u>`, and the preview draws it underlined.
+- **Underline** has no Markdown marks, so it is written `<u>like this</u>`, and the Markdown view draws it underlined.
 - **Code** over several lines becomes a fenced block around the whole lines.
 - **Link** wraps the selection as `[selection](url)` with `url` selected to type over. A selected web address becomes the link's address, with its text selected.
 - **Headings and lists** act on every line the selection touches and replace one another: a bullet becomes a heading, a heading a numbered item. Numbered lists count up, and a task keeps its tick.
 - **Quote** goes around whatever the lines are, the empty ones between them too.
 
-### Images in the preview
+### Images in the Markdown view
 
 - Images load from the web (`https`), from the document itself (`data:` links), and from files on the device, as PNG, JPEG, GIF (first frame), WebP, or SVG. They are sized as a web page sizes them, one image pixel to one dp, and never wider than the text. An image that cannot be shown leaves a small struck-through frame.
 - **Pasting a picture:** with a picture on the clipboard, Paste in a Markdown tab writes it into the document: `![picture][picture-1]` at the caret, and the picture itself on a line at the very end of the text, so its long line is out of the way. A few selected words become the text in the brackets. Pictures are numbered on, and one Undo takes a paste back.
 - A pasted picture of up to 100 KB goes in exactly as it is. A larger one is made smaller first: redrawn at up to 1600 pixels on its longer side and packed as JPEG, or as WebP when parts of it are see-through, at the largest size that fits 100 KB. A photo is turned upright the way the camera held it. In other tabs, and with text on the clipboard, Paste does what it always did.
-- **Pictures held by other apps**, written as `![statue](content://media/external/file/123)`, load when the app is allowed to read them; for the gallery's pictures that is the same access to the device's files that pictures beside the document need, and the preview asks for it. Such an address only means something on the device it came from.
+- **Pictures held by other apps**, written as `![statue](content://media/external/file/123)`, load when the app is allowed to read them; for the gallery's pictures that is the same access to the device's files that pictures beside the document need, and the Markdown view asks for it. Such an address only means something on the device it came from.
 - **A picture that cannot be loaded** shows the small crossed frame followed by the text in its brackets, as a web page does. Without such text it shows the frame alone.
 - **Pictures kept in the document** can be as large as they need to be, written out in the image's round brackets or named there and given on a line of their own, as `[name]: data:image/png;base64,...`. That second way keeps the long line out of the text, at the end of the file for instance.
-- A picture written as code, such as `` `![chart](chart.png)` ``, is an example of one: it is shown as written, and no longer makes the preview ask for access to files.
-- Web images are fetched from their servers when the preview shows them, which tells those servers the file was opened.
-- **Images beside the file**, such as `![chart](images/chart.png)`, need the app to read files other than the one that was opened. The first time a Markdown file refers to one, the preview asks for access to the files on the device; **Allow access** opens Android's page for it (a permission dialog on Android 10 and earlier), and **Not now** leaves a one-line reminder with the same button. The access is used only to show these images. Paths are read relative to the file's folder; `../`, absolute paths, and `file:` links work too.
-- The app has to know which folder a file is in, and only some ways of opening a file say so: the **Open** button browsing internal storage or a memory card does, as do most file managers' "Open with". Files from Recent, cloud storage, or another app's share usually do not, and neither does a tab that was never saved; the preview then says that images beside the file cannot be shown.
+- A picture written as code, such as `` `![chart](chart.png)` ``, is an example of one: it is shown as written, and no longer makes the Markdown view ask for access to files.
+- Web images are fetched from their servers when the Markdown view shows them, which tells those servers the file was opened.
+- **Images beside the file**, such as `![chart](images/chart.png)`, need the app to read files other than the one that was opened. The first time a Markdown file refers to one, the Markdown view asks for access to the files on the device; **Allow access** opens Android's page for it (a permission dialog on Android 10 and earlier), and **Not now** leaves a one-line reminder with the same button. The access is used only to show these images. Paths are read relative to the file's folder; `../`, absolute paths, and `file:` links work too.
+- The app has to know which folder a file is in, and only some ways of opening a file say so: the **Open** button browsing internal storage or a memory card does, as do most file managers' "Open with". Files from Recent, cloud storage, or another app's share usually do not, and neither does a tab that was never saved; the Markdown view then says that images beside the file cannot be shown.
 
 ### Tables and zooming
 
 - **Tables** always show all their columns, without sideways scrolling. Columns are as wide as their contents; in a narrow pane the cells wrap, and a table that is still too wide is drawn smaller as a whole. Column alignment (`:--`, `:-:`, `--:`) is followed.
-- **Zooming an image or a table:** pinch it in the preview to lift it out of the text and zoom it. Once it is larger it stays up, over the preview pane only: pinch to zoom further, and drag to move it.
+- **Zooming an image or a table:** pinch it in the Markdown view to lift it out of the text and zoom it. Once it is larger it stays up, over its own pane only: pinch to zoom further, and drag to move it.
 - It stays exactly where and as large as you leave it, partly off the edge too, and never moves by itself; it only cannot be pushed out of sight altogether, a finger's width of it always stays in the pane. A flick with one finger carries it on a little; set down, or let go after a pinch, it stays put.
 - The **×** in the corner, pinching it smaller again, a single tap on it or beside it, or Back returns it to the text. Two fingers moving together still scroll, and switching tabs puts it back.
 - Tables and SVG images stay sharp at any size, since they are drawn from their text and shapes; photos soften beyond their own pixels.
@@ -109,7 +109,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ### New files and the selection popup
 
-- **`+` starts a text file.** A tap on `+` opens `untitled.txt`, as does the first launch and closing the last tab. Hold `+` to choose **New JSON file**, **New Markdown file**, or **New text file**. The name's ending decides the rest: `.json` gets highlighting and indent guides, `.md` the preview.
+- **`+` starts a text file.** A tap on `+` opens `untitled.txt`, as does the first launch and closing the last tab. Hold `+` to choose **New JSON file**, **New Markdown file**, or **New text file**. The name's ending decides the rest: `.json` gets highlighting and indent guides, `.md` the Markdown view.
 - **Right click:** with a mouse, a right click on a tab or on `+` opens the menu that holding it does.
 - **Mouse pointer:** over the tab bar and the bottom toolbar the pointer is the plain arrow; it used to stay the editor's text caret there. Over the text, and over the search and replace fields, it is the caret.
 - **Selecting with the mouse:** the pointer no longer stays a grabbing hand after a selection, which also kept the selection popup away. The popup now comes up when the button is let go, over the start of the selection or under its end, instead of at the top of the editor.
