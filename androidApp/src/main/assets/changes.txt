@@ -19,6 +19,7 @@
 - The scrollbar comes back however you scroll, not only after a fast flick
 - Let go of the scrollbar in motion and it runs on a little before it stops
 - Split view: the divider's handle is slimmer
+- Tabs: the inactive ones look as they did before, with their names in the app's color
 
 2026-12-20
 - Hold Open for a list of recent files
