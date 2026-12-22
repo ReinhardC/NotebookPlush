@@ -17,6 +17,8 @@
 - Split view: move the divider by its handle, which is out of the scrollbar's way now
 - The scrollbar is wider, easier to grab, and stays for 6 seconds
 - The scrollbar comes back however you scroll, not only after a fast flick
+- Let go of the scrollbar in motion and it runs on a little before it stops
+- Split view: the divider's handle is slimmer
 
 2026-12-20
 - Hold Open for a list of recent files

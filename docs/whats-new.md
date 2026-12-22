@@ -12,6 +12,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 - The **scrollbar** of the text is wider, and a finger can take hold of it a little beside its handle as well.
 - It comes back however the text is scrolled, slowly too, and stays for 6 seconds after you let go. Before, only a fast flick brought it back, for 3 seconds.
+- **Let go of it in motion** and it runs on a little, slowing down until it rests; the map stays until then. The faster it was, the farther it goes. Touch the text to stop it. Let go of slowly, it stays where you put it.
 - Its handle moves between the tab bar and the toolbar. It used to go under them at the ends of the text, where it could not be reached.
 
 ### A map of the text beside the scrollbar

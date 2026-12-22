@@ -57,6 +57,8 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
         return if (y < obscuredTop || y >= height - obscuredBottom) null else super.onResolvePointerIcon(event, pointerIndex)
     }
 
+    val scrollbar = Scrollbar(this)
+
     private val glass = EdgeMagnifier(this)
 
     /** Whether the magnifier marks the spot the caret is taken from; it takes Android 10. */
@@ -133,6 +135,7 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
      */
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        scrollbar.onTouch(event)
         if (event.isFromSource(InputDevice.SOURCE_MOUSE)) return onMouse(event)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             relayDriver = event.getPointerId(0)
@@ -395,14 +398,12 @@ private class InsetRenderer(private val insetEditor: InsetCodeEditor) : EditorRe
         if (whitespace && insetEditor.isEditable()) drawWhitespace(canvas)
     }
 
-    private val scrollbar = Scrollbar(insetEditor)
-
     override fun drawScrollBarsAndMinimap(canvas: Canvas) {
         super.drawScrollBarsAndMinimap(canvas)
-        scrollbar.draw(canvas)
+        insetEditor.scrollbar.draw(canvas)
     }
 
-    override fun getVerticalScrollBarRect(): RectF = scrollbar.reach()
+    override fun getVerticalScrollBarRect(): RectF = insetEditor.scrollbar.reach()
 
     private fun drawWhitespace(canvas: Canvas) {
         val editor = insetEditor

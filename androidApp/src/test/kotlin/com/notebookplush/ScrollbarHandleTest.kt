@@ -29,5 +29,6 @@ class ScrollbarHandleTest {
         val scrolled = 300f / (1000 - handle.lengthInFullBar) * 3000
         assertEquals(1500f, scrolled, .01f)
         assertEquals(300f, handle.start(scrolled.toInt()) - handle.start(0), .5f)
+        assertEquals(scrolled, 300f * handle.pace, .01f)
     }
 }

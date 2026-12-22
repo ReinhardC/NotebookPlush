@@ -39,6 +39,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
@@ -138,7 +139,7 @@ import kotlin.math.roundToInt
 
 /** The divider between editor and preview, and the handle that comes out of it into the preview's margin. */
 private val DividerWidth = 4.dp
-private val HandleDepth = 14.dp
+private val HandleDepth = 7.dp
 private val HandleLength = 48.dp
 /** The place around the handle that takes hold of it, from the divider on: the editor's edge is its scrollbar's. */
 private val GripDepth = 32.dp
@@ -701,10 +702,15 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
                 val dividerColor = lerp(colors.surface, colors.onSurface, .18f)
                 Box(Modifier.layoutId(Pane.Divider).background(dividerColor))
                 // In one piece with the divider, with a line along it to mark it as movable.
-                Box(Modifier.layoutId(Pane.Handle).background(dividerColor,
-                    if (stacked) RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)
-                    else RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp)).drawBehind {
-                    val mark = if (stacked) Size(24.dp.toPx(), 3.dp.toPx()) else Size(3.dp.toPx(), 24.dp.toPx())
+                Box(Modifier.layoutId(Pane.Handle).drawBehind {
+                    // Rounded away from the divider only: the corners on its side are cut off.
+                    val round = HandleDepth.toPx()
+                    clipRect {
+                        drawRoundRect(dividerColor, if (stacked) Offset(0f, -round) else Offset(-round, 0f),
+                            if (stacked) Size(size.width, size.height + round) else Size(size.width + round, size.height),
+                            CornerRadius(round))
+                    }
+                    val mark = if (stacked) Size(24.dp.toPx(), 2.dp.toPx()) else Size(2.dp.toPx(), 24.dp.toPx())
                     drawRoundRect(lerp(colors.surface, colors.onSurface, .55f), center - Offset(mark.width / 2, mark.height / 2),
                         mark, CornerRadius(mark.minDimension / 2))
                 })

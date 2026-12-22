@@ -14,6 +14,9 @@ class ScrollbarHandle(private val top: Float, private val room: Float, height: I
     /** Where the handle begins with the text scrolled by [scroll]. */
     fun start(scroll: Int): Float = top + (room - length) * (scroll.toFloat() / most).coerceIn(0f, 1f)
 
+    /** How far the text scrolls for each pixel the handle moves. */
+    val pace = most / (room - length)
+
     /** How long the handle would be with the same way to go in a bar as long as the whole view. */
     val lengthInFullBar = height - (room - length)
 }
