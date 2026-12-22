@@ -25,6 +25,7 @@
 - Updates: after Later, one tap on Check now brings the reminders back before the week is over
 - The scrollbar's map writes out the words you searched for in long files too, instead of blocks
 - Tabs: the names of the inactive ones are fainter, so the active one stands out more
+- The scrollbar's map shows found words at the same size as the rest of its text, only in yellow
 
 2026-12-20
 - Hold Open for a list of recent files
