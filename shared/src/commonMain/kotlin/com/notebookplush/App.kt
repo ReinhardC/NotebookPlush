@@ -1470,8 +1470,8 @@ private fun tabFace(active: Boolean): Color {
     return when {
         active -> colors.surface
         // The paper is warm, and thinned over the blue bar it turns grey, so light mode takes the page's blue.
-        colors.isLight -> colors.background.copy(alpha = .8f)
-        else -> colors.surface.copy(alpha = .65f)
+        colors.isLight -> colors.background.copy(alpha = .4f)
+        else -> colors.surface.copy(alpha = .49f)
     }
 }
 

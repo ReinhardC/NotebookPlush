@@ -21,7 +21,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 - While you drag the **scrollbar** of the text, a small map of the whole text shows to the left of it, very faint, on a strip that joins the tab bar and the toolbar. The strip has their color and opacity, and reaches the right edge behind the scrollbar. A box in it marks the part in view and moves along as you drag. It reaches far enough to the left to be seen beside your finger.
 - While a search is open, the **words it has found stand out** in the map in bright yellow, with a dark edge around them in light mode. One too far to the right for the map shows at its right edge. Drag until the box is over one.
-- The letters are drawn as long as they can be read. In a longer text every word is a small bar, also one that was found, as the whole text always fits.
+- The letters are drawn as long as they can be read. In a longer text every word is a small bar, as the whole text always fits. The words that were found are still written out, a little larger than the text around them. Where two would cover each other, only one is.
 - The map takes the place of the box with a line number, and the scrollbar's handle stays under your finger, in the app's color.
 
 ### To the top or the bottom with a tap
@@ -145,7 +145,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 ### Bars and app icon
 
 - **Bar opacity** (Settings) is a slider for how solid the tab bar and the bottom toolbar are over the text scrolling behind them, from clear at 0% to solid at 100%. It starts at 70% and takes effect as you drag.
-- In light mode the bars are a blue tint of the page; in dark mode they are darker surfaces. The tabs behind the active one, and the **+**, are a little lighter than the bar, with names and icons in a darker shade of the app's color. They set off the active tab, which has the page's own colour, and the accent line.
+- In light mode the bars are a blue tint of the page; in dark mode they are darker surfaces. The tabs behind the active one, and the **+**, are a little lighter than the bar and let it show through, with names and icons in a darker shade of the app's color. They set off the active tab, which has the page's own colour, and the accent line.
 - **Show app icon** (Settings, under Interface, on by default) hides the plush notebook at the top-left corner when turned off. The tabs then use its width, and the page margins stay as they are.
 
 ### Selecting with two fingers
