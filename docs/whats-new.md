@@ -8,6 +8,11 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 - When the app finds an update, the dialog lists **what's new** in it: every change since the version you have, also when you skipped some. When there is no update, **Check now** shows the latest changes in the version you have.
 
+### To the top or the bottom with a tap
+
+- Tap the **tab bar** where it is empty, left of the tabs or on the notebook, to scroll all the way up. Tap the **bottom toolbar** where it is empty, left of its buttons or on the save status, to scroll all the way down.
+- It scrolls what is in view: the text, the Markdown view, or both in split view. The cursor stays where it is.
+
 ### A color of your own
 
 - **Settings > Interface > Color** changes the color the app is tinted with: pick one of nine, or set hue and saturation with the sliders. The app takes it on as you drag, in light and dark mode: the bars, tabs, buttons, text, selection, the notebook at the top left, and the links in the Markdown view.

@@ -76,6 +76,7 @@ import com.notebookplush.model.Document
 import com.notebookplush.model.EvenSplit
 import com.notebookplush.model.LocalImages
 import com.notebookplush.model.Palette
+import com.notebookplush.model.DocumentEnd
 import com.notebookplush.model.SourcePane
 import com.notebookplush.model.NewFile
 import com.notebookplush.model.PreviewMode
@@ -358,6 +359,10 @@ fun App(
         LaunchedEffect(goToLineRequest) {
             if (goToLineRequest > 0) { showingSettings = false; goingToLine = true }
         }
+        val currentSource by rememberUpdatedState(sourcePane)
+        val together = remember { ScrollTogether { currentSource() } }
+        // A tap on the empty part of a bar: the panes that show go to that end. Settings stay where they are.
+        val goTo = { end: DocumentEnd -> together.goTo(end, sourceShows = !editorHidden) }
         val muted = colors.onSurface.copy(alpha = .6f)
         // Immersive chrome draws through the cutout area.
         val chromeInsets = if (fullScreen) WindowInsets.statusBars.union(WindowInsets.navigationBars)
@@ -388,8 +393,8 @@ fun App(
                 else EditorWithPreview(preview, workspace.active.id, workspace.active.text,
                     if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, previewFitWidth, previewBlackOnWhite,
                     previewSplit, onPreviewSplitChanged, onPreviewModeChanged,
-                    localImages, onAllowLocalImages, onDeclineLocalImages, onTask, sourcePane, editor)
-                FileBar(workspace, changedFiles, unreachableFiles,
+                    localImages, onAllowLocalImages, onDeclineLocalImages, onTask, together, editor)
+                FileBar(workspace, changedFiles, unreachableFiles, onEmptyTap = { goTo(DocumentEnd.Top) },
                     onNew = { showingSettings = false; onNew(it) },
                     onSelect = { showingSettings = false; onSelect(it) },
                     onClose = { id -> onCloseTabs(setOf(id), null) { lastDocumentId = it } },
@@ -539,14 +544,18 @@ fun App(
                             // As search opens, these slide left, and off the left edge when space runs out.
                             RightAnchored(fileToolsWidth, Modifier.weight(1f).fillMaxHeight()) {
                                 Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-                                    if (showStatus) {
-                                        Text(saveStatus, color = muted, fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.End,
-                                            overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                                        Spacer(Modifier.width(8.dp))
-                                    } else Spacer(Modifier.weight(1f))
-                                    if (showPosition) {
-                                        Text(position, color = muted, fontSize = 11.sp)
-                                        Spacer(Modifier.width(8.dp))
+                                    // Whatever the buttons leave, with the texts in it.
+                                    Row(Modifier.weight(1f).fillMaxHeight().onEmptyTap { goTo(DocumentEnd.Bottom) },
+                                        verticalAlignment = Alignment.CenterVertically) {
+                                        if (showStatus) {
+                                            Text(saveStatus, color = muted, fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.End,
+                                                overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                                            Spacer(Modifier.width(8.dp))
+                                        }
+                                        if (showPosition) {
+                                            Text(position, color = muted, fontSize = 11.sp)
+                                            Spacer(Modifier.width(8.dp))
+                                        }
                                     }
                                     leading.forEach { button ->
                                         key(button) {
@@ -658,7 +667,7 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
     blackOnWhite: Boolean,
     split: Float, onSplitChanged: (Float) -> Unit, onModeChanged: (PreviewMode) -> Unit,
     images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit, onTask: (Int) -> Unit,
-    sourcePane: () -> SourcePane?,
+    together: ScrollTogether,
     editor: @Composable (Modifier, Boolean, Boolean) -> Unit) {
     val focus = LocalFocusManager.current
     BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -675,8 +684,6 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
         var leaving by remember(mode, stacked) { mutableStateOf<PreviewMode?>(null) }
         // The share to come back to after such a drag, when split view is next chosen.
         val before = remember { floatArrayOf(EvenSplit) }
-        val currentSource by rememberUpdatedState(sourcePane)
-        val together = remember { ScrollTogether { currentSource() } }
         Layout({
             if (mode != PreviewMode.Full) editor(Modifier.layoutId(Pane.Editor), dark, !stacked || leaving == PreviewMode.Off)
             if (mode != PreviewMode.Off) MarkdownPreview(document, text,
@@ -809,6 +816,7 @@ private fun FileBar(
     workspace: Workspace,
     changedFiles: Set<Long>,
     unreachableFiles: Set<Long>,
+    onEmptyTap: () -> Unit,
     onNew: (NewFile) -> Unit,
     onSelect: (Long) -> Unit,
     onClose: (Long) -> Unit,
@@ -827,10 +835,13 @@ private fun FileBar(
     val colors = MaterialTheme.colors
     val newTabReveal = remember { BringIntoViewRequester() }
     // The mark deliberately overflows this slim strip onto the text below it.
-    Box(Modifier.fillMaxWidth().height(FileBarHeight).background(toolbarColor(barOpacity))) {
+    Box(Modifier.fillMaxWidth().height(FileBarHeight).background(toolbarColor(barOpacity)).onEmptyTap(onEmptyTap)) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = if (showLogo) 90.dp else 4.dp, end = 4.dp)) {
-            Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).widthIn(min = maxWidth),
-                verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End)) {
+            // The row takes the taps that just miss a tab, between two or above one, so that they do not
+            // count as on the empty bar.
+            Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).widthIn(min = maxWidth)
+                .wrapContentWidth(Alignment.End).onEmptyTap {},
+                verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 workspace.documents.forEach { document ->
                     key(document.id) {
                         val active = !showingSettings && document.id == workspace.activeId
@@ -875,6 +886,13 @@ private fun FileBar(
                 },            colorFilter = LocalPalette.current.pictureMatrix?.let { ColorFilter.colorMatrix(it) },
         )
     }
+}
+
+/** A tap that nothing in here takes for itself, as a tab or a button would. */
+@Composable
+private fun Modifier.onEmptyTap(onTap: () -> Unit): Modifier {
+    val tapped by rememberUpdatedState(onTap)
+    return pointerInput(Unit) { detectTapGestures { tapped() } }
 }
 
 /**

@@ -8,6 +8,7 @@ import android.graphics.drawable.Drawable
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.PointerIcon
+import com.notebookplush.model.DocumentEnd
 import com.notebookplush.model.SourcePane
 import io.github.rosemoe.sora.graphics.TextRowParams
 import io.github.rosemoe.sora.lang.styling.Spans
@@ -268,6 +269,14 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
             val motion = scroller
             motion.forceFinished(true)
             motion.fling(offsetX, offsetY, 0, velocity.roundToInt(), offsetX, offsetX, 0, scrollMaxY, 0, 0)
+            postInvalidateOnAnimation()
+        }
+
+        override fun goTo(end: DocumentEnd) {
+            val target = if (end == DocumentEnd.Top) 0 else scrollMaxY.coerceAtLeast(0)
+            val motion = scroller
+            motion.forceFinished(true)
+            motion.startScroll(offsetX, offsetY, 0, target - offsetY)
             postInvalidateOnAnimation()
         }
     }

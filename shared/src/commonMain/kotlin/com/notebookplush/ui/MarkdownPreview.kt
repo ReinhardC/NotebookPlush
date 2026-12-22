@@ -144,6 +144,7 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
     val zoom = rememberImageZoom()
     LaunchedEffect(document) { zoom.dismiss() }
     SideEffect { together.previewBusy = { zoom.lifted != null } }
+    GoToEnds(together, list)
     val pictures = rememberPreviewImages(images, zoom)
     val wanted by produceState(DevicePictures.None, text) { value = withContext(Dispatchers.Default) { devicePictures(text) } }
     val notice = images.missing(wanted)

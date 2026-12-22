@@ -1,16 +1,19 @@
 package com.notebookplush.ui
 
 import androidx.compose.foundation.MutatePriority
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -24,6 +27,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import com.notebookplush.model.DocumentEnd
 import com.notebookplush.model.SharedPlace
 import com.notebookplush.model.SourceBlock
 import com.notebookplush.model.SourcePane
@@ -33,6 +37,7 @@ import com.notebookplush.model.lineStarts
 import com.notebookplush.model.blockAt
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 /** How long the preview takes to come level with the source when the two start out apart. */
@@ -86,6 +91,16 @@ internal class ScrollTogether(private val source: () -> SourcePane?) {
     fun part() {
         held = false
         leader = null
+    }
+
+    /** Moves the preview to an end of the document; null while none shows. */
+    var previewGoTo: ((DocumentEnd) -> Unit)? = null
+
+    /** Moves the preview, if it shows, and the source, if [sourceShows], to an [end] of the document. */
+    fun goTo(end: DocumentEnd, sourceShows: Boolean) {
+        part()
+        if (sourceShows) source()?.goTo(end)
+        previewGoTo?.invoke(end)
     }
 }
 
@@ -175,6 +190,25 @@ internal fun FollowSource(together: ScrollTogether, content: String, blocks: Lis
         // At rest and level: from here an edit must not bring the preview back to the source.
         if (!together.moving) together.part()
     }
+}
+
+/** Lets [together] move [list], the preview's, to the ends of the document. */
+@Composable
+internal fun GoToEnds(together: ScrollTogether, list: LazyListState) {
+    val scope = rememberCoroutineScope()
+    DisposableEffect(together, list) {
+        together.previewGoTo = { end -> if (!together.previewBusy()) scope.launch { list.animateToEnd(end) } }
+        onDispose { together.previewGoTo = null }
+    }
+}
+
+private suspend fun LazyListState.animateToEnd(end: DocumentEnd) {
+    if (end == DocumentEnd.Top) return animateScrollToItem(0)
+    animateScrollToItem((layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
+    // That shows the last block from its start, and it may be taller than the pane.
+    val last = layoutInfo.visibleItemsInfo.lastOrNull() ?: return
+    val below = last.offset + last.size - (layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding)
+    if (below > 0) animateScrollBy(below.toFloat())
 }
 
 /** Where [place] is in the list's view, if the list has it laid out. */

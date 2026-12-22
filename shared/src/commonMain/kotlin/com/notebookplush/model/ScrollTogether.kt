@@ -20,7 +20,11 @@ interface SourcePane {
     fun lineTop(line: Int): Float
     fun scrollBy(distance: Int)
     fun fling(velocity: Float)
+    /** Moves smoothly to the start or the end of the text. */
+    fun goTo(end: DocumentEnd)
 }
+
+enum class DocumentEnd { Top, Bottom }
 
 /** A block of the document that the preview shows as its item [item]: lines [start] up to, not including, [end]. */
 data class SourceBlock(val item: Int, val start: Int, val end: Int)

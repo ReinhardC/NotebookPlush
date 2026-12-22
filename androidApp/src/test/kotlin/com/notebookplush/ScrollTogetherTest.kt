@@ -1,5 +1,6 @@
 package com.notebookplush
 
+import com.notebookplush.model.DocumentEnd
 import com.notebookplush.model.SharedPlace
 import com.notebookplush.model.SourceBlock
 import com.notebookplush.model.SourcePane
@@ -23,6 +24,7 @@ class ScrollTogetherTest {
         override fun lineTop(line: Int) = 20f + minOf(line, lines) * 10
         override fun scrollBy(distance: Int) = Unit
         override fun fling(velocity: Float) = Unit
+        override fun goTo(end: DocumentEnd) = Unit
     }
 
     // A heading, a blank line, a paragraph of six lines, two blank lines, and a list to line 40.
