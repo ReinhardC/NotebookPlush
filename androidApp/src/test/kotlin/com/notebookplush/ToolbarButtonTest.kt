@@ -13,9 +13,9 @@ import org.junit.Test
 
 class ToolbarButtonTest {
     @Test fun theButtonsStandInTheOrderAskedForWithTheRareOnesGreyed() {
-        assertEquals(listOf(Open, Save, Undo, Redo, Search, WordWrap, IndentGuides, Whitespace, GoToLine, Encoding, Settings),
+        assertEquals(listOf(Open, Save, Undo, Redo, Search, MarkdownView, WordWrap, IndentGuides, Whitespace, GoToLine, Encoding, Settings),
             ToolbarButton.entries.toList())
-        assertEquals(setOf(Open, Save, Undo, Search), SettingDefaults.ToolbarButtons)
+        assertEquals(setOf(Open, Save, Undo, Search, MarkdownView), SettingDefaults.ToolbarButtons)
     }
 
     @Test fun anyChoiceIsStoredAndReadBack() {
@@ -30,8 +30,15 @@ class ToolbarButtonTest {
 
     @Test fun aChoiceFromTheFirstVersionKeepsItsMeaning() {
         // There, text encoding and settings were in the bar by default, and a name meant the other way round.
-        assertEquals(setOf(Open, Save, Undo, Search), decodeToolbarButtons("Encoding,Settings"))
-        assertEquals(setOf(Save, Undo, Redo, Search, GoToLine), decodeToolbarButtons("Open,Redo,GoToLine"))
+        assertEquals(setOf(Open, Save, Undo, Search, MarkdownView), decodeToolbarButtons("Encoding,Settings"))
+        assertEquals(setOf(Save, Undo, Redo, Search, MarkdownView, GoToLine), decodeToolbarButtons("Open,Redo,GoToLine"))
+    }
+
+    @Test fun theMarkdownViewStaysInTheBarUntilItIsGreyed() {
+        // A choice stored before it could be chosen does not name it.
+        assertEquals(setOf(Save, Undo, Redo, Search, MarkdownView), decodeToolbarButtons("-Open,+Redo"))
+        assertEquals("-MarkdownView", encodeToolbarButtons(SettingDefaults.ToolbarButtons - MarkdownView))
+        assertEquals(SettingDefaults.ToolbarButtons - MarkdownView, decodeToolbarButtons("-MarkdownView"))
     }
 
     @Test fun theEarlierRedoSettingCountsUntilAChoiceIsMade() {
@@ -45,7 +52,7 @@ class ToolbarButtonTest {
         assertEquals(chosen, fittingButtons(chosen, 6))
         assertEquals(chosen, fittingButtons(chosen, 20))
         assertEquals(chosen - Encoding, fittingButtons(chosen, 5))
-        assertEquals(setOf(Save, Undo, Search), fittingButtons(ToolbarButton.entries.toSet(), 3))
+        assertEquals(setOf(Undo, Search, MarkdownView), fittingButtons(ToolbarButton.entries.toSet(), 3))
         assertEquals(emptySet<ToolbarButton>(), fittingButtons(chosen, -1))
         // Open search always keeps the button that closes it.
         assertEquals(setOf(Search), fittingButtons(setOf(Search, GoToLine, Encoding, Settings), 1))

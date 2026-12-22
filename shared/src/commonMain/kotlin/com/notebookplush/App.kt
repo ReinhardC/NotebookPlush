@@ -413,14 +413,17 @@ fun App(
                     })
                 BoxWithConstraints(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
                     val barWidth = maxWidth - ToolbarPadding * 2
-                    val previewToolWidth = if (previewAvailable) ToolWidth else 0.dp
+                    // The Markdown view's button is for Markdown tabs only. Settings has it too, whatever the
+                    // tab behind it, so that the bar shows every choice made there.
+                    val available = if (workspace.active.isMarkdown || showingSettings) ToolbarButton.entries
+                        else ToolbarButton.entries - ToolbarButton.MarkdownView
                     // The chosen buttons, as far as they fit beside the overflow button.
-                    val resting = fittingButtons(toolbarButtons, ((barWidth - previewToolWidth) / ToolWidth).toInt() - 1)
-                    val (leading, following) = ToolbarButton.entries.filter { it in resting }.partition { it.beforeSearch }
+                    val resting = fittingButtons(toolbarButtons.intersect(available.toSet()), (barWidth / ToolWidth).toInt() - 1)
+                    val (leading, following) = available.filter { it in resting }.partition { it.beforeSearch }
                     // Open search keeps its button, which also closes it, and leaves its field room to type in.
                     val trailing = if (!searching) following.toSet() else fittingButtons(following.toSet() + ToolbarButton.Search,
                         (((barWidth - SearchArrowsWidth - SearchGap - SearchFieldRoom) / ToolWidth).toInt() - 1).coerceAtLeast(1))
-                    val fileToolsWidth = ToolWidth * leading.size + previewToolWidth
+                    val fileToolsWidth = ToolWidth * leading.size
                     val textRoom = barWidth - fileToolsWidth - ToolWidth * (following.size + 1)
                     val showStatus = textRoom >= StatusRoom
                     val showPosition = textRoom >= PositionRoom && !editorHidden && !searching
@@ -430,8 +433,8 @@ fun App(
                     val searchGroupWidth = searchFieldWidth + SearchArrowsWidth
                     // Open search may cover buttons to its left, the leftmost first; the menu has those as well.
                     val uncovered = if (!searching) leading.size
-                        else ((barWidth - searchGroupWidth - afterField - previewToolWidth) / ToolWidth).toInt().coerceAtLeast(0)
-                    val inMenu = ToolbarButton.entries - trailing - leading.takeLast(uncovered).toSet()
+                        else ((barWidth - searchGroupWidth - afterField) / ToolWidth).toInt().coerceAtLeast(0)
+                    val inMenu = available - trailing - leading.takeLast(uncovered).toSet()
                     // A bar that shows every button has nothing left for the menu.
                     val showOverflow = inMenu.isNotEmpty() || !showStatus
                     val trailingWidth = ToolWidth * (trailing.size + if (showOverflow) 1 else 0)
@@ -486,6 +489,17 @@ fun App(
                                 { if (searchQuery == null) onSearchChanged("") else closeSearch() }, !editorHidden,
                                 active = searching, onLongClick = { if (replacing) closeReplace() else onOpenReplace() },
                                 onLongClickLabel = if (replacing) "Close replace" else "Replace")
+                            // Each tap moves on: source only, split, preview only.
+                            // The icon itself shows which, so it keeps the colour of the tools beside it.
+                            ToolbarButton.MarkdownView -> ToolAction(when (previewMode) {
+                                PreviewMode.Off -> EditorIcons.PreviewOff
+                                PreviewMode.Split -> if (stacked) EditorIcons.PreviewBelow else EditorIcons.PreviewBeside
+                                PreviewMode.Full -> EditorIcons.PreviewFull
+                            }, button.label, {
+                                // The keyboard has nothing to type into once only the preview shows.
+                                if (previewMode.next == PreviewMode.Full) focusManager.clearFocus()
+                                onPreviewModeChanged(previewMode.next)
+                            }, previewAvailable, note = previewMode.name, description = "${button.label}: ${previewMode.name.lowercase()}")
                             ToolbarButton.WordWrap -> switchTool(button, wordWrap, onWrapChanged)
                             ToolbarButton.IndentGuides -> switchTool(button, showIndentGuides, onIndentGuidesChanged)
                             ToolbarButton.Whitespace -> switchTool(button, showWhitespace, onWhitespaceChanged)
@@ -536,17 +550,6 @@ fun App(
                                             } else Tool(tool(button))
                                         }
                                     }
-                                    // Markdown tabs only. Each tap moves on: source only, split, preview only.
-                                    // The icon itself shows which, so it keeps the colour of the tools beside it.
-                                    if (previewAvailable) Tool(when (previewMode) {
-                                        PreviewMode.Off -> EditorIcons.PreviewOff
-                                        PreviewMode.Split -> if (stacked) EditorIcons.PreviewBelow else EditorIcons.PreviewBeside
-                                        PreviewMode.Full -> EditorIcons.PreviewFull
-                                    }, "Markdown view: ${previewMode.name.lowercase()}", {
-                                        // The keyboard has nothing to type into once only the preview shows.
-                                        if (previewMode.next == PreviewMode.Full) focusManager.clearFocus()
-                                        onPreviewModeChanged(previewMode.next)
-                                    })
                                 }
                             }
                             // Kept composed while it slides shut, so closing animates too.
@@ -1070,14 +1073,16 @@ private class ToolAction(val icon: ImageVector, val label: String, val onClick: 
     val active: Boolean = false, val dimmed: Boolean = false,
     val onLongClick: (() -> Unit)? = null, val onLongClickLabel: String? = null,
     /** What it is set to, which the menu has room to say. */
-    val note: String? = null)
+    val note: String? = null,
+    /** What a screen reader says for it in the bar, when its icon shows more than [label] tells. */
+    val description: String = label)
 
 /** A setting as a button that turns it on and off, in the accent color while it is on. */
 private fun switchTool(button: ToolbarButton, on: Boolean, onChanged: (Boolean) -> Unit) =
     ToolAction(button.icon, button.label, { onChanged(!on) }, active = on, note = if (on) "On" else "Off")
 
 @Composable
-private fun Tool(action: ToolAction) = Tool(action.icon, action.label, action.onClick, action.enabled, action.active,
+private fun Tool(action: ToolAction) = Tool(action.icon, action.description, action.onClick, action.enabled, action.active,
     action.dimmed, action.onLongClick, action.onLongClickLabel)
 
 /** Room for one toolbar button that opens and closes with the search field's slide instead of jumping. */

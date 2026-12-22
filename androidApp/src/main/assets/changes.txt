@@ -5,6 +5,7 @@
 - Settings: more compact, with larger headings
 - Dark mode: text stays white in every color
 - Markdown: list items are evenly spaced, nested ones too
+- Toolbar: the Markdown view button is right of Search now, and Settings can move it to the ⋮ menu
 
 2026-12-20
 - Hold Open for a list of recent files

@@ -3,7 +3,7 @@ package com.notebookplush.model
 /**
  * The buttons the bottom toolbar can hold, in the order it shows them. Settings chooses which are
  * in the bar; the others are items of its overflow menu, so every one of them is always at hand.
- * The Markdown preview's button is not among them: it comes and goes with Markdown tabs.
+ * [MarkdownView] is in either place for Markdown tabs only; the others have nothing for it to show.
  */
 enum class ToolbarButton(val label: String, val shownByDefault: Boolean) {
     Open("Open", true),
@@ -11,6 +11,7 @@ enum class ToolbarButton(val label: String, val shownByDefault: Boolean) {
     Undo("Undo", true),
     Redo("Redo", false),
     Search("Search", true),
+    MarkdownView("Markdown view", true),
     WordWrap("Word wrap", false),
     IndentGuides("Indent guides", false),
     Whitespace("Show whitespace", false),
@@ -25,7 +26,7 @@ enum class ToolbarButton(val label: String, val shownByDefault: Boolean) {
 /** Which buttons leave a bar too narrow for all that were chosen, first to last. */
 private val GiveWay = listOf(ToolbarButton.Encoding, ToolbarButton.GoToLine, ToolbarButton.Whitespace,
     ToolbarButton.IndentGuides, ToolbarButton.WordWrap, ToolbarButton.Redo, ToolbarButton.Settings,
-    ToolbarButton.Open, ToolbarButton.Save, ToolbarButton.Undo, ToolbarButton.Search)
+    ToolbarButton.Open, ToolbarButton.Save, ToolbarButton.Undo, ToolbarButton.MarkdownView, ToolbarButton.Search)
 
 /** Those of the [chosen] buttons that a bar with [room] for so many shows; the rest go to its menu. */
 fun fittingButtons(chosen: Set<ToolbarButton>, room: Int): Set<ToolbarButton> =

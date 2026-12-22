@@ -17,7 +17,8 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 ### Toolbar buttons of your choice
 
 - **⋮ menu:** the three dots at the right end of the bottom toolbar open a menu with every button that is not in the bar. A button works the same in either place, held down too: hold **Save** for Save as, or **Search** to replace.
-- **Toolbar buttons** (Settings, under Interface) shows the symbols of all the buttons: open, save, undo, redo, search, word wrap, indent guides, show whitespace, go to line, text encoding, and settings. Tap one to show it in the bar or to grey it out, which puts it in the menu. Open, save, undo, and search start in the bar, the others greyed.
+- **Toolbar buttons** (Settings, under Interface) shows the symbols of all the buttons: open, save, undo, redo, search, Markdown view, word wrap, indent guides, show whitespace, go to line, text encoding, and settings. Tap one to show it in the bar or to grey it out, which puts it in the menu. Open, save, undo, search, and Markdown view start in the bar, the others greyed.
+- **Markdown view** is now right of Search in the bar. Only Markdown tabs have it, in the bar or in the menu; while Settings is open the bar shows it greyed for any tab, so you can see where it goes.
 - This takes the place of **Show redo button**; if that was on, Redo stays in the bar. While Redo is not in the bar, holding Undo still redoes.
 - **Word wrap, indent guides, and show whitespace** can be switched from the toolbar or the menu. Their buttons are in the accent color while they are on, and their rows in Settings have the same symbols.
 - In a window too narrow for all the chosen buttons, some of them move to the menu until there is room again, text encoding first. Where the bar has no room for the save status, the menu shows it.
@@ -49,7 +50,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ### Markdown view
 
-- A tab whose name ends in `.md` or `.markdown` gets a view button in the bottom bar, beside Undo. Other tabs do not show it. To start a Markdown file, hold `+` and choose **New Markdown file**, or rename a tab to `something.md`.
+- A tab whose name ends in `.md` or `.markdown` gets a view button in the bottom bar, right of Search, or in the **⋮** menu if it is greyed under **Toolbar buttons** in Settings. Other tabs do not show it. To start a Markdown file, hold `+` and choose **New Markdown file**, or rename a tab to `something.md`.
 - Each tap moves on: **source only**, **split**, then **view only**, and back. The button's icon shades the part of the window the view takes, in the same color as the tools beside it. The choice applies to every Markdown tab and survives restarts; it starts at split.
 - **Split** puts the source on the left and the Markdown view on the right. In a window narrower than 600 dp, such as a phone in portrait, the Markdown view sits under the source instead, and the two share the space between the bars. Each pane scrolls on its own.
 - **Movable divider:** drag the divider between the panes, marked by a small pill at its middle, to give either pane more room, down to 15% for the other; double-tap it to make them equal again. The position is remembered across restarts and is the same for every Markdown tab. With word wrap on, the source no longer flickers while the divider moves.

@@ -171,13 +171,17 @@ internal object EditorIcons {
     val PreviewFull = previewIcon("Preview only", { block(3f, 5f, 21f, 19f) })
 }
 
-/** The button's picture, the same in the toolbar, in its menu, and beside the setting it stands for. */
+/**
+ * The button's picture, the same in the toolbar, in its menu, and beside the setting it stands for.
+ * Only the Markdown view's changes in the first two, with what it is set to.
+ */
 internal val ToolbarButton.icon: ImageVector get() = when (this) {
     ToolbarButton.Open -> EditorIcons.Open
     ToolbarButton.Save -> EditorIcons.Save
     ToolbarButton.Undo -> EditorIcons.Undo
     ToolbarButton.Redo -> EditorIcons.Redo
     ToolbarButton.Search -> EditorIcons.Search
+    ToolbarButton.MarkdownView -> EditorIcons.PreviewBeside
     ToolbarButton.WordWrap -> EditorIcons.WordWrap
     ToolbarButton.IndentGuides -> EditorIcons.IndentGuides
     ToolbarButton.Whitespace -> EditorIcons.Whitespace

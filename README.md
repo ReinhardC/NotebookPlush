@@ -43,7 +43,7 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 
 ### Toolbar
 
-- **⋮** at the right end of the bottom toolbar lists every button that is not in the bar. **Toolbar buttons** in Settings chooses which are: open, save, undo, redo, search, word wrap, indent guides, show whitespace, go to line, text encoding, and settings. In a narrow window, those that do not fit move to the menu as well.
+- **⋮** at the right end of the bottom toolbar lists every button that is not in the bar. **Toolbar buttons** in Settings chooses which are: open, save, undo, redo, search, Markdown view (for Markdown tabs), word wrap, indent guides, show whitespace, go to line, text encoding, and settings. In a narrow window, those that do not fit move to the menu as well.
 - **Go to line**, or **Ctrl+G**, jumps to a line by its number.
 - While Redo is not in the bar, holding Undo redoes too.
 
