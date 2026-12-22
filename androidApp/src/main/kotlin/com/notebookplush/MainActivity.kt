@@ -27,7 +27,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import com.notebookplush.model.BaseColor
 import com.notebookplush.model.DefaultBarOpacity
+import com.notebookplush.model.usableBaseColor
 import com.notebookplush.model.Document
 import com.notebookplush.model.EvenSplit
 import com.notebookplush.model.ImageAccess
@@ -104,6 +106,7 @@ class MainActivity : ComponentActivity() {
     private var markdownReference by mutableStateOf(SettingDefaults.MarkdownReference)
     private var previewFitWidth by mutableStateOf(false)
     private var previewBlackOnWhite by mutableStateOf(false)
+    private var baseColor by mutableStateOf(SettingDefaults.UiColor)
     private var barOpacity by mutableStateOf(DefaultBarOpacity)
     private var previewSplit by mutableStateOf(EvenSplit)
     private var showIndentGuides by mutableStateOf(true)
@@ -193,6 +196,9 @@ class MainActivity : ComponentActivity() {
         markdownReference = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("markdownReference", SettingDefaults.MarkdownReference)
         previewFitWidth = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("previewFitWidth", SettingDefaults.PreviewFitWidth)
         previewBlackOnWhite = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("previewBlackOnWhite", SettingDefaults.PreviewBlackOnWhite)
+        baseColor = getSharedPreferences("notebook", MODE_PRIVATE).let { prefs ->
+            usableBaseColor(prefs.getInt("uiHue", SettingDefaults.UiColor.hue), prefs.getInt("uiSaturation", SettingDefaults.UiColor.saturation))
+        }
         barOpacity = usableOpacity(getSharedPreferences("notebook", MODE_PRIVATE).getFloat("barOpacity", SettingDefaults.BarOpacity))
         previewSplit = paneShare(getSharedPreferences("notebook", MODE_PRIVATE).getFloat("previewSplit", EvenSplit))
         showIndentGuides = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("indentGuides", SettingDefaults.IndentGuides)
@@ -249,6 +255,7 @@ class MainActivity : ComponentActivity() {
                 markdownReference = markdownReference, onMarkdownReferenceChanged = { setMarkdownReference(it) },
                 previewFitWidth = previewFitWidth, onPreviewFitWidthChanged = { setPreviewFitWidth(it) },
                 previewBlackOnWhite = previewBlackOnWhite, onPreviewBlackOnWhiteChanged = { setPreviewBlackOnWhite(it) },
+                baseColor = baseColor, onBaseColorChanged = { setBaseColor(it) },
                 barOpacity = barOpacity, onBarOpacityChanged = { setBarOpacity(it) },
                 previewSplit = previewSplit, onPreviewSplitChanged = { setPreviewSplit(it) },
                 onOpen = { openFile.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
@@ -299,7 +306,7 @@ class MainActivity : ComponentActivity() {
                                         isLineNumberEnabled = true
                                         applyDisplaySettings(this)
                                         setWordwrap(wordWrap)
-                                        JsonHighlighting.applyTheme(this, dark)
+                                        JsonHighlighting.applyTheme(this, dark, baseColor)
                                         setEditorLanguage(if (document.name.endsWith(".json", true)) TextMateLanguage.create("source.json", false) else EmptyLanguage())
                                         // The selection popup, with Markdown formatting for Markdown tabs.
                                         replaceComponent(EditorTextActionWindow::class.java,
@@ -322,7 +329,7 @@ class MainActivity : ComponentActivity() {
                                 (view as? InsetCodeEditor)?.obscuredBottom = if (underToolbar) bottomBarsHeight() else 0
                                 applyDisplaySettings(view)
                                 view.setWordwrap(wordWrap)
-                                if (view.tag != dark) JsonHighlighting.applyTheme(view, dark)
+                                JsonHighlighting.applyTheme(view, dark, baseColor)
                                 view.post { refreshEditorState() }
                             },
                         )
@@ -553,6 +560,12 @@ class MainActivity : ComponentActivity() {
     internal fun setPreviewBlackOnWhite(enabled: Boolean) {
         previewBlackOnWhite = enabled
         getSharedPreferences("notebook", MODE_PRIVATE).edit().putBoolean("previewBlackOnWhite", enabled).apply()
+    }
+
+    internal fun setBaseColor(color: BaseColor) {
+        baseColor = usableBaseColor(color.hue, color.saturation)
+        getSharedPreferences("notebook", MODE_PRIVATE).edit()
+            .putInt("uiHue", baseColor.hue).putInt("uiSaturation", baseColor.saturation).apply()
     }
 
     internal fun setBarOpacity(opacity: Float) {

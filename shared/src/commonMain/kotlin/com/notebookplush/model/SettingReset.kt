@@ -10,6 +10,7 @@ object SettingDefaults {
     const val TabSize = 2
     val ToolbarButtons = ToolbarButton.entries.filter { it.shownByDefault }.toSet()
     const val FullScreen = false
+    val UiColor = BaseColor.Default
     const val BarOpacity = DefaultBarOpacity
     const val ShowLogo = true
     const val PreviewFitWidth = false

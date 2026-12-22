@@ -26,6 +26,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.layout
@@ -69,9 +71,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.notebookplush.model.BaseColor
 import com.notebookplush.model.Document
 import com.notebookplush.model.EvenSplit
 import com.notebookplush.model.LocalImages
+import com.notebookplush.model.Palette
 import com.notebookplush.model.SourcePane
 import com.notebookplush.model.NewFile
 import com.notebookplush.model.PreviewMode
@@ -81,6 +85,7 @@ import com.notebookplush.model.SettingReset
 import com.notebookplush.model.TextEncoding
 import com.notebookplush.model.ToolbarButton
 import com.notebookplush.model.Workspace
+import com.notebookplush.model.baseColorLabel
 import com.notebookplush.model.draggedPast
 import com.notebookplush.model.isMarkdownFile
 import com.notebookplush.model.draggedShare
@@ -93,12 +98,16 @@ import com.notebookplush.model.resetTo
 import com.notebookplush.model.tabSizeLabel
 import com.notebookplush.resources.Res
 import com.notebookplush.resources.plush_notebook
+import com.notebookplush.ui.AccentOnDark
+import com.notebookplush.ui.AccentOnLight
+import com.notebookplush.ui.BaseColorPicker
 import com.notebookplush.ui.EditorIcons
 import com.notebookplush.ui.CloseAllTabsIcon
 import com.notebookplush.ui.CloseDisc
 import com.notebookplush.ui.CloseDiscRoom
 import com.notebookplush.ui.CloseOtherTabsIcon
 import com.notebookplush.ui.EraserButton
+import com.notebookplush.ui.LocalPalette
 import com.notebookplush.ui.MarkdownPreview
 import com.notebookplush.ui.ResetButton
 import com.notebookplush.ui.ScrollTogether
@@ -269,6 +278,9 @@ fun App(
     /** Whether a new Markdown file starts with the page of examples instead of empty. */
     markdownReference: Boolean,
     onMarkdownReferenceChanged: (Boolean) -> Unit,
+    /** The color the whole interface is derived from. */
+    baseColor: BaseColor,
+    onBaseColorChanged: (BaseColor) -> Unit,
     /** How solid the file bar and the toolbar are over the text beneath them, 0 to 1. */
     barOpacity: Float,
     onBarOpacityChanged: (Float) -> Unit,
@@ -292,16 +304,17 @@ fun App(
     overlays: @Composable () -> Unit = {},
 ) {
     val dark = isSystemInDarkTheme()
-    val colors = if (dark) {
-        darkColors(primary = Color(0xFFA8C8FF), background = Color(0xFF161D29),
-            surface = Color(0xFF202B3A), onSurface = Color(0xFFE8EEF8),
-            onBackground = Color(0xFFE8EEF8), onPrimary = Color(0xFF182C4B))
-    } else {
-        lightColors(primary = Color(0xFF416DA7), background = Color(0xFFEAF0F8),
-            surface = Color(0xFFFFFDF8), onSurface = Color(0xFF293B52),
-            onBackground = Color(0xFF293B52), onPrimary = Color.White)
+    val palette = remember(baseColor) { Palette(baseColor) }
+    val colors = remember(palette, dark) {
+        fun tone(picked: Long) = palette.tone(Color(picked))
+        if (dark) darkColors(primary = palette.tone(AccentOnDark), background = tone(0xFF161D29),
+            surface = tone(0xFF202B3A), onSurface = tone(0xFFE8EEF8),
+            onBackground = tone(0xFFE8EEF8), onPrimary = tone(0xFF182C4B))
+        else lightColors(primary = palette.tone(AccentOnLight), background = tone(0xFFEAF0F8),
+            surface = Color(0xFFFFFDF8), onSurface = tone(0xFF293B52),
+            onBackground = tone(0xFF293B52), onPrimary = Color.White)
     }
-    MaterialTheme(colors = colors) {
+    CompositionLocalProvider(LocalPalette provides palette) { MaterialTheme(colors = colors) {
         var settingsOpen by rememberSaveable { mutableStateOf(false) }
         var showingSettings by rememberSaveable { mutableStateOf(false) }
         var lastDocumentId by rememberSaveable { mutableStateOf(workspace.activeId) }
@@ -361,7 +374,7 @@ fun App(
                     updateCheckReady, onCheckUpdates, previewFitWidth, onPreviewFitWidthChanged,
                     previewBlackOnWhite, onPreviewBlackOnWhiteChanged,
                     markdownReference, onMarkdownReferenceChanged,
-                    barOpacity, onBarOpacityChanged, showLogo, onShowLogoChanged,
+                    baseColor, onBaseColorChanged, barOpacity, onBarOpacityChanged, showLogo, onShowLogoChanged,
                     onClose = { settingsOpen = false; showingSettings = false })
                 else EditorWithPreview(preview, workspace.active.id, workspace.active.text,
                     if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, previewFitWidth, previewBlackOnWhite,
@@ -617,7 +630,7 @@ fun App(
             })
         }
         overlays()
-    }
+    } }
 }
 
 private enum class Pane { Editor, Preview, Divider, Grip }
@@ -846,7 +859,7 @@ private fun FileBar(
                     val radius = size.minDimension * .48f
                     drawCircle(Brush.radialGradient(listOf(Color.Black.copy(alpha = .22f), Color.Transparent),
                         Offset(center.x, center.y + 8.dp.toPx()), radius), radius, Offset(center.x, center.y + 8.dp.toPx()))
-                },
+                },            colorFilter = LocalPalette.current.pictureMatrix?.let { ColorFilter.colorMatrix(it) },
         )
     }
 }
@@ -1418,6 +1431,7 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     previewFitWidth: Boolean, onPreviewFitWidthChanged: (Boolean) -> Unit,
     previewBlackOnWhite: Boolean, onPreviewBlackOnWhiteChanged: (Boolean) -> Unit,
     markdownReference: Boolean, onMarkdownReferenceChanged: (Boolean) -> Unit,
+    baseColor: BaseColor, onBaseColorChanged: (BaseColor) -> Unit,
     barOpacity: Float, onBarOpacityChanged: (Float) -> Unit,
     showLogo: Boolean, onShowLogoChanged: (Boolean) -> Unit, onClose: () -> Unit) {
     val wrap = resetTo(wordWrap, SettingDefaults.WordWrap, onWordWrapChanged)
@@ -1427,6 +1441,7 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     val tools = resetTo(toolbarButtons, SettingDefaults.ToolbarButtons,
         ToolbarButton.entries.filter { it in SettingDefaults.ToolbarButtons }.joinToString { it.label }, onToolbarButtonsChanged)
     val full = resetTo(fullScreen, SettingDefaults.FullScreen, onFullScreenChanged)
+    val color = resetTo(baseColor, SettingDefaults.UiColor, baseColorLabel(SettingDefaults.UiColor), onBaseColorChanged)
     val bars = resetTo(barOpacity, SettingDefaults.BarOpacity, opacityLabel(SettingDefaults.BarOpacity), onBarOpacityChanged)
     val logo = resetTo(showLogo, SettingDefaults.ShowLogo, onShowLogoChanged)
     val fit = resetTo(previewFitWidth, SettingDefaults.PreviewFitWidth, onPreviewFitWidthChanged)
@@ -1448,7 +1463,10 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
             SettingToggle("Show whitespace", "Mark spaces, tabs, and line endings", whitespace, onWhitespaceChanged, spaces,
                 icon = ToolbarButton.Whitespace.icon)
             TabSizeSetting(tabSize, onTabSizeChanged, tabs)
-            SettingsGroup("Interface", listOf(tools, full, bars, logo))
+            SettingsGroup("Interface", listOf(color, tools, full, bars, logo))
+            SettingRow("Color", "What the bars, buttons, and text are tinted with", color, footer = {
+                BaseColorPicker(baseColor, onBaseColorChanged)
+            }) { Text(baseColorLabel(baseColor), color = MaterialTheme.colors.onSurface, fontSize = 15.sp) }
             ToolbarButtonsSetting(toolbarButtons, onToolbarButtonsChanged, tools)
             SettingToggle("Full screen", "Hide system bars; swipe from an edge to show them briefly", fullScreen, onFullScreenChanged, full)
             BarOpacitySetting(barOpacity, onBarOpacityChanged, bars)

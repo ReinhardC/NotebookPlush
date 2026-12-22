@@ -110,7 +110,8 @@ private val BlackOnWhite = lightColors(primary = Color(0xFF2B5AA3), background =
 @Composable
 internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomInset: Dp, fitWidth: Boolean, blackOnWhite: Boolean,
     images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit, together: ScrollTogether, modifier: Modifier = Modifier) {
-    val colors = if (blackOnWhite) BlackOnWhite else MaterialTheme.colors
+    val palette = LocalPalette.current
+    val colors = if (blackOnWhite) BlackOnWhite.copy(primary = palette.tone(BlackOnWhite.primary)) else MaterialTheme.colors
     // Task-list checkboxes take Material's secondary color, which this app leaves at its default.
     MaterialTheme(colors = colors.copy(secondary = colors.primary)) {
         PreviewPane(document, text, topInset, bottomInset, fitWidth, images, onAllowImages, onDeclineImages, together, modifier)
