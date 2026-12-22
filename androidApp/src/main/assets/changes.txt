@@ -11,6 +11,7 @@
 - Tap an empty part of the tab bar to go to the top, or of the toolbar to go to the bottom
 - Dragging the scrollbar shows the line you are at instead of an empty grey box
 - Dragging the scrollbar now shows a map of the whole text, with your search's matches lit up
+- The scrollbar's map is calmer, darker in dark mode, and your search's matches stand out more
 
 2026-12-20
 - Hold Open for a list of recent files

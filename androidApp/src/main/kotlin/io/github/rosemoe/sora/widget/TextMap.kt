@@ -15,9 +15,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 /**
- * The whole text in miniature, for beside the scrollbar while it is dragged: faint, with the places
- * lit up where the search has found something, and a box around the part in view. It fits between the
- * bars and is wide enough to be seen beside the finger on the scrollbar.
+ * The whole text in miniature, for beside the scrollbar while it is dragged: very faint, with the places
+ * standing out where the search has found something, and a box around the part in view. It fits between
+ * the bars and is wide enough to be seen beside the finger on the scrollbar.
  *
  * Sora has a map of its own, but its rows have a fixed height, so of a longer text it shows a part.
  */
@@ -38,11 +38,16 @@ internal class TextMap(private val editor: InsetCodeEditor) {
         panel.set(editor.width - min(dp * 150, editor.width * .45f), editor.obscuredTop + dp * 8,
             scrollbar - dp * 6, editor.height - editor.obscuredBottom - dp * 8)
         if (rows == 0 || panel.width() < dp * 24 || panel.height() < dp * 48) return
-        paint.shade(EditorColorScheme.CURRENT_LINE, 0xFF)
+        val dark = editor.colorScheme.isDark
+        paint.shade(if (dark) EditorColorScheme.WHOLE_BACKGROUND else EditorColorScheme.CURRENT_LINE, 0xFF)
         canvas.drawRoundRect(panel, dp * 6, dp * 6, paint)
+        if (dark) {
+            // About half as bright as the page.
+            paint.color = 0x78000000
+            canvas.drawRoundRect(panel, dp * 6, dp * 6, paint)
+        }
         panel.inset(dp * 4, dp * 4)
         val scale = TextMapScale(editor.getRowTop(0).toFloat(), rows * editor.rowHeight.toFloat(), panel.height())
-        canvas.drawBitmap(picture(scale), panel.left, panel.top, null)
 
         val top = scale.at((editor.offsetY + editor.obscuredTop).toFloat())
         val bottom = scale.at((editor.offsetY + editor.height - editor.obscuredBottom).toFloat())
@@ -51,6 +56,7 @@ internal class TextMap(private val editor: InsetCodeEditor) {
         view.set(panel.left - dp * 2, panel.top + top - more, panel.right + dp * 2, panel.top + bottom + more)
         paint.shade(EditorColorScheme.TEXT_NORMAL, 0x24)
         canvas.drawRoundRect(view, dp * 3, dp * 3, paint)
+        canvas.drawBitmap(picture(scale), panel.left, panel.top, null)
         paint.style = Paint.Style.STROKE
         paint.strokeWidth = dp
         paint.shade(EditorColorScheme.TEXT_NORMAL, 0x70)
@@ -75,15 +81,9 @@ internal class TextMap(private val editor: InsetCodeEditor) {
         ink.textSize = editor.textSizePx
         val letter = ink.measureText("0") * scale.scale
         val narrowest = editor.dpUnit * 1.5f
-        if (letter >= narrowest) {
-            // Letters this large can still be read, so they go over the matches.
-            found?.let { drawMatches(canvas, it, scale, letter) }
-            drawLetters(canvas, scale, letter)
-        } else {
-            // Shrunk as much in width as in height, a long text would be a thin strip.
-            drawWords(canvas, scale, narrowest)
-            found?.let { drawMatches(canvas, it, scale, narrowest) }
-        }
+        // Shrunk as much in width as in height, a long text would be a thin strip. Its letters could not be read either.
+        if (letter >= narrowest) drawLetters(canvas, scale, letter) else drawWords(canvas, scale, narrowest)
+        found?.let { drawMatches(canvas, it, scale, max(letter, narrowest)) }
         picture = drawn
         pictureOf = of
         return drawn
@@ -91,14 +91,14 @@ internal class TextMap(private val editor: InsetCodeEditor) {
 
     private fun drawLetters(canvas: Canvas, scale: TextMapScale, column: Float) {
         ink.textSize = editor.textSizePx * scale.scale
-        ink.shade(EditorColorScheme.TEXT_NORMAL, 0xA0)
+        ink.shade(EditorColorScheme.TEXT_NORMAL, 0x58)
         val baseline = editor.getRowBaseline(0) * scale.scale
         eachRow(canvas, scale, column) { top, row -> canvas.drawText(row, 0f, top + baseline, ink) }
     }
 
     /** A bar for each word, for a text too long to show its letters. */
     private fun drawWords(canvas: Canvas, scale: TextMapScale, column: Float) {
-        ink.shade(EditorColorScheme.TEXT_NORMAL, 0x60)
+        ink.shade(EditorColorScheme.TEXT_NORMAL, 0x38)
         val thickness = max(editor.rowHeight * scale.scale * .7f, 1f)
         eachRow(canvas, scale, column) { top, row ->
             for (word in wordsOf(row)) canvas.drawRect(word.first * column, top, (word.last + 1) * column, top + thickness, ink)
@@ -115,13 +115,14 @@ internal class TextMap(private val editor: InsetCodeEditor) {
         }
     }
 
-    /** Lights up what was [found], and faintly its whole row, for a match that the finger covers or that is too far to the right. */
+    /** Covers what was [found] with a color nothing else here has. A match beyond the map's right edge shows at the edge. */
     private fun drawMatches(canvas: Canvas, found: LongArrayList, scale: TextMapScale, column: Float) {
         val dp = editor.dpUnit
         val layout = editor.layout
         val text = editor.text
         val columns = ceil(canvas.width / column).toInt()
-        val thickness = max(editor.rowHeight * scale.scale, dp * 2)
+        val thickness = max(editor.rowHeight * scale.scale, dp * 3)
+        paint.color = if (editor.colorScheme.isDark) MatchOnDark else MatchOnLight
         var pixel = -1
         var here = 0
         for (at in 0 until found.size()) {
@@ -134,15 +135,12 @@ internal class TextMap(private val editor: InsetCodeEditor) {
             if (top.toInt() != pixel) {
                 pixel = top.toInt()
                 here = 0
-                paint.shade(EditorColorScheme.SCROLL_BAR_THUMB_PRESSED, 0x48)
-                canvas.drawRect(0f, top, canvas.width.toFloat(), top + thickness, paint)
-                paint.shade(EditorColorScheme.SCROLL_BAR_THUMB_PRESSED, 0xF0)
             } else if (++here > MostMatchesInAPixel) continue
             val row = layout.getRowAt(index)
             val before = mapRow(text.getLine(row.lineIndex), row.startColumn, text.indexer.getCharPosition(start).column,
                 editor.tabWidth, columns).length
-            val left = min(before * column, canvas.width - dp * 3)
-            canvas.drawRect(left, top, left + max(min(length, columns) * column, dp * 3), top + thickness, paint)
+            val left = min(before * column, canvas.width - dp * 5)
+            canvas.drawRect(left, top, left + max(min(length, columns) * column, dp * 5), top + thickness, paint)
         }
     }
 
@@ -152,6 +150,9 @@ internal class TextMap(private val editor: InsetCodeEditor) {
     }
 
     private companion object {
+        /** The yellow of the magnifier's aim point, and an orange that shows as well on a light page. */
+        const val MatchOnDark = 0xFFFFD600.toInt()
+        const val MatchOnLight = 0xFFE07800.toInt()
         /** In a long text thousands of matches can share a pixel's height. */
         const val MostMatchesInAPixel = 60
     }
