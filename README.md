@@ -38,6 +38,7 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 ### Search and replace
 
 - Tap the magnifier or press **Ctrl+F** to search as you type. The field shows the match's position and the total, such as `3/12`; step with the arrows to its right, **Enter**, or **F3**. **Aa** matches case and **ab** whole words.
+- While a search is open, dragging the scrollbar marks every line with a match beside it.
 - Hold the magnifier or press **Ctrl+H** to replace: the replace field appears with arrows that replace the selected match and step on. Hold the replace-next arrow to replace all, after a confirmation, as one undoable edit.
 - Both fields keep a history of what was used, and their text survives closing search and restarting the app.
 

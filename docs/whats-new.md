@@ -8,11 +8,15 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 - When the app finds an update, the dialog lists **what's new** in it: every change since the version you have, also when you skipped some. When there is no update, **Check now** shows the latest changes in the version you have.
 
+### Where the search found something
+
+- While a search is open, dragging the **scrollbar** of the text marks every line with a match, each at its place along the scrollbar. The marks reach well to the left of it, so that your finger does not cover them. Bring the scrollbar's handle level with a mark and the match is in the middle of the view.
+- The marks take the place of the box that showed a line number there. The handle stays under your finger, in the app's color.
+
 ### To the top or the bottom with a tap
 
 - Tap the **tab bar** where it is empty, left of the tabs or on the notebook, to scroll all the way up. Tap the **bottom toolbar** where it is empty, left of its buttons or on the save status, to scroll all the way down.
 - It scrolls what is in view: the text, the Markdown view, or both in split view. The cursor stays where it is.
-- Dragging the **scrollbar** of the text shows the number of the line at the top of the view beside it, such as L128. That box used to be empty and grey, and the scrollbar's handle vanished while you held it; now the handle stays, in the app's color.
 
 ### A color of your own
 

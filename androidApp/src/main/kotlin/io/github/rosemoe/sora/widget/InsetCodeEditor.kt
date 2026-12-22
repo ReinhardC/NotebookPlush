@@ -4,19 +4,21 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.PointerIcon
 import com.notebookplush.model.DocumentEnd
 import com.notebookplush.model.SourcePane
+import com.notebookplush.model.scrollbarMarks
 import io.github.rosemoe.sora.graphics.TextRowParams
 import io.github.rosemoe.sora.lang.styling.Spans
+import io.github.rosemoe.sora.util.IntPair
 import io.github.rosemoe.sora.widget.component.Magnifier
 import io.github.rosemoe.sora.widget.layout.Layout
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
-import io.github.rosemoe.sora.widget.style.LineNumberTipTextProvider
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -62,14 +64,10 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
         // Equal explicit margins replace Sora's default extra half-screen below the last line.
         setVerticalExtraSpaceFactor(0f)
         replaceComponent(Magnifier::class.java, glass)
-        // Sora names the first line of the view, which is behind the tab bar.
-        setLineNumberTipTextProvider(object : LineNumberTipTextProvider {
-            override fun getCurrentText(editor: CodeEditor) = topLine()
-        })
+        // The box with a line number beside a held scrollbar. The numbers are at the left already, and
+        // Sora 0.24.6 draws the scrollbar's handle where it has put the box, instead of on the scrollbar.
+        setDisplayLnPanel(false)
     }
-
-    /** What the box beside a held scrollbar says: the first line that shows below the tab bar. */
-    private fun topLine() = "L${pane.lineAt((offsetY + obscuredTop).toFloat()) + 1}"
 
     // Relay: the finger driving a selection drag, and the offset from it to the single-pointer
     // drag Sora sees (zero until a handoff). relayX/Y track that drag's position throughout.
@@ -344,27 +342,44 @@ private class InsetRenderer(private val insetEditor: InsetCodeEditor) : EditorRe
         if (whitespace && insetEditor.isEditable()) drawWhitespace(canvas)
     }
 
-    /** Whether Sora is drawing the vertical scrollbar's handle; the line number box waits for it. */
-    private var drawingHandle = false
+    private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+    private var marks = emptyList<Float>()
+    /** What [marks] were worked out from. There can be thousands of matches, too many to place in every frame. */
+    private var marksOf = emptyList<Any>()
 
-    /**
-     * Sora 0.24.6 draws the line number box of a held scrollbar first, and in doing so overwrites
-     * the place it has worked out for the handle: the handle landed on the box and covered the
-     * number. Here the box comes after the handle, and stays clear of the bars.
-     */
     override fun drawScrollBarVertical(canvas: Canvas) {
-        drawingHandle = true
-        try { super.drawScrollBarVertical(canvas) } finally { drawingHandle = false }
-        val editor = insetEditor
-        if (!editor.eventHandler.holdVerticalScrollBar()) return
-        val room = editor.lineInfoTextSize * .75f + editor.dpUnit * 12
-        val center = getVerticalScrollBarRect().centerY()
-            .coerceAtMost(editor.height - editor.obscuredBottom - room).coerceAtLeast(editor.obscuredTop + room)
-        drawLineInfoPanel(canvas, center, 0f, editor.dpUnit * 30)
+        super.drawScrollBarVertical(canvas)
+        if (insetEditor.eventHandler.holdVerticalScrollBar()) drawSearchMarks(canvas, getVerticalScrollBarRect())
     }
 
-    override fun drawLineInfoPanel(canvas: Canvas, topY: Float, length: Float, rightOffset: Float) {
-        if (!drawingHandle) super.drawLineInfoPanel(canvas, topY, length, rightOffset)
+    /** Marks where the search has found something, from the scrollbar's [handle] far enough to the left to show beside the finger on it. */
+    private fun drawSearchMarks(canvas: Canvas, handle: RectF) {
+        val editor = insetEditor
+        val thickness = editor.dpUnit * 2
+        val right = handle.left - thickness
+        val left = editor.width - min(editor.dpUnit * 140, editor.width * .45f)
+        markPaint.color = editor.colorScheme.getColor(EditorColorScheme.SCROLL_BAR_THUMB_PRESSED)
+        markPaint.alpha = 0xC0
+        markPaint.strokeWidth = thickness
+        for (y in searchMarks(handle.height(), thickness)) canvas.drawLine(left, y, right, y, markPaint)
+    }
+
+    private fun searchMarks(handle: Float, thickness: Float): List<Float> {
+        val editor = insetEditor
+        val searcher = editor.searcher
+        val found = (if (searcher.hasQuery() && searcher.isResultValid()) searcher.lastResults else null) ?: return emptyList()
+        val layout = editor.layout ?: return emptyList()
+        val of = listOf<Any>(found, layout.layoutHeight, editor.rowHeight, editor.width, editor.height,
+            editor.obscuredTop, editor.obscuredBottom)
+        if (of != marksOf) {
+            val length = editor.text.length
+            val places = (0 until found.size()).asSequence().map { IntPair.getFirst(found.get(it)) }.filter { it <= length }
+                .map { editor.getRowTop(layout.getRowIndexForPosition(it)) + editor.rowHeight / 2f }
+            marks = scrollbarMarks(places, editor.height, editor.scrollMaxY, handle, editor.obscuredTop + thickness * 2,
+                editor.height - editor.obscuredBottom - thickness * 2, gap = thickness * 1.5f)
+            marksOf = of
+        }
+        return marks
     }
 
     private fun drawWhitespace(canvas: Canvas) {
