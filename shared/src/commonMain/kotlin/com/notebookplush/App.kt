@@ -1470,15 +1470,18 @@ private fun tabFace(active: Boolean): Color {
     return when {
         active -> colors.surface
         // The paper is warm, and thinned over the blue bar it turns grey, so light mode takes the page's blue.
-        colors.isLight -> colors.background.copy(alpha = .4f)
-        else -> colors.surface.copy(alpha = .49f)
+        colors.isLight -> colors.background.copy(alpha = .8f)
+        else -> colors.surface.copy(alpha = .65f)
     }
 }
 
 /** The name and icon on a tab behind the active one, and the + beside the tabs. */
 @Composable
-private fun tabBehindInk(): Color =
-    LocalPalette.current.tone(if (MaterialTheme.colors.isLight) TabBehindOnLight else TabBehindOnDark)
+private fun tabBehindInk(): Color {
+    val palette = LocalPalette.current
+    return if (MaterialTheme.colors.isLight) palette.tone(TabBehindOnLight).copy(alpha = .5f)
+        else palette.tone(TabBehindOnDark).copy(alpha = .75f)
+}
 
 /** The bars' chrome, with the scrolling text showing through as far as [opacity] leaves it. */
 @Composable
