@@ -7,6 +7,18 @@ import re
 from pathlib import Path
 
 
+CHANGES = Path(__file__).parent.parent / "androidApp/src/main/assets/changes.txt"
+# The app reads a manifest of at most 64 KiB; so many lines of this length stay well below it.
+MAX_CHANGES = 100
+MAX_CHANGE_LENGTH = 200
+
+
+def read_changes(path: Path) -> list:
+    """The newest changes, for the app to show those that the installed version does not have."""
+    lines = (line.strip() for line in path.read_text(encoding="utf-8").splitlines())
+    return [line[2:].strip()[:MAX_CHANGE_LENGTH] for line in lines if line.startswith("- ")][:MAX_CHANGES]
+
+
 def build_manifest(metadata_path: Path, apk_path: Path, commit: str) -> dict:
     metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
     elements = metadata["elements"]
@@ -36,6 +48,7 @@ def build_manifest(metadata_path: Path, apk_path: Path, commit: str) -> dict:
         "sha256": digest,
         "size": apk_path.stat().st_size,
         "commit": commit.lower(),
+        "changes": read_changes(CHANGES),
     }
 
 

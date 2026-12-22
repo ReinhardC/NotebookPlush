@@ -4,6 +4,10 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ## December 2026
 
+### What an update brings
+
+- When the app finds an update, the dialog lists **what's new** in it: every change since the version you have, also when you skipped some. When there is no update, **Check now** shows the latest changes in the version you have.
+
 ### A color of your own
 
 - **Settings > Interface > Color** changes the color the app is tinted with: pick one of nine, or set hue and saturation with the sliders. The app takes it on as you drag, in light and dark mode: the bars, tabs, buttons, text, selection, the notebook at the top left, and the links in the Markdown view.
@@ -13,7 +17,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 ### Toolbar buttons of your choice
 
 - **⋮ menu:** the three dots at the right end of the bottom toolbar open a menu with every button that is not in the bar. A button works the same in either place, held down too: hold **Save** for Save as, or **Search** to replace.
-- **Toolbar buttons** (Settings, first under Interface) shows the symbols of all the buttons: open, save, undo, redo, search, word wrap, indent guides, show whitespace, go to line, text encoding, and settings. Tap one to show it in the bar or to grey it out, which puts it in the menu. Open, save, undo, and search start in the bar, the others greyed.
+- **Toolbar buttons** (Settings, under Interface) shows the symbols of all the buttons: open, save, undo, redo, search, word wrap, indent guides, show whitespace, go to line, text encoding, and settings. Tap one to show it in the bar or to grey it out, which puts it in the menu. Open, save, undo, and search start in the bar, the others greyed.
 - This takes the place of **Show redo button**; if that was on, Redo stays in the bar. While Redo is not in the bar, holding Undo still redoes.
 - **Word wrap, indent guides, and show whitespace** can be switched from the toolbar or the menu. Their buttons are in the accent color while they are on, and their rows in Settings have the same symbols.
 - In a window too narrow for all the chosen buttons, some of them move to the menu until there is room again, text encoding first. Where the bar has no room for the save status, the menu shows it.

@@ -7,7 +7,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.AlertDialog
@@ -24,6 +26,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.notebookplush.BuildConfig
@@ -64,6 +68,13 @@ internal fun UpdatesDialog(model: UpdatesViewModel) {
         }
     }
     if (!state.dialogVisible) return
+    val installed = remember {
+        runCatching { context.assets.open(ChangesAsset).bufferedReader().use { it.readText() } }.getOrDefault("")
+    }
+    val offered = state.available
+    val changes = remember(offered) {
+        if (offered != null) newChanges(offered.manifest.changes, installed) else latestChanges(installed)
+    }
 
     AlertDialog(
         onDismissRequest = model::dismiss,
@@ -85,6 +96,18 @@ internal fun UpdatesDialog(model: UpdatesViewModel) {
                         )
                         Text("${state.downloadedBytes / 1024} / ${size / 1024} KB")
                     } else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                }
+                if (changes.isNotEmpty() && !state.busy) {
+                    Text(if (offered != null) "What\u2019s new" else "Latest changes in this version",
+                        Modifier.semantics { heading() }, style = MaterialTheme.typography.subtitle2)
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        changes.forEach { change ->
+                            Row {
+                                Text("\u2022", Modifier.width(14.dp), style = MaterialTheme.typography.body2)
+                                Text(change, style = MaterialTheme.typography.body2)
+                            }
+                        }
+                    }
                 }
                 if (state.available != null) {
                     Text("Android will ask you to confirm installation. Later hides automatic reminders for a week.",

@@ -15,6 +15,8 @@ internal data class UpdateManifest(
     val sha256: String,
     val size: Long,
     val commit: String,
+    /** What is new, newest first, of this release and those before it. Empty when the release came without. */
+    val changes: List<String> = emptyList(),
 ) {
     companion object {
         fun parse(text: String): UpdateManifest {
@@ -24,6 +26,9 @@ internal data class UpdateManifest(
                 json.getLong("versionCode"), json.getString("versionName"),
                 json.getString("applicationId"), json.getString("sha256").lowercase(),
                 json.getLong("size"), json.getString("commit"),
+                json.optJSONArray("changes")?.let { list ->
+                    (0 until list.length()).map { list.optString(it).trim() }.filter { it.isNotEmpty() }
+                }.orEmpty(),
             )
             if (result.versionCode !in 1..2_100_000_000L || result.size !in 1..MaxUpdateBytes ||
                 !result.sha256.matches(Regex("[0-9a-f]{64}")) ||

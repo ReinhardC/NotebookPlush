@@ -1,0 +1,20 @@
+2026-12-22
+- Updates: the update dialog lists what is new
+- Settings: choose the app's color, with nine presets or your own
+- Settings: more compact, with larger headings
+- Dark mode: text stays white in every color
+- Markdown: list items are evenly spaced, nested ones too
+
+2026-12-20
+- Hold Open for a list of recent files
+- Toolbar: choose its buttons in Settings; the others are in the ⋮ menu
+- Go to line, from the ⋮ menu or with Ctrl+G
+- Text encoding: files keep the encoding they were opened in, and it can be changed
+- Files changed by other apps are noticed: reload, overwrite, or save as
+- Markdown: scroll the source and the view together with a finger on each
+- Markdown: paste pictures from the clipboard
+- Markdown: new files start with a reference page; it can be turned off in Settings
+- Markdown: close a zoomed picture or table with a tap
+- Mouse: right click opens the menus, and the pointer no longer gets stuck as a hand
+- Word wrap: no more flickering while the divider moves
+- The download is much smaller
