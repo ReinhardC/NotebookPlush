@@ -29,6 +29,8 @@ An installation using a debug key cannot receive stable release updates. Preserv
 
 Both local and CI builds derive `versionCode` from UTC seconds since 2020-01-01. Keep build machine clocks synchronized and build releases sequentially. `versionName` is `0.2.<versionCode>`. The publisher reads the actual APK output metadata rather than guessing a version.
 
+The manifest lists what is new in `releases`: the lines of `androidApp/src/main/assets/changes.txt`, newest first, each under the release that first had it. `tools/build-update-manifest.py` finds that release from the list at each release tag, so the tags have to be there (`git fetch --tags`). Lines that no release had yet belong to the one being built. `changes` holds the same lines without the releases, for older versions of the app.
+
 ## Local signed builds
 
 `setup-release-key.ps1` imports the CI signing key once for the current Windows account. It requires GitHub CLI and repository write access, using an existing `gh` login or Git Credential Manager login. Run it with `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup-release-key.ps1`.
@@ -94,7 +96,7 @@ The optional repository variable `NOTEBOOKPLUSH_KEY_ALIAS` defaults to `notebook
 
 ## Runtime behavior and checks
 
-Release builds check once per Activity session, with state retained across rotation. Automatic checks default on and can be disabled in App updates. Offline failures stay silent at startup. Manual checks bypass the seven-day reminder delay. Update now downloads and verifies the APK, requests Android's per-app install permission where needed, and hands off to the system installer. Installation always requires Android confirmation. Canceling the installer keeps the verified download available for retry in the same session.
+Release builds check once per Activity session, with state retained across rotation. Automatic checks default on and can be disabled in App updates. Offline failures stay silent at startup. Closing the prompt that comes up at startup quiets the next ones for seven days; a manual check ends that delay, and closing the dialog it opens does not start another. Update now downloads and verifies the APK, requests Android's per-app install permission where needed, and hands off to the system installer. Installation always requires Android confirmation. Canceling the installer keeps the verified download available for retry in the same session.
 
 Requests and redirects use HTTPS and stay inside the configured host/directory. Manifest downloads are limited to 64 KiB, APKs to 200 MiB. Downloads are bounded by manifest size and are checked for exact bytes/hash, package/version, strictly newer build, and signer equality. Interrupted downloads are removed at the next process start.
 

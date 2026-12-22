@@ -17,8 +17,8 @@ internal interface HostedUpdateTransport {
 }
 
 internal class HostedUpdateClient(private val transport: HostedUpdateTransport = HostedUpdateHttp()) {
-    suspend fun check(packageName: String, version: Long): AvailableUpdate? =
-        if (UpdateManifestUrl.isBlank()) throw UpdateFailure("The update host has not been configured for this build.") else selectUpdate(UpdateManifest.parse(transport.manifest()), packageName, version)
+    suspend fun manifest(): UpdateManifest =
+        if (UpdateManifestUrl.isBlank()) throw UpdateFailure("The update host has not been configured for this build.") else UpdateManifest.parse(transport.manifest())
 
     suspend fun download(update: AvailableUpdate, file: File, progress: (Long) -> Unit) =
         transport.download(update.apkUrl, file, update.manifest.size, progress)

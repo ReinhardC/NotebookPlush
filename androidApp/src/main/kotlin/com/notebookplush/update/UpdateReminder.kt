@@ -1,6 +1,7 @@
 package com.notebookplush.update
 
-// A dismissal quiets all automatic update prompts for seven days, including newer releases.
+// Dismissing a prompt that came up by itself quiets all automatic update prompts for seven days, including
+// newer releases. Checking by hand ends that week.
 internal const val UpdateReminderDelayMillis = 7L * 24 * 60 * 60 * 1000
 
 internal data class UpdateReminder(val dismissedAtMillis: Long = 0) {

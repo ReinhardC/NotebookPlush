@@ -21,6 +21,8 @@
 - Split view: the divider's handle is slimmer
 - Tabs: the inactive ones look as they did before, with their names in the app's color
 - The scrollbar's map shows the words you searched for in bright yellow, without blocks over them
+- Updates: what is new is grouped by release, newest first, in a list that scrolls
+- Updates: after Later, one tap on Check now brings the reminders back before the week is over
 
 2026-12-20
 - Hold Open for a list of recent files

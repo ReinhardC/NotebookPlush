@@ -7,6 +7,8 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 ### What an update brings
 
 - When the app finds an update, the dialog lists **what's new** in it: every change since the version you have, also when you skipped some. When there is no update, **Check now** shows the latest changes in the version you have.
+- The changes are **grouped by release**, the newest on top. The dialog grows with them up to three quarters of the window's height, and from there on the list scrolls, while the message above it and the buttons stay in place. In a low window, such as a phone held sideways, everything between the title and the buttons scrolls.
+- **Later**, in the dialog that comes up at startup, keeps it away for a week. **Check now** ends that week, so the next start tells you about updates again. Closing the dialog that Check now opens does not start another.
 
 ### A scrollbar that is easier to grab
 
@@ -193,7 +195,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ### Hosted updates
 
-- Signed release builds check the NotebookPlush feed at `https://clausbilder.de/notebookplush/` once at startup, show a prompt only for newer builds, and support a seven-day Later reminder.
+- Signed release builds check the NotebookPlush feed at `https://clausbilder.de/notebookplush/` once at startup, show a prompt only for newer builds, and support a seven-day Later reminder, which **Check now** ends early.
 - **Settings → Auto check for updates** enables or disables startup checks and is saved across restarts (default on). **Check now**, inside the same settings card, opens the update dialog and checks immediately, even with automatic checks disabled or reminders postponed; the button is disabled during updater initialization or an existing operation.
 - Downloads are verified against their size, SHA-256, package, version, and the installed app's signing certificate before Android asks for installation confirmation.
 - The app and publisher share `tools/update-host.json`. Uploads use Telekom's SFTP server `hosting.telekom.de`; downloads use the separate NotebookPlush directory on `clausbilder.de`. Local polish commits use `[skip ci]` to save CI minutes; those builds are tested and deployed with the local release scripts instead. See [CI release and hosting setup](updates.md).

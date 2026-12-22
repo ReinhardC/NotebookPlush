@@ -15,8 +15,8 @@ internal data class UpdateManifest(
     val sha256: String,
     val size: Long,
     val commit: String,
-    /** What is new, newest first, of this release and those before it. Empty when the release came without. */
-    val changes: List<String> = emptyList(),
+    /** What is new, of this release and those before it, newest first. Empty when the release came without. */
+    val releases: List<ReleaseChanges> = emptyList(),
 ) {
     companion object {
         fun parse(text: String): UpdateManifest {
@@ -26,8 +26,8 @@ internal data class UpdateManifest(
                 json.getLong("versionCode"), json.getString("versionName"),
                 json.getString("applicationId"), json.getString("sha256").lowercase(),
                 json.getLong("size"), json.getString("commit"),
-                json.optJSONArray("changes")?.let { list ->
-                    (0 until list.length()).map { list.optString(it).trim() }.filter { it.isNotEmpty() }
+                json.optJSONArray("releases")?.let { list ->
+                    (0 until list.length()).mapNotNull { at -> list.optJSONObject(at)?.let { parseRelease(it) } }
                 }.orEmpty(),
             )
             if (result.versionCode !in 1..2_100_000_000L || result.size !in 1..MaxUpdateBytes ||
@@ -36,6 +36,12 @@ internal data class UpdateManifest(
                 result.versionName.isBlank() || result.applicationId.isBlank()
             ) throw UpdateFailure("The update manifest is incomplete or invalid.")
             return result
+        }
+
+        private fun parseRelease(json: JSONObject): ReleaseChanges? {
+            val list = json.optJSONArray("changes") ?: return null
+            val changes = (0 until list.length()).map { list.optString(it).trim() }.filter { it.isNotEmpty() }
+            return if (changes.isEmpty()) null else ReleaseChanges(json.optString("version"), json.optString("date"), changes)
         }
     }
 }

@@ -12,10 +12,10 @@ import kotlinx.coroutines.ensureActive
 internal class UpdateReminderStore(context: Context) {
     private val preferences = context.getSharedPreferences("update_reminder", Context.MODE_PRIVATE)
     fun read(): UpdateReminder = UpdateReminder(preferences.getLong("dismissed_at_millis", 0))
+    /** Saves what is the [latest] by the time it is written, so that two saves close together cannot swap. */
     @Synchronized
-    fun save(reminder: UpdateReminder) {
-        if (!preferences.edit().putLong("dismissed_at_millis",
-                maxOf(preferences.getLong("dismissed_at_millis", 0), reminder.dismissedAtMillis)).commit()) {
+    fun save(latest: () -> UpdateReminder) {
+        if (!preferences.edit().putLong("dismissed_at_millis", latest().dismissedAtMillis).commit()) {
             throw java.io.IOException("Could not save update reminder")
         }
     }

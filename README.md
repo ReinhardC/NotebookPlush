@@ -60,7 +60,7 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 
 ### Updates
 
-Signed release builds check the NotebookPlush feed at `https://clausbilder.de/notebookplush/` once at startup and offer newer builds with a list of what is new in them, with a Later that waits a week; **Check now** in Settings checks at once. Downloads are verified against their size, SHA-256, package, version, and the installed app's signing certificate before Android asks to install. Debug and QA builds do not check, and a release APK cannot update an installation signed with a different key.
+Signed release builds check the NotebookPlush feed at `https://clausbilder.de/notebookplush/` once at startup and offer newer builds with a list of what is new in them, with a Later that waits a week; **Check now** in Settings checks at once and ends that wait. Downloads are verified against their size, SHA-256, package, version, and the installed app's signing certificate before Android asks to install. Debug and QA builds do not check, and a release APK cannot update an installation signed with a different key.
 
 GitHub CI builds, signs, and publishes a release after checks pass on each push to `main`; releases are also on GitHub Releases. See [CI release and hosting setup](docs/updates.md).
 

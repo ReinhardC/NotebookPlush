@@ -11,18 +11,25 @@ class ChangesTest {
         "sha256": "${"a".repeat(64)}", "commit": "${"b".repeat(40)}""""
 
     @Test fun anUpdateShowsOnlyWhatTheInstalledBuildLacks() {
-        assertEquals(listOf("Fifth", "Fourth"), newChanges(listOf("Fifth", "Fourth", "Second", "Third", "First"), installed))
-        assertEquals(emptyList<String>(), newChanges(changeLines(installed), installed))
+        val fifth = ReleaseChanges("0.2.9", "2026-01-03", listOf("Fifth"))
+        val mixed = ReleaseChanges("0.2.8", "2026-01-02", listOf("Fourth", "Third"))
+        val old = ReleaseChanges("0.2.7", "2026-01-02", listOf("Second", "First"))
+        assertEquals(listOf(fifth, mixed.copy(changes = listOf("Fourth"))), newReleases(listOf(fifth, mixed, old), installed))
+        assertEquals(emptyList<ReleaseChanges>(), newReleases(listOf(old), installed))
     }
 
     @Test fun theLatestChangesAreThoseOfTheNewestDate() {
-        assertEquals(listOf("Second", "Third"), latestChanges(installed))
-        assertEquals(emptyList<String>(), latestChanges(""))
+        assertEquals(listOf(ReleaseChanges("", "2026-01-02", listOf("Third", "Second"))), latestChanges(installed))
+        assertEquals(emptyList<ReleaseChanges>(), latestChanges(""))
+        val releases = listOf("2026-01-02", "2026-01-02", "2026-01-01").map { ReleaseChanges("0.2.9", it, listOf("One")) }
+        assertEquals(releases.take(2), latestReleases(releases))
+        assertEquals(emptyList<ReleaseChanges>(), latestReleases(emptyList()))
     }
 
     @Test fun aManifestWithoutChangesIsStillAnUpdate() {
-        assertEquals(emptyList<String>(), UpdateManifest.parse("$manifest}").changes)
-        assertEquals(listOf("One", "Two"), UpdateManifest.parse("""$manifest, "changes": ["One", " ", "Two"]}""").changes)
+        assertEquals(emptyList<ReleaseChanges>(), UpdateManifest.parse("$manifest}").releases)
+        assertEquals(listOf(ReleaseChanges("0.2.9", "2026-01-02", listOf("One", "Two"))), UpdateManifest.parse(
+            """$manifest, "releases": [{"version": "0.2.9", "date": "2026-01-02", "changes": ["One", " ", "Two"]}, {}]}""").releases)
     }
 
     @Test fun theListIsWrittenAsTheAppReadsIt() {

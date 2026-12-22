@@ -24,9 +24,13 @@ internal data class UpdatesState(
     val busy: Boolean = false,
     val initialized: Boolean = false,
     val dialogVisible: Boolean = false,
+    /** Whether the dialog came up by itself, at startup. Only then does closing it put off the next one. */
+    val prompted: Boolean = false,
     val installRequested: Boolean = false,
     val message: String = "Ready to check for updates.",
     val available: AvailableUpdate? = null,
+    /** What the releases up to the newest one brought, once a check has told. */
+    val releases: List<ReleaseChanges> = emptyList(),
     val downloaded: Boolean = false,
     val downloadedBytes: Long = 0,
 )
@@ -41,7 +45,7 @@ internal class UpdatesViewModel(application: Application) : AndroidViewModel(app
     val state = mutableState.asStateFlow()
     private val startupCheck = StartupUpdateCheck()
     private val reminderStore = UpdateReminderStore(application)
-    private var reminder = UpdateReminder()
+    @Volatile private var reminder = UpdateReminder()
     private var work: Job? = null
     private val directory = File(application.cacheDir, "updates")
     private val apk = File(directory, "notebookplush-update.apk")
@@ -93,17 +97,21 @@ internal class UpdatesViewModel(application: Application) : AndroidViewModel(app
     }
 
     fun dismiss() {
-        val postpone = mutableState.value.available != null
+        val postpone = mutableState.value.let { it.prompted && it.available != null }
         work?.cancel()
-        mutableState.update { it.copy(dialogVisible = false, installRequested = false) }
-        if (postpone) {
-            reminder = UpdateReminder(System.currentTimeMillis())
-            val saved = reminder
-            // Independent of a cancelled download; a dismissal must survive the next launch.
-            viewModelScope.launch(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
-                try { reminderStore.save(saved) }
-                catch (_: java.io.IOException) {
-                    mutableState.update { it.copy(message = "Could not save the reminder delay. It lasts only until the app closes.") }
+        mutableState.update { it.copy(dialogVisible = false, prompted = false, installRequested = false) }
+        if (postpone) remind(UpdateReminder(System.currentTimeMillis()))
+    }
+
+    private fun remind(next: UpdateReminder) {
+        if (next == reminder) return
+        reminder = next
+        // Independent of a cancelled download; a dismissal must survive the next launch.
+        viewModelScope.launch(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+            try { reminderStore.save { reminder } }
+            catch (_: java.io.IOException) {
+                if (next.dismissedAtMillis > 0) mutableState.update {
+                    it.copy(message = "Could not save the reminder delay. It lasts only until the app closes.")
                 }
             }
         }
@@ -114,26 +122,33 @@ internal class UpdatesViewModel(application: Application) : AndroidViewModel(app
     }
 
     fun check() {
-        // Explicit checks are always available, even during the week's automatic snooze.
+        // Explicit checks are always available, and end the week's automatic snooze.
         startupCheck.handledManually()
-        mutableState.update { it.copy(dialogVisible = true) }
+        remind(UpdateReminder())
+        mutableState.update { it.copy(dialogVisible = true, prompted = false) }
         check(startup = false)
     }
 
     private fun check(startup: Boolean) = operation {
         mutableState.update { it.copy(
-            message = "Checking for updates…", available = null, downloaded = false,
+            message = "Checking for updates…", available = null, releases = emptyList(), downloaded = false,
             installRequested = false, downloadedBytes = 0,
         ) }
         withContext(Dispatchers.IO) { apk.delete() }
-        val update = client.check(BuildConfig.APPLICATION_ID, BuildConfig.VERSION_CODE.toLong())
-        mutableState.update { it.copy(
-            available = update,
-            dialogVisible = it.dialogVisible || (startup && update != null && automaticChecks.value &&
-                reminder.mayPrompt(System.currentTimeMillis())),
-            message = if (update == null) "No newer build is available for this installation."
-                else "Update available: ${update.manifest.versionName}",
-        ) }
+        val manifest = client.manifest()
+        val update = selectUpdate(manifest, BuildConfig.APPLICATION_ID, BuildConfig.VERSION_CODE.toLong())
+        mutableState.update {
+            val prompts = startup && !it.dialogVisible && update != null && automaticChecks.value &&
+                reminder.mayPrompt(System.currentTimeMillis())
+            it.copy(
+                available = update,
+                releases = manifest.releases,
+                dialogVisible = it.dialogVisible || prompts,
+                prompted = prompts,
+                message = if (update == null) "No newer build is available for this installation."
+                    else "Update available: ${update.manifest.versionName}",
+            )
+        }
     }
 
     fun updateNow() {

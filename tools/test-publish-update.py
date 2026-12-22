@@ -14,6 +14,9 @@ HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("publish_update", HERE / "publish-update.py")
 publisher = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(publisher)
+spec = importlib.util.spec_from_file_location("build_update_manifest", HERE / "build-update-manifest.py")
+manifests = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(manifests)
 
 
 class FakeSftp:
@@ -153,6 +156,26 @@ class PublishTest(unittest.TestCase):
         with patch.object(publisher.subprocess, "run", side_effect=subprocess.CalledProcessError(1, "apksigner")):
             with self.assertRaises(subprocess.CalledProcessError):
                 publisher.verify_release_signature("apksigner", self.apk)
+
+
+class ChangesTest(unittest.TestCase):
+    def test_changes_are_grouped_by_the_release_that_first_had_them(self):
+        first = "2026-01-01\n- One\n- Two\n"
+        second = "2026-01-02\n- Three\n\n" + first
+        third = "2026-01-02\n- Three\n- Four\n- Five\n\n" + first
+        now = "2026-01-02\n- Three\n- Four\n- Five\n- Six\n\n" + first
+        self.assertEqual([
+            {"version": "0.2.40", "date": "2026-01-02", "changes": ["Six"]},
+            {"version": "0.2.30", "date": "2026-01-02", "changes": ["Five", "Four"]},
+            {"version": "0.2.9", "date": "2026-01-02", "changes": ["Three"]},
+            {"version": "", "date": "2026-01-01", "changes": ["Two", "One"]},
+        ], manifests.group_by_release(now, "0.2.40", [("0.2.8", first), ("0.2.9", second), ("0.2.30", third)]))
+
+    def test_a_release_without_new_lines_is_not_listed(self):
+        text = "2026-01-01\n- One\n"
+        self.assertEqual([""], [release["version"] for release in
+                                manifests.group_by_release(text, "0.2.9", [("0.2.8", text)])])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -23,7 +23,7 @@ class HostedUpdateClientTest {
     @Test fun publicManifestNeedsNoAccountAndPinsTheApkAcrossPublication() = runBlocking {
         val transport = FakeTransport(manifestJson)
         val client = HostedUpdateClient(transport)
-        val update = client.check(manifest.applicationId, 41)!!
+        val update = selectUpdate(client.manifest(), manifest.applicationId, 41)!!
         assertEquals(manifest, update.manifest)
         transport.response = manifestJson.replace("42", "43").replace("a".repeat(64), "c".repeat(64))
         var progress = 0L
