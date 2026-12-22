@@ -1,15 +1,20 @@
 package io.github.rosemoe.sora.widget
 
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PointF
 import android.graphics.RectF
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import androidx.annotation.RequiresApi
 import io.github.rosemoe.sora.widget.component.Magnifier
+import io.github.rosemoe.sora.widget.style.SelectionHandleStyle
+import io.github.rosemoe.sora.widget.style.SelectionHandleStyle.HandleDescriptor
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
- * The editor's magnifier, with four changes to Sora's.
+ * The editor's magnifier, with five changes to Sora's.
  *
  * Speed: on Android 10+ it is the platform magnifier, the one text fields use, which renders the
  * view straight from its display list. Sora's copies the screen back from the GPU and allocates
@@ -31,6 +36,10 @@ import kotlin.math.roundToInt
  *
  * Movable: on Android 10+ a second finger can drag the glass off the text it covers or out from
  * under the hand, see [moveGlass]. It then follows the drag from there until the fingers lift.
+ *
+ * Aim point: on Android 10+ and only when asked for, a yellow dot marks the spot the caret is taken
+ * from. For a handle drag that is not quite what Sora magnifies, so the glass is centred on it then,
+ * see [handleAim], and the dot is in its middle.
  */
 internal class EdgeMagnifier(private val editor: CodeEditor) : Magnifier(editor) {
     /** show() can call dismiss() itself (text too large, empty capture); those pass straight through. */
@@ -45,6 +54,10 @@ internal class EdgeMagnifier(private val editor: CodeEditor) : Magnifier(editor)
     private var shiftY = 0f
     private val location = IntArray(2)
 
+    /** Whether the glass shows the aim point. */
+    var aimPoint = false
+    private val overlay = GlassOverlay(editor.dpUnit)
+
     override fun show(x: Int, y: Int) {
         val focusY = dragSelectFocusY() ?: y
         // Sora's own glass sits over whatever it magnifies, so there it moves with the row too.
@@ -55,9 +68,39 @@ internal class EdgeMagnifier(private val editor: CodeEditor) : Magnifier(editor)
         val magnifier = platformMagnifier()
         shownX = x
         shownY = y
+        val focus = (if (aimPoint) handleAim(x, y) else null) ?: PointF(x.toFloat(), focusY.toFloat())
         // Placed as Sora places its own: centred on x, its bottom one row above y.
-        magnifier.show(x.toFloat(), focusY.toFloat(), x + shiftX, restY(magnifier) + shiftY)
+        magnifier.show(focus.x, focus.y, x + shiftX, restY(magnifier) + shiftY)
         platformShowing = true
+        overlay.aim = if (aimPoint) inGlass(magnifier, focus) else null
+    }
+
+    /**
+     * The spot a held handle takes the caret from, given Sora's placement for it; null in a
+     * drag-select, which takes it from under the finger. Sora magnifies half a handle and a row
+     * above the finger. The caret comes from a whole handle above it and, for a handle that hangs
+     * to one side of its caret, from its width towards the caret.
+     */
+    private fun handleAim(x: Int, y: Int): PointF? {
+        val handle = heldHandle() ?: return null
+        val aside = when (handle.alignment) {
+            SelectionHandleStyle.ALIGN_CENTER -> 0f
+            SelectionHandleStyle.ALIGN_LEFT -> handle.position.width()
+            else -> -handle.position.width()
+        }
+        return PointF(x + aside, y + editor.rowHeight - handle.position.height() / 2)
+    }
+
+    /**
+     * Where the glass shows [focus], from its own top left corner. That is its middle, except near
+     * the edges of the window: the platform magnifies nothing beyond them, so there the text stands
+     * still in the glass and the focus moves over it.
+     */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun inGlass(magnifier: android.widget.Magnifier, focus: PointF): PointF {
+        val corner = magnifier.sourcePosition ?: return PointF(magnifier.width / 2f, magnifier.height / 2f)
+        editor.getLocationInWindow(location)
+        return PointF((focus.x + location[0] - corner.x) * magnifier.zoom, (focus.y + location[1] - corner.y) * magnifier.zoom)
     }
 
     /** Where Sora would centre the glass for its last placement. */
@@ -106,7 +149,8 @@ internal class EdgeMagnifier(private val editor: CodeEditor) : Magnifier(editor)
      * The height to magnify around during a drag-select, or null for a handle drag, which keeps
      * Sora's. It puts the bottom of the row under the finger, where the selection handle starts,
      * two thirds of the way down the glass: the row above it and the top of the handle below,
-     * about where a handle drag shows them. It changes only when the finger changes row.
+     * about where a handle drag shows them. Rows of tiny text have their middle in the glass's, so
+     * that it is never the row above that stands there. It changes only when the finger changes row.
      */
     private fun dragSelectFocusY(): Int? {
         val handler = editor.eventHandler
@@ -116,7 +160,7 @@ internal class EdgeMagnifier(private val editor: CodeEditor) : Magnifier(editor)
         val row = ((handler.motionY + editor.offsetY - editor.getRowTop(0)) / editor.rowHeight).toInt()
             .coerceIn(0, (layout.rowCount - 1).coerceAtLeast(0))
         val magnifiedHeight = GlassHeightDp * editor.dpUnit / Zoom
-        return (editor.getRowBottom(row) - editor.offsetY - magnifiedHeight / 6).roundToInt()
+        return (editor.getRowBottom(row) - editor.offsetY - minOf(magnifiedHeight / 6, editor.rowHeight / 2f)).roundToInt()
     }
 
     override fun dismiss() {
@@ -149,29 +193,55 @@ internal class EdgeMagnifier(private val editor: CodeEditor) : Magnifier(editor)
             .setInitialZoom(Zoom)
             .setCornerRadius(radius)
             .setElevation(4 * editor.dpUnit)
-            .setOverlay(GradientDrawable().apply { cornerRadius = radius; setColor(0x1AFFFFFF) })
+            .setOverlay(overlay.apply { cornerRadius = radius; setColor(0x1AFFFFFF) })
             .build()
             .also { platform = it }
     }
 
+    /** The handle under the finger, or null when it holds none, as in a drag-select. */
+    private fun heldHandle(): HandleDescriptor? = when (editor.eventHandler.touchedHandleType) {
+        -1 -> null
+        HeldHandle.LEFT -> editor.leftHandleDescriptor
+        HeldHandle.RIGHT -> editor.rightHandleDescriptor
+        else -> editor.insertHandleDescriptor
+    }
+
     private fun keepAtLeftEdge(): Boolean {
         val handler = editor.eventHandler
-        val held = handler.touchedHandleType
-        if (!isEnabled || (held == -1 && !handler.isDragSelecting)) return false
+        val held = heldHandle()
+        if (!isEnabled || (held == null && !handler.isDragSelecting)) return false
         val edge = 18 * editor.dpUnit
         val x = handler.motionX
         val y = handler.motionY
         if (editor.offsetX > 0 || x >= edge || y < edge || y > editor.height - edge) return false
         // Placed as Sora places it: a handle drag lifts it by half the handle, drag-select does not.
-        val lift = when (held) {
-            -1 -> 0f
-            HeldHandle.LEFT -> editor.leftHandleDescriptor.position.height() / 2
-            HeldHandle.RIGHT -> editor.rightHandleDescriptor.position.height() / 2
-            else -> editor.insertHandleDescriptor.position.height() / 2
-        }
+        val lift = if (held == null) 0f else held.position.height() / 2
         keeping = true
         try { show(x.toInt(), (y - lift - editor.rowHeight).toInt()) } finally { keeping = false }
         return isShowing
+    }
+}
+
+/** What lies over the magnified text: a 10% white wash and, when there is one, the aim point. */
+private class GlassOverlay(private val dp: Float) : GradientDrawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    /** The middle of the aim point, from the glass's top left corner. The glass redraws itself when it moves. */
+    var aim: PointF? = null
+        set(value) {
+            if (value == field) return
+            field = value
+            invalidateSelf()
+        }
+
+    override fun draw(canvas: Canvas) {
+        super.draw(canvas)
+        val at = aim ?: return
+        // The dark rim sets the yellow off from a light page.
+        paint.color = 0xB3202020.toInt()
+        canvas.drawCircle(at.x, at.y, 3.25f * dp, paint)
+        paint.color = 0xFFFFD600.toInt()
+        canvas.drawCircle(at.x, at.y, 2.5f * dp, paint)
     }
 }
 

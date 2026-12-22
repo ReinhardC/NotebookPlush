@@ -113,6 +113,7 @@ class MainActivity : ComponentActivity() {
     private var previewSplit by mutableStateOf(EvenSplit)
     private var showIndentGuides by mutableStateOf(true)
     private var showWhitespace by mutableStateOf(false)
+    private var aimPoint by mutableStateOf(SettingDefaults.AimPoint)
     private var fullScreen by mutableStateOf(false)
     private var tabSize by mutableStateOf(2)
     /** For Markdown tabs: source only, source with the rendered preview, or the preview alone. */
@@ -205,6 +206,7 @@ class MainActivity : ComponentActivity() {
         previewSplit = paneShare(getSharedPreferences("notebook", MODE_PRIVATE).getFloat("previewSplit", EvenSplit))
         showIndentGuides = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("indentGuides", SettingDefaults.IndentGuides)
         showWhitespace = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("whitespace", SettingDefaults.Whitespace)
+        aimPoint = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("aimPoint", SettingDefaults.AimPoint)
         fullScreen = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("fullScreen", SettingDefaults.FullScreen)
         tabSize = getSharedPreferences("notebook", MODE_PRIVATE).getInt("tabSize", SettingDefaults.TabSize).coerceIn(1, 8)
         getSharedPreferences("notebook", MODE_PRIVATE).let { prefs ->
@@ -240,6 +242,7 @@ class MainActivity : ComponentActivity() {
                 onWhitespaceChanged = { setDisplaySettings(showIndentGuides, it) },
                 fullScreen = fullScreen, onFullScreenChanged = { setFullScreen(it) },
                 tabSize = tabSize, onTabSizeChanged = { setTabSize(it) },
+                aimPoint = aimPoint.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q }, onAimPointChanged = { setAimPoint(it) },
                 automaticUpdates = automaticUpdates, onAutomaticUpdatesChanged = { updates.setAutomaticChecks(it) },
                 updateCheckReady = updateState.initialized && !updateState.busy,
                 onCheckUpdates = { updates.check() },
@@ -612,7 +615,14 @@ class MainActivity : ComponentActivity() {
         editors.values.forEach { applyDisplaySettings(it) }
     }
 
+    internal fun setAimPoint(enabled: Boolean) {
+        aimPoint = enabled
+        getSharedPreferences("notebook", MODE_PRIVATE).edit().putBoolean("aimPoint", enabled).apply()
+        editors.values.forEach { applyDisplaySettings(it) }
+    }
+
     private fun applyDisplaySettings(editor: CodeEditor) {
+        (editor as? InsetCodeEditor)?.aimPoint = aimPoint
         if (editor.tabWidth != tabSize) editor.tabWidth = tabSize
         if (editor.isBlockLineEnabled != showIndentGuides) editor.isBlockLineEnabled = showIndentGuides
         val flags = if (showWhitespace) {

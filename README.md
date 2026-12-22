@@ -14,7 +14,7 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 
 - A monospace editor with line numbers, undo/redo, optional word wrap, and JSON syntax highlighting. Editing never reformats or validates your text.
 - Light and dark themes follow the device setting.
-- Selecting is made for fingers. A magnifier shows the caret while you drag a handle. Put a second finger down and lift the first, and the drag carries on from the second, so you can reach a line's start or get your hand off the text. A second finger on the magnifier itself drags it out of the way.
+- Selecting is made for fingers. A magnifier shows the caret while you drag a handle. Put a second finger down and lift the first, and the drag carries on from the second, so you can reach a line's start or get your hand off the text. A second finger on the magnifier itself drags it out of the way, and **Aim point in the magnifier** in Settings marks the spot where the cursor lands with a yellow dot.
 
 ### Files and tabs
 
@@ -51,7 +51,7 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 
 **Settings** in the ⋮ menu opens a Settings tab. Its settings apply to every file and survive restarts, and are grouped by subject. Every setting has a reset arrow at the end of its row, greyed while the setting is at its default, and every group has one for all of its settings.
 
-- **Editor:** word wrap, indent guides for nested JSON, show whitespace, and tab size from 1 to 8 spaces.
+- **Editor:** word wrap, indent guides for nested JSON, show whitespace, tab size from 1 to 8 spaces, and aim point in the magnifier (Android 10 or later).
 - **Interface:** toolbar buttons, full screen, bar opacity for how solid the tab bar and toolbar are over the text behind them, and show app icon.
 - **Markdown:** Markdown reference in new files, fit Markdown view to width, and black on white Markdown view.
 - **Updates:** auto check for updates, with **Check now**.

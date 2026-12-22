@@ -53,6 +53,9 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
 
     private val glass = EdgeMagnifier(this)
 
+    /** Whether the magnifier marks the spot the caret is taken from; it takes Android 10. */
+    var aimPoint: Boolean by glass::aimPoint
+
     init {
         // Equal explicit margins replace Sora's default extra half-screen below the last line.
         setVerticalExtraSpaceFactor(0f)

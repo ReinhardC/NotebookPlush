@@ -8,6 +8,7 @@ object SettingDefaults {
     const val IndentGuides = true
     const val Whitespace = false
     const val TabSize = 2
+    const val AimPoint = false
     val ToolbarButtons = ToolbarButton.entries.filter { it.shownByDefault }.toSet()
     const val FullScreen = false
     val UiColor = BaseColor.Default

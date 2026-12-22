@@ -264,6 +264,9 @@ fun App(
     onFullScreenChanged: (Boolean) -> Unit,
     tabSize: Int,
     onTabSizeChanged: (Int) -> Unit,
+    /** Whether the magnifier marks the spot the caret is taken from; null where it cannot, which hides the setting. */
+    aimPoint: Boolean?,
+    onAimPointChanged: (Boolean) -> Unit,
     automaticUpdates: Boolean,
     onAutomaticUpdatesChanged: (Boolean) -> Unit,
     updateCheckReady: Boolean,
@@ -373,7 +376,7 @@ fun App(
                 if (showingSettings) EditorSettings(wordWrap, onWrapChanged, toolbarButtons, onToolbarButtonsChanged,
                     showIndentGuides, showWhitespace,
                     onIndentGuidesChanged, onWhitespaceChanged, fullScreen, onFullScreenChanged,
-                    tabSize, onTabSizeChanged, automaticUpdates, onAutomaticUpdatesChanged,
+                    tabSize, onTabSizeChanged, aimPoint, onAimPointChanged, automaticUpdates, onAutomaticUpdatesChanged,
                     updateCheckReady, onCheckUpdates, previewFitWidth, onPreviewFitWidthChanged,
                     previewBlackOnWhite, onPreviewBlackOnWhiteChanged,
                     markdownReference, onMarkdownReferenceChanged,
@@ -1435,6 +1438,7 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     onIndentGuidesChanged: (Boolean) -> Unit, onWhitespaceChanged: (Boolean) -> Unit,
     fullScreen: Boolean, onFullScreenChanged: (Boolean) -> Unit,
     tabSize: Int, onTabSizeChanged: (Int) -> Unit,
+    aimPoint: Boolean?, onAimPointChanged: (Boolean) -> Unit,
     automaticUpdates: Boolean, onAutomaticUpdatesChanged: (Boolean) -> Unit,
     updateCheckReady: Boolean, onCheckUpdates: () -> Unit,
     previewFitWidth: Boolean, onPreviewFitWidthChanged: (Boolean) -> Unit,
@@ -1447,6 +1451,7 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     val guides = resetTo(indentGuides, SettingDefaults.IndentGuides, onIndentGuidesChanged)
     val spaces = resetTo(whitespace, SettingDefaults.Whitespace, onWhitespaceChanged)
     val tabs = resetTo(tabSize, SettingDefaults.TabSize, tabSizeLabel(SettingDefaults.TabSize), onTabSizeChanged)
+    val aim = aimPoint?.let { resetTo(it, SettingDefaults.AimPoint, onAimPointChanged) }
     val tools = resetTo(toolbarButtons, SettingDefaults.ToolbarButtons,
         ToolbarButton.entries.filter { it in SettingDefaults.ToolbarButtons }.joinToString { it.label }, onToolbarButtonsChanged)
     val full = resetTo(fullScreen, SettingDefaults.FullScreen, onFullScreenChanged)
@@ -1464,7 +1469,7 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(start = start, end = CloseDiscRoom, top = PageInset, bottom = PageInset),
             verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            SettingsGroup("Editor", listOf(wrap, guides, spaces, tabs), first = true)
+            SettingsGroup("Editor", listOfNotNull(wrap, guides, spaces, tabs, aim), first = true)
             SettingToggle("Word wrap", "Wrap long lines to the window width", wordWrap, onWordWrapChanged, wrap,
                 icon = ToolbarButton.WordWrap.icon)
             SettingToggle("Indent guides", "Show guides along nested JSON blocks", indentGuides, onIndentGuidesChanged, guides,
@@ -1472,6 +1477,8 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
             SettingToggle("Show whitespace", "Mark spaces, tabs, and line endings", whitespace, onWhitespaceChanged, spaces,
                 icon = ToolbarButton.Whitespace.icon)
             TabSizeSetting(tabSize, onTabSizeChanged, tabs)
+            if (aimPoint != null && aim != null) SettingToggle("Aim point in the magnifier",
+                "A yellow dot where the cursor lands as you drag", aimPoint, onAimPointChanged, aim)
             SettingsGroup("Interface", listOf(color, tools, full, bars, logo))
             SettingRow("Color", "What the bars, buttons, and pages are tinted with", color, footer = {
                 BaseColorPicker(baseColor, onBaseColorChanged)
