@@ -7,7 +7,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 ### A color of your own
 
 - **Settings > Interface > Color** changes the color the app is tinted with: pick one of nine, or set hue and saturation with the sliders. The app takes it on as you drag, in light and dark mode: the bars, tabs, buttons, text, selection, the notebook at the top left, and the links in the Markdown view.
-- Text stays as readable in every color as it is in blue. JSON values keep the colors that tell them apart; one that the keys would look like, such as the green of texts when the app is green, turns blue instead.
+- Text stays as readable in every color as it is in blue, and in dark mode it is always white. JSON values keep the colors that tell them apart; one that the keys would look like, such as the green of texts when the app is green, turns blue instead.
 - The app's icon on the home screen stays blue.
 
 ### Toolbar buttons of your choice

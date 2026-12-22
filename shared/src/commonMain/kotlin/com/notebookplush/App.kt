@@ -157,6 +157,8 @@ private val StatusRoom = 72.dp
 private val PositionRoom = 196.dp
 /** Scrolling margin above and below a page, so its ends clear the bars and the logo. */
 private val PageInset = 88.dp
+/** Text in dark mode: a plain white, whatever color the app is tinted with. */
+private val WhiteText = Color(0xFFEDEDED)
 /** The mark on a tab whose file another app has changed, an orange that stands out from the blue of the app. */
 private val ChangedOutside = Color(0xFFC25700)
 private val ChangedOutsideDark = Color(0xFFFFB066)
@@ -308,8 +310,8 @@ fun App(
     val colors = remember(palette, dark) {
         fun tone(picked: Long) = palette.tone(Color(picked))
         if (dark) darkColors(primary = palette.tone(AccentOnDark), background = tone(0xFF161D29),
-            surface = tone(0xFF202B3A), onSurface = tone(0xFFE8EEF8),
-            onBackground = tone(0xFFE8EEF8), onPrimary = tone(0xFF182C4B))
+            surface = tone(0xFF202B3A), onSurface = WhiteText,
+            onBackground = WhiteText, onPrimary = tone(0xFF182C4B))
         else lightColors(primary = palette.tone(AccentOnLight), background = tone(0xFFEAF0F8),
             surface = Color(0xFFFFFDF8), onSurface = tone(0xFF293B52),
             onBackground = tone(0xFF293B52), onPrimary = Color.White)
@@ -1464,7 +1466,7 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
                 icon = ToolbarButton.Whitespace.icon)
             TabSizeSetting(tabSize, onTabSizeChanged, tabs)
             SettingsGroup("Interface", listOf(color, tools, full, bars, logo))
-            SettingRow("Color", "What the bars, buttons, and text are tinted with", color, footer = {
+            SettingRow("Color", "What the bars, buttons, and pages are tinted with", color, footer = {
                 BaseColorPicker(baseColor, onBaseColorChanged)
             }) { Text(baseColorLabel(baseColor), color = MaterialTheme.colors.onSurface, fontSize = 15.sp) }
             ToolbarButtonsSetting(toolbarButtons, onToolbarButtonsChanged, tools)
@@ -1498,7 +1500,7 @@ private fun SettingsGroup(title: String, settings: List<SettingReset>, first: Bo
     Row(Modifier.widthIn(max = SettingsWidth).fillMaxWidth().padding(top = if (first) 0.dp else 6.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f).padding(start = 16.dp).semantics { heading() },
-            color = MaterialTheme.colors.primary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, letterSpacing = .4.sp)
+            color = MaterialTheme.colors.primary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
         ResetButton("Reset all $title settings to their defaults", "Reset all $title settings", !all.atDefault,
             all.onReset, height = 32.dp)
     }
@@ -1577,7 +1579,7 @@ private fun SettingRow(title: String, description: String, reset: SettingReset, 
     Column(Modifier.widthIn(max = SettingsWidth).fillMaxWidth().clip(RoundedCornerShape(12.dp))
         .background(MaterialTheme.colors.surface)) {
         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).then(interaction).padding(start = 16.dp, top = 16.dp, bottom = 16.dp, end = 4.dp),
+            Row(Modifier.weight(1f).then(interaction).padding(start = 16.dp, top = 11.dp, bottom = 11.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) {
                     Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colors.onSurface.copy(alpha = .7f))
@@ -1595,7 +1597,7 @@ private fun SettingRow(title: String, description: String, reset: SettingReset, 
         }
         if (footer != null) {
             // Keep the control outside the toggle's touch target.
-            Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) { footer() }
+            Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 11.dp)) { footer() }
         }
     }
 }

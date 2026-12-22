@@ -4,9 +4,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -54,7 +56,7 @@ internal fun BaseColorPicker(base: BaseColor, onChanged: (BaseColor) -> Unit) {
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             BaseColorPresets.forEach { (name, preset) ->
                 val chosen = preset == base
-                Box(Modifier.size(40.dp).clip(CircleShape)
+                Box(Modifier.size(36.dp).clip(CircleShape)
                     .selectable(chosen, role = Role.RadioButton) { onChanged(preset) }
                     .semantics { contentDescription = name }
                     .then(if (chosen) Modifier.border(2.dp, colors.onSurface.copy(alpha = .7f), CircleShape) else Modifier)
@@ -62,17 +64,31 @@ internal fun BaseColorPicker(base: BaseColor, onChanged: (BaseColor) -> Unit) {
                     .background(remember(preset, accent) { Palette(preset).tone(accent) }, CircleShape))
             }
         }
-        GradientSlider("Hue", base.hue, 359, hues) { onChanged(base.copy(hue = it)) }
-        GradientSlider("Saturation", base.saturation, 100, saturations) { onChanged(base.copy(saturation = it)) }
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val hue = @Composable { modifier: Modifier ->
+                GradientSlider("Hue", base.hue, 359, hues, modifier) { onChanged(base.copy(hue = it)) }
+            }
+            val saturation = @Composable { modifier: Modifier ->
+                GradientSlider("Saturation", base.saturation, 100, saturations, modifier) { onChanged(base.copy(saturation = it)) }
+            }
+            // Side by side where each is still long enough to set with a finger.
+            if (maxWidth >= 400.dp) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                hue(Modifier.weight(1f))
+                saturation(Modifier.weight(1f))
+            } else Column {
+                hue(Modifier)
+                saturation(Modifier)
+            }
+        }
     }
 }
 
 @Composable
-private fun GradientSlider(name: String, value: Int, last: Int, track: List<Color>, onChanged: (Int) -> Unit) {
-    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+private fun GradientSlider(name: String, value: Int, last: Int, track: List<Color>, modifier: Modifier, onChanged: (Int) -> Unit) {
+    Box(modifier, contentAlignment = Alignment.Center) {
         // The slider's own track runs between the centers of its thumb at either end.
         Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp).height(10.dp).clip(CircleShape).background(Brush.horizontalGradient(track)))
-        Slider(value.toFloat(), { onChanged(it.roundToInt()) }, Modifier.fillMaxWidth().semantics { contentDescription = name },
+        Slider(value.toFloat(), { onChanged(it.roundToInt()) }, Modifier.fillMaxWidth().height(40.dp).semantics { contentDescription = name },
             valueRange = 0f..last.toFloat(), colors = SliderDefaults.colors(
                 thumbColor = MaterialTheme.colors.onSurface,
                 activeTrackColor = Color.Transparent, inactiveTrackColor = Color.Transparent))

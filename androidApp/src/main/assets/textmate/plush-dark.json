@@ -2,7 +2,7 @@
   "name": "Plush Dark",
   "colors": {
     "editor.background": "#202B3A",
-    "editor.foreground": "#E8EEF8",
+    "editor.foreground": "#EDEDED",
     "editor.lineHighlightBackground": "#293749",
     "editorLineNumber.foreground": "#8499B3",
     "editorLineNumber.activeForeground": "#A8C8FF",
