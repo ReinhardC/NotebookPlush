@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -68,6 +69,8 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
         // The box with a line number beside a held scrollbar. The numbers are at the left already, and
         // Sora 0.24.6 draws the scrollbar's handle where it has put the box, instead of on the scrollbar.
         setDisplayLnPanel(false)
+        // The renderer draws a Scrollbar of its own instead.
+        isVerticalScrollBarEnabled = false
     }
 
     // Relay: the finger driving a selection drag, and the offset from it to the single-pointer
@@ -392,12 +395,14 @@ private class InsetRenderer(private val insetEditor: InsetCodeEditor) : EditorRe
         if (whitespace && insetEditor.isEditable()) drawWhitespace(canvas)
     }
 
-    private val map = TextMap(insetEditor)
+    private val scrollbar = Scrollbar(insetEditor)
 
-    /** Sora shows the track of a held scrollbar, just before its handle. The map takes the track's place. */
-    override fun drawScrollBarTrackVertical(canvas: Canvas) {
-        if (insetEditor.eventHandler.holdVerticalScrollBar()) map.draw(canvas) else map.drop()
+    override fun drawScrollBarsAndMinimap(canvas: Canvas) {
+        super.drawScrollBarsAndMinimap(canvas)
+        scrollbar.draw(canvas)
     }
+
+    override fun getVerticalScrollBarRect(): RectF = scrollbar.reach()
 
     private fun drawWhitespace(canvas: Canvas) {
         val editor = insetEditor

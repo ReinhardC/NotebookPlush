@@ -25,7 +25,7 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 
 ### Markdown view
 
-- Tabs named `.md` or `.markdown` get a view button in the bottom bar that cycles **source only**, **split**, and **view only**. Split is side by side, or stacked in a window narrower than 600 dp. Drag the divider to resize the panes, or past its limit to show only the source or only the view; double-tap it to even the panes out.
+- Tabs named `.md` or `.markdown` get a view button in the bottom bar that cycles **source only**, **split**, and **view only**. Split is side by side, or stacked in a window narrower than 600 dp. Drag the handle on the divider to resize the panes, or past its limit to show only the source or only the view; double-tap it to even the panes out.
 - Renders GitHub-flavored Markdown: headings, emphasis, lists, task lists, tables, quotes, code blocks, links, and images. A new Markdown file starts with a reference page showing each of them, which a setting turns off.
 - Images load from the web, from the document itself (`data:` links, of any length), from files beside it, and from `content:` addresses, as PNG, JPEG, GIF, WebP, or SVG. For pictures on the device the Markdown view asks once for access to its files. A picture that cannot be loaded shows the text in its brackets.
 - Paste a picture from the clipboard into a Markdown tab and it is kept in the document itself, made smaller first if it is over 100 KB. Web images are fetched from their servers, which tells those servers the file was opened.

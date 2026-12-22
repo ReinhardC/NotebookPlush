@@ -41,8 +41,7 @@ internal class TextMap(private val editor: InsetCodeEditor) {
         if (panel.height() <= 0) return
         paint.color = editor.barColor
         canvas.drawRect(panel, paint)
-        // Sora's scrollbar is 10 dp wide.
-        panel.set(panel.left + dp * 6, panel.top + dp * 6, panel.right - dp * 16, panel.bottom - dp * 6)
+        panel.set(panel.left + dp * 6, panel.top + dp * 6, panel.right - dp * (ScrollbarWidth + 6), panel.bottom - dp * 6)
         if (rows == 0 || panel.width() < dp * 16 || panel.height() < dp * 40) return
         val scale = TextMapScale(editor.getRowTop(0).toFloat(), rows * editor.rowHeight.toFloat(), panel.height())
 

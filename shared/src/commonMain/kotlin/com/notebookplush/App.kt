@@ -136,8 +136,13 @@ import androidx.compose.ui.unit.LayoutDirection
 import org.jetbrains.compose.resources.painterResource
 import kotlin.math.roundToInt
 
-/** Thickness of the strip along the divider between editor and preview that takes hold of it. */
-private val SplitGripReach = 24.dp
+/** The divider between editor and preview, and the handle that comes out of it into the preview's margin. */
+private val DividerWidth = 4.dp
+private val HandleDepth = 14.dp
+private val HandleLength = 48.dp
+/** The place around the handle that takes hold of it, from the divider on: the editor's edge is its scrollbar's. */
+private val GripDepth = 32.dp
+private val GripLength = 72.dp
 /** Space inside the find tab either side of its buttons and field. */
 private val TabInset = 6.dp
 /** Width of the concave curves that join the find tab's sides to the toolbar. */
@@ -654,7 +659,7 @@ fun App(
     } }
 }
 
-private enum class Pane { Editor, Preview, Divider, Grip }
+private enum class Pane { Editor, Preview, Divider, Handle, Grip }
 
 /**
  * The editor, the Markdown preview, or both: side by side, or stacked in a narrow window with
@@ -693,11 +698,15 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
                 fitWidth, blackOnWhite, images, onAllowImages, onDeclineImages, together, onTask, Modifier.layoutId(Pane.Preview))
             if (mode == PreviewMode.Split) {
                 val colors = MaterialTheme.colors
-                // The pill that marks the divider as movable is drawn past the divider's own hairline.
-                Box(Modifier.layoutId(Pane.Divider).background(lerp(colors.surface, colors.onSurface, .18f)).drawBehind {
-                    val pill = if (stacked) Size(40.dp.toPx(), 5.dp.toPx()) else Size(5.dp.toPx(), 40.dp.toPx())
-                    drawRoundRect(lerp(colors.surface, colors.onSurface, .45f), center - Offset(pill.width / 2, pill.height / 2),
-                        pill, CornerRadius(pill.minDimension / 2))
+                val dividerColor = lerp(colors.surface, colors.onSurface, .18f)
+                Box(Modifier.layoutId(Pane.Divider).background(dividerColor))
+                // In one piece with the divider, with a line along it to mark it as movable.
+                Box(Modifier.layoutId(Pane.Handle).background(dividerColor,
+                    if (stacked) RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)
+                    else RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp)).drawBehind {
+                    val mark = if (stacked) Size(24.dp.toPx(), 3.dp.toPx()) else Size(3.dp.toPx(), 24.dp.toPx())
+                    drawRoundRect(lerp(colors.surface, colors.onSurface, .55f), center - Offset(mark.width / 2, mark.height / 2),
+                        mark, CornerRadius(mark.minDimension / 2))
                 })
                 SplitGrip(stacked, laidOut, share = { share }, onDragged = { to, past -> share = to; leaving = past },
                     onHeld = { holding ->
@@ -722,8 +731,9 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
             val editorPane = measurables.firstOrNull { it.layoutId == Pane.Editor }
             val previewPane = measurables.firstOrNull { it.layoutId == Pane.Preview }
             val divider = measurables.firstOrNull { it.layoutId == Pane.Divider }
+            val handle = measurables.firstOrNull { it.layoutId == Pane.Handle }
             val grip = measurables.firstOrNull { it.layoutId == Pane.Grip }
-            val line = if (divider == null) 0 else 1.dp.roundToPx()
+            val line = if (divider == null) 0 else DividerWidth.roundToPx()
             // Stacked, the panes share what the bars leave clear, so neither can end up all behind one.
             val top = if (stacked) FileBarHeight.roundToPx() else 0
             val shared = (if (stacked) height - top - bottomBars.roundToPx() - line else width - line).coerceAtLeast(0)
@@ -736,7 +746,6 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
                 else -> (top + (shared * share).roundToInt()).coerceIn(0, (if (stacked) height else width) - line)
             }
             val rest = cut + line
-            val reach = SplitGripReach.roundToPx()
             // A pane the divider is dragged into takes the whole window, over the other.
             val whole = Constraints.fixed(width, height)
             val editorPlaceable = editorPane?.measure(when {
@@ -751,12 +760,21 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
                 stacked -> Constraints.fixed(width, height - rest)
                 else -> Constraints.fixed(width - rest, height)
             })
-            val gripPlaceable = grip?.measure(
-                if (stacked) Constraints.fixed(width, reach) else Constraints.fixed(reach, height))
-            // The grip lies across the divider, over the edges of both panes.
-            val gripStart = held ?: (cut + (line - reach) / 2)
+            // Something [depth] deep and [length] long in the middle of the divider, coming out of it from [start] on.
+            fun onDivider(start: Int, depth: Int, length: Int): IntRect {
+                val aside = ((if (stacked) width else height) - length) / 2
+                return if (stacked) IntRect(aside, start, aside + length, start + depth)
+                else IntRect(start, aside, start + depth, aside + length)
+            }
+            val handlePlace = onDivider(rest, HandleDepth.roundToPx(), HandleLength.roundToPx())
+            val handlePlaceable = handle?.measure(Constraints.fixed(handlePlace.width, handlePlace.height))
+            val gripStart = held ?: cut
+            val gripPlace = onDivider(gripStart, GripDepth.roundToPx(), GripLength.roundToPx())
+            val gripPlaceable = grip?.measure(Constraints.fixed(gripPlace.width, gripPlace.height))
+            laidOut.sourceEnd = cut
+            laidOut.previewStart = rest
             laidOut.gripStart = gripStart
-            laidOut.gripEnd = gripStart + reach
+            laidOut.grip = gripPlace
             layout(width, height) {
                 // The editor stays placed under a preview that covers it: it is a view of its own, and keeps its size.
                 editorPlaceable?.place(0, 0)
@@ -764,30 +782,38 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
                 else if (leaving == null) {
                     if (stacked) { dividerPlaceable?.place(0, cut); previewPlaceable?.place(0, rest) }
                     else { dividerPlaceable?.place(cut, 0); previewPlaceable?.place(rest, 0) }
+                    handlePlaceable?.place(handlePlace.left, handlePlace.top)
                 }
-                if (stacked) gripPlaceable?.place(0, gripStart) else gripPlaceable?.place(gripStart, 0)
+                gripPlaceable?.place(gripPlace.left, gripPlace.top)
             }
         }
     }
 }
 
-/** Where the split last put things, in pixels: the [room] the two panes have between them, and the grip's edges. */
+/** Where the split last put things, in pixels: the [room] the two panes have between them, the divider's edges, and the grip. */
 private class SplitLayout {
     var room = 0
     var stacked = false
+    var sourceEnd = 0
+    var previewStart = 0
     var gripStart = 0
-    var gripEnd = 0
+    var grip = IntRect.Zero
 
-    /** The pane at [point]; none on the grip. */
+    /** The pane at [point]; none on the divider and the grip. */
     fun paneAt(point: Offset): TouchedPane? {
         val place = if (stacked) point.y else point.x
-        return if (place < gripStart) TouchedPane.Source else if (place >= gripEnd) TouchedPane.Preview else null
+        return when {
+            grip.contains(IntOffset(point.x.toInt(), point.y.toInt())) -> null
+            place < sourceEnd -> TouchedPane.Source
+            place >= previewStart -> TouchedPane.Preview
+            else -> null
+        }
     }
 }
 
 /**
- * The handle on the divider between editor and preview: an unseen strip along its whole
- * length. Dragging it moves the divider, and a double tap puts the divider back in the middle.
+ * Takes hold of the divider between editor and preview, unseen over its handle and a little
+ * around that. Dragging it moves the divider, and a double tap puts the divider back in the middle.
  * [share] is the editor's share of the room the panes have. [onDragged] tells the share the
  * drag has reached, and the view it asks for once it is past where a pane may shrink to;
  * [onHeld] tells when a drag begins and when the choice is made.

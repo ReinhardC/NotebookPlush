@@ -14,6 +14,9 @@
 - The scrollbar's map is calmer, darker in dark mode, and your search's matches stand out more
 - The scrollbar's map joins the bars above and below it, in their color and opacity
 - Opening search no longer jumps away from the text you are looking at
+- Split view: move the divider by its handle, which is out of the scrollbar's way now
+- The scrollbar is wider, easier to grab, and stays for 6 seconds
+- The scrollbar comes back however you scroll, not only after a fast flick
 
 2026-12-20
 - Hold Open for a list of recent files

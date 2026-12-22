@@ -8,6 +8,12 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 - When the app finds an update, the dialog lists **what's new** in it: every change since the version you have, also when you skipped some. When there is no update, **Check now** shows the latest changes in the version you have.
 
+### A scrollbar that is easier to grab
+
+- The **scrollbar** of the text is wider, and a finger can take hold of it a little beside its handle as well.
+- It comes back however the text is scrolled, slowly too, and stays for 6 seconds after you let go. Before, only a fast flick brought it back, for 3 seconds.
+- Its handle moves between the tab bar and the toolbar. It used to go under them at the ends of the text, where it could not be reached.
+
 ### A map of the text beside the scrollbar
 
 - While you drag the **scrollbar** of the text, a small map of the whole text shows to the left of it, very faint, on a strip that joins the tab bar and the toolbar. The strip has their color and opacity, and reaches the right edge behind the scrollbar. A box in it marks the part in view and moves along as you drag. It reaches far enough to the left to be seen beside your finger.
@@ -65,7 +71,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 - A tab whose name ends in `.md` or `.markdown` gets a view button in the bottom bar, right of Search, or in the **⋮** menu if it is greyed under **Toolbar buttons** in Settings. Other tabs do not show it. To start a Markdown file, hold `+` and choose **New Markdown file**, or rename a tab to `something.md`.
 - Each tap moves on: **source only**, **split**, then **view only**, and back. The button's icon shades the part of the window the view takes, in the same color as the tools beside it. The choice applies to every Markdown tab and survives restarts; it starts at split.
 - **Split** puts the source on the left and the Markdown view on the right. In a window narrower than 600 dp, such as a phone in portrait, the Markdown view sits under the source instead, and the two share the space between the bars. Each pane scrolls on its own.
-- **Movable divider:** drag the divider between the panes, marked by a small pill at its middle, to give either pane more room, down to 15% for the other; double-tap it to make them equal again. The position is remembered across restarts and is the same for every Markdown tab. With word wrap on, the source no longer flickers while the divider moves.
+- **Movable divider:** drag the handle at the middle of the divider between the panes to give either pane more room, down to 15% for the other; double-tap it to make them equal again. The handle comes out on the side of the Markdown view, and only it moves the divider, so that the scrollbar beside the divider can be used. The position is remembered across restarts and is the same for every Markdown tab. With word wrap on, the source no longer flickers while the divider moves.
 - **Dragging the divider past its limit** switches too: past the Markdown view's 15% it goes and the source takes the window, past the editor's 15% the editor goes and only the Markdown view shows. The window shows the result while you hold, so you can come back within the limit to keep the split, and letting go settles it. Choosing split again brings the divider back to where it was before.
 - **Following edits:** the Markdown view follows the text as you type, and scrolls to the place you are editing when that is out of view: to the block that changed, and within a long list, table, or code block to about the line. An edit already in view moves nothing.
 - **Scrolling both panes together:** in split view, put one finger on the source and one on the Markdown view and move them up or down. The source scrolls, a flick included, and the Markdown view follows to show the same part of the document; both reach the top and the bottom together. With a finger in only one pane, that pane scrolls alone as before.
