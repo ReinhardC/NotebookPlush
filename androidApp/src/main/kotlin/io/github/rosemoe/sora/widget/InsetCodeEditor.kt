@@ -4,17 +4,14 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.drawable.Drawable
 import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.PointerIcon
 import com.notebookplush.model.DocumentEnd
 import com.notebookplush.model.SourcePane
-import com.notebookplush.model.scrollbarMarks
 import io.github.rosemoe.sora.graphics.TextRowParams
 import io.github.rosemoe.sora.lang.styling.Spans
-import io.github.rosemoe.sora.util.IntPair
 import io.github.rosemoe.sora.widget.component.Magnifier
 import io.github.rosemoe.sora.widget.layout.Layout
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
@@ -342,44 +339,11 @@ private class InsetRenderer(private val insetEditor: InsetCodeEditor) : EditorRe
         if (whitespace && insetEditor.isEditable()) drawWhitespace(canvas)
     }
 
-    private val markPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
-    private var marks = emptyList<Float>()
-    /** What [marks] were worked out from. There can be thousands of matches, too many to place in every frame. */
-    private var marksOf = emptyList<Any>()
+    private val map = TextMap(insetEditor)
 
     override fun drawScrollBarVertical(canvas: Canvas) {
         super.drawScrollBarVertical(canvas)
-        if (insetEditor.eventHandler.holdVerticalScrollBar()) drawSearchMarks(canvas, getVerticalScrollBarRect())
-    }
-
-    /** Marks where the search has found something, from the scrollbar's [handle] far enough to the left to show beside the finger on it. */
-    private fun drawSearchMarks(canvas: Canvas, handle: RectF) {
-        val editor = insetEditor
-        val thickness = editor.dpUnit * 2
-        val right = handle.left - thickness
-        val left = editor.width - min(editor.dpUnit * 140, editor.width * .45f)
-        markPaint.color = editor.colorScheme.getColor(EditorColorScheme.SCROLL_BAR_THUMB_PRESSED)
-        markPaint.alpha = 0xC0
-        markPaint.strokeWidth = thickness
-        for (y in searchMarks(handle.height(), thickness)) canvas.drawLine(left, y, right, y, markPaint)
-    }
-
-    private fun searchMarks(handle: Float, thickness: Float): List<Float> {
-        val editor = insetEditor
-        val searcher = editor.searcher
-        val found = (if (searcher.hasQuery() && searcher.isResultValid()) searcher.lastResults else null) ?: return emptyList()
-        val layout = editor.layout ?: return emptyList()
-        val of = listOf<Any>(found, layout.layoutHeight, editor.rowHeight, editor.width, editor.height,
-            editor.obscuredTop, editor.obscuredBottom)
-        if (of != marksOf) {
-            val length = editor.text.length
-            val places = (0 until found.size()).asSequence().map { IntPair.getFirst(found.get(it)) }.filter { it <= length }
-                .map { editor.getRowTop(layout.getRowIndexForPosition(it)) + editor.rowHeight / 2f }
-            marks = scrollbarMarks(places, editor.height, editor.scrollMaxY, handle, editor.obscuredTop + thickness * 2,
-                editor.height - editor.obscuredBottom - thickness * 2, gap = thickness * 1.5f)
-            marksOf = of
-        }
-        return marks
+        if (insetEditor.eventHandler.holdVerticalScrollBar()) map.draw(canvas, getVerticalScrollBarRect().left) else map.drop()
     }
 
     private fun drawWhitespace(canvas: Canvas) {

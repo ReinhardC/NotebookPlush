@@ -8,10 +8,12 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 - When the app finds an update, the dialog lists **what's new** in it: every change since the version you have, also when you skipped some. When there is no update, **Check now** shows the latest changes in the version you have.
 
-### Where the search found something
+### A map of the text beside the scrollbar
 
-- While a search is open, dragging the **scrollbar** of the text marks every line with a match, each at its place along the scrollbar. The marks reach well to the left of it, so that your finger does not cover them. Bring the scrollbar's handle level with a mark and the match is in the middle of the view.
-- The marks take the place of the box that showed a line number there. The handle stays under your finger, in the app's color.
+- While you drag the **scrollbar** of the text, a small map of the whole text shows to the left of it, in a faint color. A box in it marks the part in view and moves along as you drag. It reaches far enough to the left to be seen beside your finger.
+- While a search is open, its **matches are lit up** in the map: each one in the app's color, and its whole line faintly, so that a match under your finger shows as well. Drag until the box is over one.
+- The letters are drawn as long as they can be read. In a longer text every word is a small bar, as the whole text always fits.
+- The map takes the place of the box with a line number, and the scrollbar's handle stays under your finger, in the app's color.
 
 ### To the top or the bottom with a tap
 
