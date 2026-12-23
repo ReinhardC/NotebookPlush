@@ -89,6 +89,7 @@ import com.notebookplush.model.ToolbarButton
 import com.notebookplush.model.Workspace
 import com.notebookplush.model.baseColorLabel
 import com.notebookplush.model.draggedPast
+import com.notebookplush.model.isJsonFile
 import com.notebookplush.model.isMarkdownFile
 import com.notebookplush.model.draggedShare
 import com.notebookplush.model.fittingButtons
@@ -212,6 +213,8 @@ fun App(
     lineCount: Int,
     /** Puts the caret at the start of a line, counted from 1. */
     onGoToLine: (Int) -> Unit,
+    /** Sets out the active file's JSON, one item to a line. */
+    onFormatJson: () -> Unit,
     /** Bumped by Ctrl+G: leave Settings and ask for the line. */
     goToLineRequest: Int,
     /** Changes what a tab is saved in from now on, its text staying as it is. */
@@ -452,9 +455,7 @@ fun App(
                     val uncovered = if (!searching) leading.size
                         else ((barWidth - searchGroupWidth - afterField) / ToolWidth).toInt().coerceAtLeast(0)
                     val inMenu = available - trailing - leading.takeLast(uncovered).toSet()
-                    // A bar that shows every button has nothing left for the menu.
-                    val showOverflow = inMenu.isNotEmpty() || !showStatus
-                    val trailingWidth = ToolWidth * (trailing.size + if (showOverflow) 1 else 0)
+                    val trailingWidth = ToolWidth * (trailing.size + 1)
                     val searchReveal by animateDpAsState(if (searching) searchGroupWidth else 0.dp,
                         tween(250, easing = FastOutSlowInEasing), label = "searchReveal")
                     val replaceReveal by animateDpAsState(if (replacing) 46.dp else 0.dp,
@@ -529,6 +530,11 @@ fun App(
                             }, active = showingSettings)
                         }
                     }
+                    // What is only ever in the menu, just above Settings, its last item.
+                    val menuOnly = listOfNotNull(
+                        if (workspace.active.isJson) ToolAction(null, "Format JSON", onFormatJson, !editorHidden) else null)
+                    val (settingsInMenu, buttonsInMenu) = inMenu.partition { it == ToolbarButton.Settings }
+                    val menu = buttonsInMenu.map(tool) + menuOnly + settingsInMenu.map(tool)
                     Column(Modifier.fillMaxWidth()) {
                         // Replace lifts find into a tab that rises out of the toolbar over the replace group,
                         // and the replace field takes the find field's place below.
@@ -597,9 +603,9 @@ fun App(
                             ToolbarButton.entries.filterNot { it.beforeSearch }.forEach { button ->
                                 key(button) { ToolSlot(button in trailing) { Tool(tool(button)) } }
                             }
-                            ToolSlot(showOverflow) { OverflowTool(inMenu.map(tool), if (showStatus) null else saveStatus) {
+                            OverflowTool(menu, if (showStatus) null else saveStatus) {
                                 if (ToolbarButton.Open in inMenu) recentMenu()
-                            } }
+                            }
                         }
                     }
                 }
@@ -1124,8 +1130,11 @@ private fun EncodingDialog(document: Document, onDismiss: () -> Unit, onUseToSav
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
-/** What a toolbar button does and how it stands, for the bar and the overflow menu to show in their own ways. */
-private class ToolAction(val icon: ImageVector, val label: String, val onClick: () -> Unit, val enabled: Boolean = true,
+/**
+ * What a toolbar button does and how it stands, for the bar and the overflow menu to show in their own ways.
+ * One without an [icon] is for the menu alone.
+ */
+private class ToolAction(val icon: ImageVector?, val label: String, val onClick: () -> Unit, val enabled: Boolean = true,
     val active: Boolean = false, val dimmed: Boolean = false,
     val onLongClick: (() -> Unit)? = null, val onLongClickLabel: String? = null,
     /** What it is set to, which the menu has room to say. */
@@ -1138,7 +1147,7 @@ private fun switchTool(button: ToolbarButton, on: Boolean, onChanged: (Boolean) 
     ToolAction(button.icon, button.label, { onChanged(!on) }, active = on, note = if (on) "On" else "Off")
 
 @Composable
-private fun Tool(action: ToolAction) = Tool(action.icon, action.description, action.onClick, action.enabled, action.active,
+private fun Tool(action: ToolAction) = Tool(requireNotNull(action.icon), action.description, action.onClick, action.enabled, action.active,
     action.dimmed, action.onLongClick, action.onLongClickLabel)
 
 /** Room for one toolbar button that opens and closes with the search field's slide instead of jumping. */
@@ -1152,7 +1161,7 @@ private fun ToolSlot(shown: Boolean, content: @Composable () -> Unit) {
 
 /**
  * The three dots at the toolbar's right end, and their menu: the buttons that are not in the bar,
- * and the save [status] when the bar has no room for it.
+ * what is only in the menu, and the save [status] when the bar has no room for it.
  */
 @Composable
 private fun OverflowTool(actions: List<ToolAction>, status: String?, anchored: @Composable () -> Unit) {
@@ -1184,7 +1193,8 @@ private fun ToolMenuItem(action: ToolAction, onDone: () -> Unit) {
         .combinedClickable(enabled = action.enabled, role = Role.Button, onClick = { onDone(); action.onClick() },
             onLongClick = action.onLongClick?.let { held -> { onDone(); held() } }, onLongClickLabel = action.onLongClickLabel)
         .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(action.icon, null, Modifier.size(18.dp), tint = tint)
+        // One without an icon still lines up with those that have one.
+        Box(Modifier.size(18.dp)) { if (action.icon != null) Icon(action.icon, null, Modifier.fillMaxSize(), tint = tint) }
         Spacer(Modifier.width(12.dp))
         Text(action.label, color = tint, fontSize = 14.sp)
         if (action.note != null) {
@@ -1404,7 +1414,7 @@ private fun RecentFilesMenu(expanded: Boolean, recent: List<RecentFile>, onDismi
 
 /** A file's icon by the ending of its name, as on its tab. */
 private fun fileIcon(name: String): ImageVector = when {
-    name.endsWith(".json", true) -> EditorIcons.Json
+    isJsonFile(name) -> EditorIcons.Json
     isMarkdownFile(name) -> EditorIcons.Markdown
     else -> EditorIcons.File
 }

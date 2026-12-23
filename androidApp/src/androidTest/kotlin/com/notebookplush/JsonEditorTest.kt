@@ -273,6 +273,25 @@ class JsonEditorTest {
     }
 
     @Test
+    fun formattingJsonIsOneUndoStepAndGoesToAnError() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(sample)
+        scenario!!.onActivity { activity ->
+            val editor = findEditor(activity.window.decorView)!!
+            activity.formatActiveJson()
+            assertEquals(6, editor.text.lineCount)
+            assertEquals("  \"count\": 7,", editor.text.getLineString(2))
+            editor.undo()
+            assertEquals(sample, editor.text.toString())
+            editor.text.insert(0, 1, ",")
+            editor.setSelection(0, sample.length)
+            activity.formatActiveJson()
+            assertEquals(sample.replaceFirst("{", "{,"), editor.text.toString())
+            assertEquals(1, editor.cursor.leftColumn)
+        }
+    }
+
+    @Test
     fun externalJsonOpensAtLaunchAndPreservesDraftOnReopenAndRotation() {
         val original = """{"opened": "from a file manager", "unicode": "\u2603"}"""
         val request = associationIntent("external.settings.json", original, "application/json")

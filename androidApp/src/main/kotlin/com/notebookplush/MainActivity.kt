@@ -36,6 +36,7 @@ import com.notebookplush.model.usableBaseColor
 import com.notebookplush.model.Document
 import com.notebookplush.model.EvenSplit
 import com.notebookplush.model.ImageAccess
+import com.notebookplush.model.JsonFormat
 import com.notebookplush.model.LocalImages
 import com.notebookplush.model.NewFile
 import com.notebookplush.model.PreviewMode
@@ -46,9 +47,11 @@ import com.notebookplush.model.ToolbarButton
 import com.notebookplush.model.Workspace
 import com.notebookplush.model.decodeToolbarButtons
 import com.notebookplush.model.forgetRecent
+import com.notebookplush.model.formatJson
 import com.notebookplush.model.recordRecent
 import com.notebookplush.model.encodeToolbarButtons
 import com.notebookplush.model.usableOpacity
+import com.notebookplush.model.isJsonFile
 import com.notebookplush.model.isMarkdownFile
 import com.notebookplush.model.paneShare
 import com.notebookplush.model.textChange
@@ -259,6 +262,7 @@ class MainActivity : ComponentActivity() {
                 onWrapChanged = { setWordWrap(it) },
                 toolbarButtons = toolbarButtons, onToolbarButtonsChanged = { changeToolbarButtons(it) },
                 lineCount = lineCount, onGoToLine = { goToLine(it) }, goToLineRequest = goToLineRequest,
+                onFormatJson = { formatActiveJson() },
                 onEncodingChanged = { id, encoding -> setEncoding(id, encoding) },
                 onReloadAs = { id, encoding -> reloadDocument(id, encoding) },
                 showLogo = showLogo, onShowLogoChanged = { setShowLogo(it) },
@@ -606,6 +610,31 @@ class MainActivity : ComponentActivity() {
         jumpToMatch = false
         editor.setSelection((line - 1).coerceIn(0, editor.text.lineCount - 1), 0)
         editor.requestFocus()
+        refreshEditorState()
+    }
+
+    /** Sets out the active tab's JSON one item to a line, as one step for Undo, or goes to what keeps it from being JSON. */
+    internal fun formatActiveJson() {
+        val editor = activeEditor() ?: return
+        val content = editor.text
+        val text = content.toString()
+        jumpToMatch = false
+        when (val result = formatJson(text, tabSize, editor.cursor.left)) {
+            is JsonFormat.Formatted -> {
+                val edit = textChange(text, result.text)
+                if (edit == null) Toast.makeText(this, "Already formatted", Toast.LENGTH_SHORT).show()
+                else {
+                    content.replace(edit.start, edit.end, edit.replacement)
+                    content.indexer.getCharPosition(result.caret).let { editor.setSelection(it.line, it.column) }
+                }
+            }
+            is JsonFormat.Broken -> {
+                val place = content.indexer.getCharPosition(result.offset)
+                editor.setSelection(place.line, place.column)
+                editor.requestFocus()
+                Toast.makeText(this, "Not formatted. Line ${place.line + 1}: ${result.problem}.", Toast.LENGTH_LONG).show()
+            }
+        }
         refreshEditorState()
     }
 
@@ -959,7 +988,7 @@ class MainActivity : ComponentActivity() {
                         if (it.moveToFirst()) it.getString(0)?.takeIf(String::isNotBlank) else null
                     }
                 }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf {
-                    it.endsWith(".json", true) || it.endsWith(".txt", true) || isMarkdownFile(it)
+                    isJsonFile(it) || it.endsWith(".txt", true) || isMarkdownFile(it)
                 } ?: when (mimeType ?: runCatching { contentResolver.getType(uri) }.getOrNull()) {
                     "text/plain" -> "untitled.txt"
                     "text/markdown", "text/x-markdown" -> "untitled.md"

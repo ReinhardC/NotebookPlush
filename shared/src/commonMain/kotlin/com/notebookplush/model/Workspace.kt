@@ -25,7 +25,10 @@ data class Document(
     val modified: Boolean get() = text != savedText || encoding != savedEncoding
     /** Markdown tabs offer the rendered preview beside their source. */
     val isMarkdown: Boolean get() = isMarkdownFile(name)
+    val isJson: Boolean get() = isJsonFile(name)
 }
+
+fun isJsonFile(name: String): Boolean = name.endsWith(".json", true)
 
 fun isMarkdownFile(name: String): Boolean = name.endsWith(".md", true) || name.endsWith(".markdown", true)
 
