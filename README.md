@@ -59,7 +59,8 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 - Tables always show all their columns, wrapped or drawn smaller to fit.
 - The Markdown view scrolls to the place you are editing when that is out of view. In split view, one finger on each pane scrolls both together.
 - Tap the box of a task in the Markdown view to tick or clear it; the file's text changes with it.
-- In a Markdown tab the selection popup adds formatting above cut, copy, and paste: bold, italic, underline, strikethrough, code, link, headings, lists, tasks, and quote. Each is a toggle and one undo step.
+- In a Markdown tab the selection popup adds formatting above cut, copy, and paste: bold, italic, underline, strikethrough, code, link, headings, lists, tasks, and quote. Each is a toggle and one undo step.<br/>
+  <img src="docs/screenshots/part-selection.png" alt="The popup over a selected word: bold, italic, underline, strikethrough, code, and link, then headings, lists, task, and quote, then select all, cut, copy, and paste" width="520"/>
 - In Settings, **Markdown reference in new files** fills a new Markdown file with the reference page, **Fit Markdown view to width** lets it use a wide pane instead of a centered column, and **Black on white Markdown view** draws it as black text on a white page, in dark mode too.
 
 ### Search and replace
