@@ -8,7 +8,7 @@ A cozy Android text editor for JSON and Markdown, built with Kotlin and Compose 
 
 ## Features
 
-This is the short version. [What's new](docs/whats-new.md) describes each feature in detail.
+This is the short version. [What's new](docs/whats-new.md) describes each feature in detail. The [backlog](docs/backlog.md) has what is planned.
 
 ### Editing
 
