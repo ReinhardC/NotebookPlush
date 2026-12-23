@@ -542,6 +542,48 @@ class JsonEditorTest {
         }
     }
 
+    /** The editor measures a new text in the background, and an edit by the app does not wait for that. */
+    @Test
+    fun editsRightAfterATextIsSetAreMeasuredToo() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(sample)
+        val line = "some words to wrap ".repeat(20)
+        for (lines in listOf(1, 40, 3500)) for (wrap in listOf(false, true)) {
+            val text = List(lines) { line }.joinToString("\n")
+            scenario!!.onActivity { it.setWordWrap(wrap) }
+            repeat(if (lines == 3500) 1 else 5) {
+                var expected = ""
+                scenario!!.onActivity { activity ->
+                    val editor = findEditor(activity.window.decorView)!!
+                    editor.setText(text)
+                    editor.insertText("X", 1)
+                    editor.text.insert(0, 0, "a\nb\n")
+                    // As many parts as undoing a big Replace all has.
+                    editor.text.beginBatchEdit()
+                    repeat(if (lines == 1) 300 else 3) { editor.text.insert(0, 0, "y") }
+                    editor.text.endBatchEdit()
+                    editor.undo()
+                    editor.redo()
+                    editor.text.delete(0, editor.text.length / 2)
+                    editor.setSelection(editor.text.lineCount - 1, 0)
+                    expected = editor.text.toString()
+                }
+                awaitEditor(expected)
+                scenario!!.onActivity { activity ->
+                    val editor = findEditor(activity.window.decorView)!!
+                    if (!wrap) assertEquals(editor.text.lineCount, editor.layout.rowCount)
+                    else assertTrue(editor.layout.rowCount > editor.text.lineCount)
+                    val last = editor.layout.getRowAt(editor.layout.rowCount - 1)
+                    assertEquals(editor.text.lineCount - 1, last.lineIndex)
+                    assertEquals(editor.text.getColumnCount(last.lineIndex), last.endColumn)
+                    // Measured, edits are followed line by line again.
+                    editor.insertText("\nZ", 2)
+                    assertEquals(editor.text.lineCount - 1, editor.layout.getRowAt(editor.layout.rowCount - 1).lineIndex)
+                }
+            }
+        }
+    }
+
     @Test
     fun fullScreenSurvivesRecreationAndRestoresSystemBarBehaviorWhenDisabled() {
         scenario = ActivityScenario.launch(MainActivity::class.java)

@@ -11,6 +11,7 @@
 - Save as keeps the ending of a file name, such as .yaml, instead of adding .txt
 - YAML, XML, and HTML files are in color, and so are kinds of XML such as SVG, GPX, and KML
 - CSV and TSV files can be shown as a table: tap the view button, right of Search
+- Fixed a rare crash when a file was changed or reloaded right after it was opened
 
 2026-12-22
 - Markdown: tap the box of a task in the Markdown view to tick it

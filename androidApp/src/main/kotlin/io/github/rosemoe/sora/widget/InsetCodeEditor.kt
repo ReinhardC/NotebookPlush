@@ -18,7 +18,9 @@ import io.github.rosemoe.sora.lang.styling.Spans
 import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.util.IntPair
 import io.github.rosemoe.sora.widget.component.Magnifier
+import io.github.rosemoe.sora.text.Content
 import io.github.rosemoe.sora.widget.layout.Layout
+import io.github.rosemoe.sora.widget.layout.WordwrapLayout
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import kotlin.math.max
@@ -233,9 +235,20 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
      * preview divider. For a resize the old rows stay until the new ones replace them.
      */
     override fun createLayout(clearWordwrapCache: Boolean) {
-        (layout as? InsetLayout)?.let { layout = it.content }
-        super.createLayout(clearWordwrapCache && !resizing)
-        layout = InsetLayout(layout, documentInset)
+        val old = layout as? InsetLayout
+        old?.let { layout = it.content }
+        val clear = clearWordwrapCache && !resizing
+        val keepsRows = !clear && isWordwrap && old != null && old.content is WordwrapLayout && old.hasRows
+        super.createLayout(clear)
+        layout = InsetLayout(layout, documentInset, keepsRows, ::measureAgain)
+    }
+
+    /**
+     * Measures the text anew after an edit that came while [edited] was still being measured, once
+     * the edit is through: one can have many parts, and the library's queue takes no more than 128 tasks.
+     */
+    private fun measureAgain(edited: InsetLayout) {
+        postInLifecycle { if (layout === edited) createLayout(true) }
     }
 
     override fun setTabWidth(width: Int) {
@@ -247,6 +260,11 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
 
     override fun setLayoutBusy(busy: Boolean) {
         val insetLayout = layout as? InsetLayout
+        if (!busy && insetLayout != null) {
+            // What was measured is the text before an edit. The editor stays busy until it is measured again.
+            if (insetLayout.outdated) return
+            insetLayout.measured = true
+        }
         if (!busy && isWordwrap && insetLayout != null && eventHandler.positionNotApplied) {
             // Sora casts to WordwrapLayout when restoring the pinch-zoom focal point.
             val focus = eventHandler.focusY
@@ -387,7 +405,37 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
 private val WhitespaceMarkers = CodeEditor.FLAG_DRAW_WHITESPACE_LEADING or CodeEditor.FLAG_DRAW_WHITESPACE_INNER or
     CodeEditor.FLAG_DRAW_WHITESPACE_TRAILING or CodeEditor.FLAG_DRAW_WHITESPACE_FOR_EMPTY_LINE
 
-private class InsetLayout(val content: Layout, private val inset: Int) : Layout by content {
+/**
+ * [content] with a margin of [inset] above and below. Sora measures a text in the background and
+ * lets nobody type until it is done, but an edit made by the app, such as Undo, Format JSON, or
+ * a reload, can come before that. Sora would look for the edited line among those not measured yet
+ * and crash. Such an edit is kept from it, and [measureAgain] is asked for instead.
+ */
+private class InsetLayout(val content: Layout, private val inset: Int, private val keepsRows: Boolean,
+    private val measureAgain: (InsetLayout) -> Unit) : Layout by content {
+    var measured = false
+    /** Whether the text has changed since the measuring began. */
+    var outdated = false
+        private set
+    /** Whether [content] has wrapped rows to go by, if only those for the width before a resize. */
+    val hasRows: Boolean get() = measured || keepsRows
+
+    override fun afterInsert(content: Content, startLine: Int, startColumn: Int, endLine: Int, endColumn: Int, inserted: CharSequence) {
+        if (hasRows) this.content.afterInsert(content, startLine, startColumn, endLine, endColumn, inserted)
+        edited()
+    }
+
+    override fun afterDelete(content: Content, startLine: Int, startColumn: Int, endLine: Int, endColumn: Int, deleted: CharSequence) {
+        if (hasRows) this.content.afterDelete(content, startLine, startColumn, endLine, endColumn, deleted)
+        edited()
+    }
+
+    private fun edited() {
+        if (measured || outdated) return
+        outdated = true
+        measureAgain(this)
+    }
+
     override fun getLayoutHeight() = content.layoutHeight + inset * 2
     override fun getVisualPositionForLayoutOffset(x: Float, y: Float) =
         content.getVisualPositionForLayoutOffset(x, y - inset)
