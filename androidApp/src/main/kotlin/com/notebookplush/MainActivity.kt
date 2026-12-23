@@ -14,6 +14,7 @@ import android.os.Looper
 import android.view.KeyEvent
 import android.provider.OpenableColumns
 import android.provider.Settings
+import android.webkit.MimeTypeMap
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -53,8 +54,6 @@ import com.notebookplush.model.formatJson
 import com.notebookplush.model.recordRecent
 import com.notebookplush.model.encodeToolbarButtons
 import com.notebookplush.model.usableOpacity
-import com.notebookplush.model.isJsonFile
-import com.notebookplush.model.isMarkdownFile
 import com.notebookplush.model.paneShare
 import com.notebookplush.model.textChange
 import com.notebookplush.storage.DocumentFolder
@@ -65,7 +64,10 @@ import com.notebookplush.storage.TextCodec
 import com.notebookplush.storage.WorkspaceSession
 import com.notebookplush.storage.checkFile
 import com.notebookplush.storage.fileNow
+import com.notebookplush.storage.TextTypes
+import com.notebookplush.storage.fileEnding
 import com.notebookplush.storage.mimeType
+import com.notebookplush.storage.saveType
 import com.notebookplush.storage.outsideChange
 import com.notebookplush.storage.shareCopy
 import com.notebookplush.storage.sharedText
@@ -178,7 +180,7 @@ class MainActivity : ComponentActivity() {
     }
     private val saveAs = registerForActivityResult(object : ActivityResultContracts.CreateDocument("text/plain") {
         override fun createIntent(context: Context, input: String): Intent =
-            super.createIntent(context, input).setType(mimeType(input))
+            super.createIntent(context, input).setType(saveType(input, MimeTypeMap.getSingleton()::getMimeTypeFromExtension))
     }) { uri ->
         val exported = exportDocument
         if (uri != null && exported != null) { keepAccess(uri); writeDocument(uri, exported, overwrite = true) }
@@ -270,7 +272,7 @@ class MainActivity : ComponentActivity() {
                 baseColor = baseColor, onBaseColorChanged = { setBaseColor(it) },
                 barOpacity = barOpacity, onBarOpacityChanged = { setBarOpacity(it) },
                 previewSplit = previewSplit, onPreviewSplitChanged = { setPreviewSplit(it) },
-                onOpen = { openFile.launch(arrayOf("application/json", "text/*", "application/octet-stream")) },
+                onOpen = { openFile.launch(TextTypes) },
                 recentFiles = recentFiles,
                 onOpenRecent = { readDocument(Uri.parse(it.uri)) },
                 onForgetRecent = { file -> changeRecentFiles(forgetRecent(recentFiles, file.uri)) },
@@ -1003,12 +1005,11 @@ class MainActivity : ComponentActivity() {
                     contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
                         if (it.moveToFirst()) it.getString(0)?.takeIf(String::isNotBlank) else null
                     }
-                }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf {
-                    isJsonFile(it) || it.endsWith(".txt", true) || isMarkdownFile(it)
-                } ?: when (mimeType ?: runCatching { contentResolver.getType(uri) }.getOrNull()) {
-                    "text/plain" -> "untitled.txt"
+                }.getOrNull() ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { fileEnding(it) != null }
+                    ?: when (mimeType ?: runCatching { contentResolver.getType(uri) }.getOrNull()) {
+                    "application/json", "application/x-json", "text/json" -> "untitled.json"
                     "text/markdown", "text/x-markdown" -> "untitled.md"
-                    else -> "untitled.json"
+                    else -> "untitled.txt"
                 }
                 val read = TextCodec.detect(readBytes(uri))
                 Document(0, name, read.text, uri.toString(), savedText = read.text, encoding = read.encoding)

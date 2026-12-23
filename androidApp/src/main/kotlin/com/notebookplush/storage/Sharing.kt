@@ -17,6 +17,27 @@ internal fun mimeType(name: String): String = when {
     else -> "text/plain"
 }
 
+/** The types the Open picker offers: those of text files, and the one for files of no known type. */
+internal val TextTypes = arrayOf(
+    "text/*", "application/json", "application/x-json", "application/yaml", "application/x-yaml", "application/toml",
+    "application/xml", "application/javascript", "application/x-javascript", "application/x-sh", "application/sql",
+    "application/octet-stream",
+)
+
+/**
+ * The type to give the picker of Save as, which adds an ending of its own to a name whose ending does
+ * not go with the type. [known] is the device's type for an ending; no ending is added to the general type.
+ */
+internal fun saveType(name: String, known: (String) -> String?): String {
+    val type = mimeType(name)
+    val ending = fileEnding(name)
+    return if (type != "text/plain" || ending == null) type else known(ending) ?: "application/octet-stream"
+}
+
+/** The ending of [name] in lower case, such as `yaml`; null when what follows the last dot is no ending, as in `Notes 24.12`. */
+internal fun fileEnding(name: String): String? = name.substringAfterLast('.', "").lowercase()
+    .takeIf { it.length in 1..10 && it.all { c -> c in 'a'..'z' || c in '0'..'9' } && it.any { c -> c in 'a'..'z' } }
+
 /**
  * What another app shared as a [text], with its [subject] on a line above, such as the title of the
  * page a link is to, unless the text says it already. Null when there is nothing in it.

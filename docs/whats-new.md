@@ -4,6 +4,11 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ## December 2026
 
+### Other text files
+
+- **Open**, **Open with → NotebookPlush**, and **Share** from another app take any text file, such as YAML, XML, CSV, TOML, INI, or a log. They are shown as plain text; colors are for JSON and Markdown.
+- **Save as** keeps the ending of the name, such as `.yaml`. A name without an ending is still saved as `.txt`.
+
 ### Format JSON
 
 - **Format JSON** in the **⋮** menu of a `.json` tab puts every item on a line of its own, indented by the **tab size** of the Settings. The caret stays at its character, and one Undo takes it all back.
@@ -14,7 +19,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 - **Share** in the **⋮** menu hands the tab to another app as a file, with its name, in its text encoding, and with the changes that are not saved yet. It is a copy: the other app cannot change yours. Copies are cleared away after a day, the next time you share.
 - **From another app**, share a text or a link and pick NotebookPlush: it opens as a new text tab, with the title that came with it, such as the page's, on the first line. It is not a file yet, so Save asks where to put it.
-- A shared **JSON, text or Markdown file** opens like one from a file manager. Many apps lend a file only for a moment and only to read, so Save may ask for a place to put it.
+- A shared **text file**, JSON and Markdown included, opens like one from a file manager. Many apps lend a file only for a moment and only to read, so Save may ask for a place to put it.
 
 ### Colors in the Markdown source
 
@@ -188,7 +193,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ### Files and tabs
 
-- In a file manager, use **Open with → NotebookPlush** for JSON, TXT, and Markdown (`.md`) files; choose **Always** if you want it as the default. Incoming files open in a new tab in the existing workspace. Reopening the same file selects its tab and preserves unsaved edits. JSON uses syntax highlighting; TXT and Markdown sources stay plain text, and Save as exports the appropriate MIME type.
+- In a file manager, use **Open with → NotebookPlush** for JSON, Markdown, and other text files; choose **Always** if you want it as the default. Incoming files open in a new tab in the existing workspace. Reopening the same file selects its tab and preserves unsaved edits. JSON uses syntax highlighting; TXT and Markdown sources stay plain text, and Save as exports the appropriate MIME type.
 - The tab is the file's only title; Save as updates it to the chosen filename. File actions, undo/redo, local-save status, and cursor position live in the translucent bottom bar.
 - Tabs are compact and scroll, with JSON/Markdown/file icons and a dot for unexported changes. A short `+` tab creates a new file. Each tab keeps its own text, cursor, and undo/redo history while open.
 - Hold a tab to see its full title and **Close tab**, **Close all tabs**, **Close other tabs**, and **Rename**. The menu acts on the held tab; Close other tabs keeps it selected and is disabled when there are no others. Settings has the same closing menu without Rename. Closing every file leaves a fresh empty draft.

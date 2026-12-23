@@ -47,4 +47,16 @@ class SharingTest {
         assertEquals("text/markdown", mimeType("a.markdown"))
         assertEquals("text/plain", mimeType("a.log"))
     }
+
+    @Test fun saveAsGetsATypeThatKeepsTheEnding() {
+        val known = mapOf("csv" to "text/comma-separated-values", "txt" to "text/plain")::get
+        assertEquals("text/comma-separated-values", saveType("a.CSV", known))
+        assertEquals("application/octet-stream", saveType("config.yaml", known))
+        assertEquals("application/octet-stream", saveType(".gitignore", known))
+        assertEquals("application/json", saveType("a.json", known))
+        assertEquals("text/markdown", saveType("a.md", known))
+        for (name in listOf("a.txt", "notes", "Notes 24.12", "Dr. Smith")) {
+            assertEquals(name, "text/plain", saveType(name, known))
+        }
+    }
 }

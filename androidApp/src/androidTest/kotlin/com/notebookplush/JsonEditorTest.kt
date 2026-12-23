@@ -254,10 +254,11 @@ class JsonEditorTest {
             return context.packageManager.queryIntentActivities(request, PackageManager.MATCH_DEFAULT_ONLY)
                 .any { it.activityInfo.name == MainActivity::class.java.name }
         }
-        for (mime in listOf("application/json", "application/x-json", "text/json", "text/plain", "text/markdown", "text/x-markdown")) {
+        for (mime in listOf("application/json", "application/x-json", "text/json", "text/plain", "text/markdown", "text/x-markdown",
+            "text/csv", "text/xml", "application/yaml", "application/toml")) {
             assertTrue("Registered type $mime with an opaque provider URI", matches("content://example.documents/42", mime))
         }
-        for (extension in listOf("json", "txt", "md")) {
+        for (extension in listOf("json", "txt", "md", "markdown", "yaml", "xml", "log", "properties")) {
             for (mime in listOf(null, "application/octet-stream")) {
                 assertTrue("Filename fallback for $extension / $mime",
                     matches("file:///storage/emulated/0/Download/my.settings.$extension", mime))
@@ -276,8 +277,8 @@ class JsonEditorTest {
     fun sharedTextAndFilesOpenInTabsOfTheirOwn() {
         fun send(mime: String) = Intent(Intent.ACTION_SEND).setType(mime).setPackage(context.packageName)
         fun matches(mime: String) = context.packageManager.queryIntentActivities(send(mime), PackageManager.MATCH_DEFAULT_ONLY).isNotEmpty()
-        for (mime in listOf("text/plain", "text/markdown", "application/json")) assertTrue(mime, matches(mime))
-        for (mime in listOf("image/png", "text/html", "application/octet-stream")) assertFalse(mime, matches(mime))
+        for (mime in listOf("text/plain", "text/markdown", "application/json", "text/csv", "application/yaml")) assertTrue(mime, matches(mime))
+        for (mime in listOf("image/png", "application/pdf", "application/octet-stream")) assertFalse(mime, matches(mime))
 
         launchExternal(send("text/plain").putExtra(Intent.EXTRA_TEXT, "https://example.com").putExtra(Intent.EXTRA_SUBJECT, "Example"))
         val shared = "Example\nhttps://example.com"

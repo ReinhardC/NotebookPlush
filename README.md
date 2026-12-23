@@ -38,7 +38,7 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 
 <img src="docs/screenshots/part-tabs.png" alt="Four file tabs and the + for a new one; a dot marks the tab with unsaved changes" width="620"/>
 
-- Open files with the Android document picker, or with **Open with → NotebookPlush** from a file manager, for JSON, TXT, and Markdown files. Reopening a file selects its tab and keeps unsaved edits. Hold Open, or right-click it, for the last 10 files opened or saved, each with an eraser to forget it. Save writes back to the file; hold Save for Save as.
+- Open files with the Android document picker, or with **Open with → NotebookPlush** from a file manager, for JSON, Markdown, and any other text file, such as TXT, YAML, XML, CSV, INI, or a log. Reopening a file selects its tab and keeps unsaved edits. Hold Open, or right-click it, for the last 10 files opened or saved, each with an eraser to forget it. Save writes back to the file; hold Save for Save as.
 - **Share** in the ⋮ menu hands a copy of the tab to another app as a file. The other way round, a text, link, or file shared to NotebookPlush opens in a new tab.
 - Files are read as UTF-8, UTF-16, or an older Western encoding, whichever they are in, and saved in the same one. **Text encoding** in the ⋮ menu reads a file in another encoding or converts it.
 - Keep several files open in compact scrolling tabs, each with its own text, cursor, and undo history. A dot marks unsaved changes, and an orange ↻ a file that another app has changed as well. `+` starts a new text file; hold it to choose JSON, Markdown, or text. Hold a tab to close it, close the others, rename it, or reload it from its file. With a mouse, a right click opens both menus too.

@@ -32,23 +32,33 @@
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/*" />
                 <data android:mimeType="application/json" />
                 <data android:mimeType="application/x-json" />
-                <data android:mimeType="text/json" />
-                <data android:mimeType="text/plain" />
-                <data android:mimeType="text/markdown" />
-                <data android:mimeType="text/x-markdown" />
+                <data android:mimeType="application/yaml" />
+                <data android:mimeType="application/x-yaml" />
+                <data android:mimeType="application/toml" />
+                <data android:mimeType="application/xml" />
+                <data android:mimeType="application/javascript" />
+                <data android:mimeType="application/x-javascript" />
+                <data android:mimeType="application/x-sh" />
+                <data android:mimeType="application/sql" />
             </intent-filter>
             <!-- A text, or a file, from another app's Share. There the file's name does not count, only its type. -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/*" />
                 <data android:mimeType="application/json" />
                 <data android:mimeType="application/x-json" />
-                <data android:mimeType="text/json" />
-                <data android:mimeType="text/plain" />
-                <data android:mimeType="text/markdown" />
-                <data android:mimeType="text/x-markdown" />
+                <data android:mimeType="application/yaml" />
+                <data android:mimeType="application/x-yaml" />
+                <data android:mimeType="application/toml" />
+                <data android:mimeType="application/xml" />
+                <data android:mimeType="application/javascript" />
+                <data android:mimeType="application/x-javascript" />
+                <data android:mimeType="application/x-sh" />
+                <data android:mimeType="application/sql" />
             </intent-filter>
             <!-- Filename fallback for managers that send a generic MIME type. Suffixes
                  handle common case variants and any number of dots on Android 12+;
@@ -78,6 +88,66 @@
                 <data android:pathPattern=".*\\.md" />
                 <data android:pathPattern=".*\\..*\\.md" />
                 <data android:pathPattern=".*\\..*\\..*\\.md" />
+                <data android:pathSuffix=".markdown" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".MARKDOWN" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.markdown" />
+                <data android:pathPattern=".*\\..*\\.markdown" />
+                <data android:pathPattern=".*\\..*\\..*\\.markdown" />
+                <data android:pathSuffix=".yaml" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".YAML" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.yaml" />
+                <data android:pathPattern=".*\\..*\\.yaml" />
+                <data android:pathPattern=".*\\..*\\..*\\.yaml" />
+                <data android:pathSuffix=".yml" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".YML" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.yml" />
+                <data android:pathPattern=".*\\..*\\.yml" />
+                <data android:pathPattern=".*\\..*\\..*\\.yml" />
+                <data android:pathSuffix=".xml" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".XML" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.xml" />
+                <data android:pathPattern=".*\\..*\\.xml" />
+                <data android:pathPattern=".*\\..*\\..*\\.xml" />
+                <data android:pathSuffix=".csv" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".CSV" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.csv" />
+                <data android:pathPattern=".*\\..*\\.csv" />
+                <data android:pathPattern=".*\\..*\\..*\\.csv" />
+                <data android:pathSuffix=".tsv" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".TSV" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.tsv" />
+                <data android:pathPattern=".*\\..*\\.tsv" />
+                <data android:pathPattern=".*\\..*\\..*\\.tsv" />
+                <data android:pathSuffix=".log" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".LOG" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.log" />
+                <data android:pathPattern=".*\\..*\\.log" />
+                <data android:pathPattern=".*\\..*\\..*\\.log" />
+                <data android:pathSuffix=".ini" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".INI" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.ini" />
+                <data android:pathPattern=".*\\..*\\.ini" />
+                <data android:pathPattern=".*\\..*\\..*\\.ini" />
+                <data android:pathSuffix=".toml" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".TOML" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.toml" />
+                <data android:pathPattern=".*\\..*\\.toml" />
+                <data android:pathPattern=".*\\..*\\..*\\.toml" />
+                <data android:pathSuffix=".conf" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".CONF" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.conf" />
+                <data android:pathPattern=".*\\..*\\.conf" />
+                <data android:pathPattern=".*\\..*\\..*\\.conf" />
+                <data android:pathSuffix=".cfg" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".CFG" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.cfg" />
+                <data android:pathPattern=".*\\..*\\.cfg" />
+                <data android:pathPattern=".*\\..*\\..*\\.cfg" />
+                <data android:pathSuffix=".properties" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".PROPERTIES" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.properties" />
+                <data android:pathPattern=".*\\..*\\.properties" />
+                <data android:pathPattern=".*\\..*\\..*\\.properties" />
             </intent-filter>
             <!-- An intent with no MIME type needs its own filter. -->
             <intent-filter>
@@ -104,6 +174,66 @@
                 <data android:pathPattern=".*\\.md" />
                 <data android:pathPattern=".*\\..*\\.md" />
                 <data android:pathPattern=".*\\..*\\..*\\.md" />
+                <data android:pathSuffix=".markdown" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".MARKDOWN" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.markdown" />
+                <data android:pathPattern=".*\\..*\\.markdown" />
+                <data android:pathPattern=".*\\..*\\..*\\.markdown" />
+                <data android:pathSuffix=".yaml" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".YAML" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.yaml" />
+                <data android:pathPattern=".*\\..*\\.yaml" />
+                <data android:pathPattern=".*\\..*\\..*\\.yaml" />
+                <data android:pathSuffix=".yml" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".YML" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.yml" />
+                <data android:pathPattern=".*\\..*\\.yml" />
+                <data android:pathPattern=".*\\..*\\..*\\.yml" />
+                <data android:pathSuffix=".xml" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".XML" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.xml" />
+                <data android:pathPattern=".*\\..*\\.xml" />
+                <data android:pathPattern=".*\\..*\\..*\\.xml" />
+                <data android:pathSuffix=".csv" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".CSV" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.csv" />
+                <data android:pathPattern=".*\\..*\\.csv" />
+                <data android:pathPattern=".*\\..*\\..*\\.csv" />
+                <data android:pathSuffix=".tsv" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".TSV" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.tsv" />
+                <data android:pathPattern=".*\\..*\\.tsv" />
+                <data android:pathPattern=".*\\..*\\..*\\.tsv" />
+                <data android:pathSuffix=".log" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".LOG" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.log" />
+                <data android:pathPattern=".*\\..*\\.log" />
+                <data android:pathPattern=".*\\..*\\..*\\.log" />
+                <data android:pathSuffix=".ini" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".INI" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.ini" />
+                <data android:pathPattern=".*\\..*\\.ini" />
+                <data android:pathPattern=".*\\..*\\..*\\.ini" />
+                <data android:pathSuffix=".toml" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".TOML" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.toml" />
+                <data android:pathPattern=".*\\..*\\.toml" />
+                <data android:pathPattern=".*\\..*\\..*\\.toml" />
+                <data android:pathSuffix=".conf" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".CONF" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.conf" />
+                <data android:pathPattern=".*\\..*\\.conf" />
+                <data android:pathPattern=".*\\..*\\..*\\.conf" />
+                <data android:pathSuffix=".cfg" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".CFG" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.cfg" />
+                <data android:pathPattern=".*\\..*\\.cfg" />
+                <data android:pathPattern=".*\\..*\\..*\\.cfg" />
+                <data android:pathSuffix=".properties" tools:ignore="UnusedAttribute" />
+                <data android:pathSuffix=".PROPERTIES" tools:ignore="UnusedAttribute" />
+                <data android:pathPattern=".*\\.properties" />
+                <data android:pathPattern=".*\\..*\\.properties" />
+                <data android:pathPattern=".*\\..*\\..*\\.properties" />
             </intent-filter>
         </activity>
     </application>
