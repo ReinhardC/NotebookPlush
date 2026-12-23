@@ -15,6 +15,8 @@ A cozy text editor for Android tablets, phones, and Samsung DeX, at home with JS
 - **Search and replace** as you type, with a small map of the whole file along the scrollbar.
 - **No ads, no account, no tracking.** It goes online to look for updates, which you can turn off, and to load web pictures in the Markdown view.
 
+<img src="docs/screenshots/json-magnifier.png" alt="A JSON file in color, with indent guides and whitespace shown. The magnifier stands over the end of a selection being dragged, a yellow dot marking where the cursor lands" width="900"/>
+
 ## Install
 
 1. Download the APK on your device and open it.
