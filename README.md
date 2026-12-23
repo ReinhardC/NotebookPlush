@@ -72,7 +72,8 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 <img src="docs/screenshots/part-search.png" alt="The search field above the replace field, each with its arrows" width="540"/>
 
 - Tap the magnifier or press **Ctrl+F** to search as you type. The field shows the match's position and the total, such as `3/12`; step with the arrows to its right, **Enter**, or **F3**. **Aa** matches case and **ab** whole words.
-- Drag the scrollbar for a small map of the whole text beside it: a box marks the part in view, and the search's matches are lit up.
+- Drag the scrollbar for a small map of the whole text beside it: a box marks the part in view, and the search's matches are lit up.<br/>
+  <img src="docs/screenshots/part-map.png" alt="The map beside the text while the scrollbar is dragged: a box around the part in view, and the matches in yellow" width="620"/>
 - Hold the magnifier or press **Ctrl+H** to replace: the replace field appears with arrows that replace the selected match and step on. Hold the replace-next arrow to replace all, after a confirmation, as one undoable edit.
 - Both fields keep a history of what was used, and their text survives closing search and restarting the app.
 
