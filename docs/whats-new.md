@@ -165,7 +165,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ### New files and the selection popup
 
-- **`+` starts a text file.** A tap on `+` opens `untitled.txt`, as does the first launch and closing the last tab. Hold `+` to choose **New JSON file**, **New Markdown file**, or **New text file**. The name's ending decides the rest: `.json` gets highlighting and indent guides, `.md` the Markdown view.
+- **`+` starts a text file.** A tap on `+` opens `untitled.txt`, as does the first launch and closing the last tab. Hold `+` to choose **New JSON file**, **New Markdown file**, or **New text file**. The name's ending decides the rest: `.json`, `.md`, `.yaml`, `.xml`, and `.html` get their colors, `.json` also indent guides, and `.md` the Markdown view.
 - **Right click:** with a mouse, a right click on a tab or on `+` opens the menu that holding it does.
 - **Mouse pointer:** over the tab bar and the bottom toolbar the pointer is the plain arrow; it used to stay the editor's text caret there. Over the text, and over the search and replace fields, it is the caret.
 - **Selecting with the mouse:** the pointer no longer stays a grabbing hand after a selection, which also kept the selection popup away. The popup now comes up when the button is let go, over the start of the selection or under its end, instead of at the top of the editor.
@@ -200,12 +200,12 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ### Files and tabs
 
-- In a file manager, use **Open with → NotebookPlush** for JSON, Markdown, and other text files; choose **Always** if you want it as the default. Incoming files open in a new tab in the existing workspace. Reopening the same file selects its tab and preserves unsaved edits. JSON uses syntax highlighting; TXT and Markdown sources stay plain text, and Save as exports the appropriate MIME type.
+- In a file manager, use **Open with → NotebookPlush** for JSON, Markdown, and other text files; choose **Always** if you want it as the default. Incoming files open in a new tab in the existing workspace. Reopening the same file selects its tab and preserves unsaved edits. JSON, Markdown, YAML, XML, and HTML are in color, other files stay plain text, and Save as exports the appropriate MIME type.
 - The tab is the file's only title; Save as updates it to the chosen filename. File actions, undo/redo, local-save status, and cursor position live in the translucent bottom bar.
 - Tabs are compact and scroll, with JSON/Markdown/file icons and a dot for unexported changes. A short `+` tab creates a new file. Each tab keeps its own text, cursor, and undo/redo history while open.
 - Hold a tab to see its full title and **Close tab**, **Close all tabs**, **Close other tabs**, and **Rename**. The menu acts on the held tab; Close other tabs keeps it selected and is disabled when there are no others. Settings has the same closing menu without Rename. Closing every file leaves a fresh empty draft.
 - All tabs autosave locally after 500 ms of inactivity and when the app leaves the foreground. Names, exact text, cursors, and the selected tab are restored on the next launch. Closing files with unexported changes asks once before removing any of the selected drafts; cancelling keeps the whole group open.
-- **Rename** changes the draft filename, preserves its text, cursor, undo history and original file association, and switches JSON highlighting according to the extension. It supplies the default name for Save as; it does not rename the original file on disk.
+- **Rename** changes the draft filename, preserves its text, cursor, undo history and original file association, and switches the colors according to the extension. It supplies the default name for Save as; it does not rename the original file on disk.
 - Undo history lasts for the current Activity; text and cursors also survive rotation and relaunch. Drafts from the earlier single-file version are migrated automatically.
 
 ### Settings
