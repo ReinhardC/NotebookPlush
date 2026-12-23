@@ -28,31 +28,17 @@ If something does not work, or you miss something, [open an issue](https://githu
 
 All of it in short; [What's new](docs/whats-new.md) has the details.
 
-<table>
-  <tr>
-    <td align="center" colspan="2"><img src="docs/screenshots/part-tabs.png" alt="Four file tabs and the + for a new one; a dot marks the tab with unsaved changes" width="620"/><br/>Tabs, with a dot for unsaved changes</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/part-magnifier.png" alt="The magnifier over the end of a selection, with a yellow dot where the cursor lands" width="390"/><br/>The magnifier, and the dot where the cursor lands</td>
-    <td align="center"><img src="docs/screenshots/part-selection.png" alt="The popup over a selected word: bold, italic, underline, strikethrough, code, and link, then headings, lists, task, and quote, then select all, cut, copy, and paste" width="390"/><br/>Markdown formatting on the selection popup</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/part-zoom-before.png" alt="An SVG drawing of a circle, a square, and a triangle in the Markdown view" width="390"/><br/>An SVG drawing in the Markdown view&hellip;</td>
-    <td align="center"><img src="docs/screenshots/part-zoom-after.png" alt="The same drawing lifted out and zoomed until the square and the triangle fill the page, their edges still sharp" width="390"/><br/>&hellip;and pinched large, still sharp</td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/part-search.png" alt="The search field above the replace field, each with its arrows" width="390"/><br/>Search and replace</td>
-    <td align="center"><img src="docs/screenshots/part-menu.png" alt="The overflow menu: Share, then the tools that are not in the toolbar" width="190"/><br/>What is not in the toolbar is in its menu</td>
-  </tr>
-</table>
-
 ### Editing
+
+<img src="docs/screenshots/part-magnifier.png" alt="The magnifier over the end of a selection, with a yellow dot where the cursor lands" width="410"/>
 
 - A monospace editor with line numbers, undo/redo, optional word wrap, and syntax highlighting for JSON and Markdown. Editing never reformats or validates your text; **Format JSON** in the ⋮ menu does when you ask for it, one item to a line, or goes to the error.
 - Light and dark themes follow the device setting.
 - Selecting is made for fingers. A magnifier shows the caret while you drag a handle. Put a second finger down and lift the first, and the drag carries on from the second, so you can reach a line's start or get your hand off the text. A second finger on the magnifier itself drags it out of the way, and **Aim point in the magnifier** in Settings marks the spot where the cursor lands with a yellow dot.
 
 ### Files and tabs
+
+<img src="docs/screenshots/part-tabs.png" alt="Four file tabs and the + for a new one; a dot marks the tab with unsaved changes" width="620"/>
 
 - Open files with the Android document picker, or with **Open with → NotebookPlush** from a file manager, for JSON, TXT, and Markdown files. Reopening a file selects its tab and keeps unsaved edits. Hold Open, or right-click it, for the last 10 files opened or saved, each with an eraser to forget it. Save writes back to the file; hold Save for Save as.
 - **Share** in the ⋮ menu hands a copy of the tab to another app as a file. The other way round, a text, link, or file shared to NotebookPlush opens in a new tab.
@@ -62,6 +48,9 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 
 ### Markdown view
 
+<img src="docs/screenshots/part-zoom-before.png" alt="An SVG drawing of a circle, a square, and a triangle in the Markdown view" width="49%"/>
+<img src="docs/screenshots/part-zoom-after.png" alt="The same drawing lifted out and zoomed until the square and the triangle fill the page, their edges still sharp" width="49%"/>
+
 - Tabs named `.md` or `.markdown` get a view button in the bottom bar that cycles **source only**, **split**, and **view only**. Split is side by side, or stacked in a window narrower than 600 dp. Drag the handle on the divider to resize the panes, or past its limit to show only the source or only the view; double-tap it to even the panes out.
 - Renders GitHub-flavored Markdown: headings, emphasis, lists, task lists, tables, quotes, code blocks, links, and images. A new Markdown file starts with a reference page showing each of them, which a setting turns off.
 - Images load from the web, from the document itself (`data:` links, of any length), from files beside it, and from `content:` addresses, as PNG, JPEG, GIF, WebP, or SVG. For pictures on the device the Markdown view asks once for access to its files. A picture that cannot be loaded shows the text in its brackets.
@@ -70,10 +59,13 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 - Tables always show all their columns, wrapped or drawn smaller to fit.
 - The Markdown view scrolls to the place you are editing when that is out of view. In split view, one finger on each pane scrolls both together.
 - Tap the box of a task in the Markdown view to tick or clear it; the file's text changes with it.
-- In a Markdown tab the selection popup adds formatting above cut, copy, and paste: bold, italic, underline, strikethrough, code, link, headings, lists, tasks, and quote. Each is a toggle and one undo step.
+- In a Markdown tab the selection popup adds formatting above cut, copy, and paste: bold, italic, underline, strikethrough, code, link, headings, lists, tasks, and quote. Each is a toggle and one undo step.<br/>
+  <img src="docs/screenshots/part-selection.png" alt="The popup over a selected word: bold, italic, underline, strikethrough, code, and link, then headings, lists, task, and quote, then select all, cut, copy, and paste" width="520"/>
 - In Settings, **Markdown reference in new files** fills a new Markdown file with the reference page, **Fit Markdown view to width** lets it use a wide pane instead of a centered column, and **Black on white Markdown view** draws it as black text on a white page, in dark mode too.
 
 ### Search and replace
+
+<img src="docs/screenshots/part-search.png" alt="The search field above the replace field, each with its arrows" width="540"/>
 
 - Tap the magnifier or press **Ctrl+F** to search as you type. The field shows the match's position and the total, such as `3/12`; step with the arrows to its right, **Enter**, or **F3**. **Aa** matches case and **ab** whole words.
 - Drag the scrollbar for a small map of the whole text beside it: a box marks the part in view, and the search's matches are lit up.
@@ -81,6 +73,8 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 - Both fields keep a history of what was used, and their text survives closing search and restarting the app.
 
 ### Toolbar
+
+<img src="docs/screenshots/part-menu.png" alt="The overflow menu: Share, then the tools that are not in the toolbar" width="220"/>
 
 - **⋮** at the right end of the bottom toolbar lists every button that is not in the bar, below Share and Format JSON, which are only there. **Toolbar buttons** in Settings chooses which are: open, save, undo, redo, search, Markdown view (for Markdown tabs), word wrap, indent guides, show whitespace, go to line, text encoding, and settings. In a narrow window, those that do not fit move to the menu as well.
 - **Go to line**, or **Ctrl+G**, jumps to a line by its number.
@@ -193,7 +187,15 @@ Copies of those licenses are in `third-party/` and in the APK's assets.
 
 ## Screenshots
 
-<img src="docs/screenshots/json-magnifier.png" alt="A JSON file in color, with indent guides and whitespace shown. The magnifier stands over the end of a selection being dragged, a yellow dot marking where the cursor lands" width="49%"/>
-<img src="docs/screenshots/search-light.png" alt="Light mode: a JSON file with the search and replace fields open above each other, and the matches highlighted in the text" width="49%"/>
-<img src="docs/screenshots/settings.png" alt="The Settings tab: the color of the interface, which buttons the toolbar shows, full screen, and how solid the bars are" width="49%"/>
-<img src="docs/screenshots/markdown-light.png" alt="Light mode: the Markdown view on its own, with a picture, a drawing, and tables" width="49%"/>
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/json-magnifier.png" alt="A JSON file in color, with indent guides and whitespace shown. The magnifier stands over the end of a selection being dragged, a yellow dot marking where the cursor lands" width="400"/><br/>JSON, with the magnifier on a selection</td>
+    <td align="center"><img src="docs/screenshots/search-light.png" alt="Light mode: a JSON file with the search and replace fields open above each other, and the matches highlighted in the text" width="400"/><br/>Search and replace, in light mode</td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/settings.png" alt="The Settings tab: the color of the interface, which buttons the toolbar shows, full screen, and how solid the bars are" width="400"/><br/>Settings</td>
+    <td align="center"><img src="docs/screenshots/markdown-light.png" alt="Light mode: the Markdown view on its own, with a picture, a drawing, and tables" width="400"/><br/>The Markdown view on its own</td>
+  </tr>
+</table>
+
+<p align="center"><img src="docs/plush-notebook-original.png" alt="The blue plush notebook, NotebookPlush's icon" width="300"/></p>
