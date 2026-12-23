@@ -6,6 +6,7 @@
 - Share and Format JSON are at the top of the ⋮ menu, with a line under them
 - Share and Format JSON have icons in the ⋮ menu, and its items sit closer together
 - The ⋮ menu opens right above the toolbar, with less space above its first item
+- Settings: the toolbar buttons are a little smaller, so that they all fit in one line
 
 2026-12-22
 - Markdown: tap the box of a task in the Markdown view to tick it

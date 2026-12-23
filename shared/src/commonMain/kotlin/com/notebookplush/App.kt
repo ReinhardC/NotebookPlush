@@ -1625,16 +1625,23 @@ private fun SettingToggle(title: String, description: String, checked: Boolean, 
 private fun ToolbarButtonsSetting(shown: Set<ToolbarButton>, onChanged: (Set<ToolbarButton>) -> Unit, reset: SettingReset) {
     val colors = MaterialTheme.colors
     SettingRow("Toolbar buttons", "Tap to show or grey out; the greyed ones are in the toolbar's \u22ee menu", reset, footer = {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            ToolbarButton.entries.forEach { button ->
-                val on = button in shown
-                val tint = colors.onSurface.copy(alpha = if (on) .9f else .35f)
-                Box(Modifier.size(ToolWidth).clip(RoundedCornerShape(10.dp))
-                    .background(if (on) colors.primary.copy(alpha = .16f) else colors.onSurface.copy(alpha = .04f))
-                    .toggleable(on, role = Role.Switch) { onChanged(if (on) shown - button else shown + button) },
-                    contentAlignment = Alignment.Center) {
-                    Icon(button.icon, button.label, Modifier.size(20.dp), tint = tint)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // All in one line, unless that would leave them too small to tap, as on a phone.
+            val gap = 4.dp
+            val count = ToolbarButton.entries.size
+            val fitting = with(LocalDensity.current) { ((constraints.maxWidth - gap.roundToPx() * (count - 1)) / count).toDp() }
+            val size = if (fitting >= 32.dp) minOf(fitting, 40.dp) else ToolWidth
+            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap),
+                verticalArrangement = Arrangement.spacedBy(gap)) {
+                ToolbarButton.entries.forEach { button ->
+                    val on = button in shown
+                    val tint = colors.onSurface.copy(alpha = if (on) .9f else .35f)
+                    Box(Modifier.size(size).clip(RoundedCornerShape(10.dp))
+                        .background(if (on) colors.primary.copy(alpha = .16f) else colors.onSurface.copy(alpha = .04f))
+                        .toggleable(on, role = Role.Switch) { onChanged(if (on) shown - button else shown + button) },
+                        contentAlignment = Alignment.Center) {
+                        Icon(button.icon, button.label, Modifier.size(20.dp), tint = tint)
+                    }
                 }
             }
         }

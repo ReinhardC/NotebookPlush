@@ -55,7 +55,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 ### Toolbar buttons of your choice
 
 - **⋮ menu:** the three dots at the right end of the bottom toolbar open a menu with every button that is not in the bar, and above them, over a line, **Share** and **Format JSON**, which are only there. A button works the same in either place, held down too: hold **Save** for Save as, or **Search** to replace.
-- **Toolbar buttons** (Settings, under Interface) shows the symbols of all the buttons: open, save, undo, redo, search, Markdown view, word wrap, indent guides, show whitespace, go to line, text encoding, and settings. Tap one to show it in the bar or to grey it out, which puts it in the menu. Open, save, undo, search, and Markdown view start in the bar, the others greyed.
+- **Toolbar buttons** (Settings, under Interface) shows the symbols of all the buttons, in one line if the window is wide enough: open, save, undo, redo, search, Markdown view, word wrap, indent guides, show whitespace, go to line, text encoding, and settings. Tap one to show it in the bar or to grey it out, which puts it in the menu. Open, save, undo, search, and Markdown view start in the bar, the others greyed.
 - **Markdown view** is now right of Search in the bar. Only Markdown tabs have it, in the bar or in the menu; while Settings is open the bar shows it greyed for any tab, so you can see where it goes.
 - This takes the place of **Show redo button**; if that was on, Redo stays in the bar. While Redo is not in the bar, holding Undo still redoes.
 - **Word wrap, indent guides, and show whitespace** can be switched from the toolbar or the menu. Their buttons are in the accent color while they are on, and their rows in Settings have the same symbols.
