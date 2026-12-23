@@ -273,6 +273,30 @@ class JsonEditorTest {
     }
 
     @Test
+    fun sharedTextAndFilesOpenInTabsOfTheirOwn() {
+        fun send(mime: String) = Intent(Intent.ACTION_SEND).setType(mime).setPackage(context.packageName)
+        fun matches(mime: String) = context.packageManager.queryIntentActivities(send(mime), PackageManager.MATCH_DEFAULT_ONLY).isNotEmpty()
+        for (mime in listOf("text/plain", "text/markdown", "application/json")) assertTrue(mime, matches(mime))
+        for (mime in listOf("image/png", "text/html", "application/octet-stream")) assertFalse(mime, matches(mime))
+
+        launchExternal(send("text/plain").putExtra(Intent.EXTRA_TEXT, "https://example.com").putExtra(Intent.EXTRA_SUBJECT, "Example"))
+        val shared = "Example\nhttps://example.com"
+        awaitEditor(shared)
+        awaitWorkspace { it.documents.size == 2 && it.active.text == shared && it.active.sourceUri == null && it.active.modified }
+        recreateExternalActivity()
+        awaitEditor(shared)
+        onExternalActivity { assertEquals(2, ViewModelProvider(it)[WorkspaceSession::class.java].workspace.documents.size) }
+
+        val file = associationIntent("shared.md", "# Shared\n", "text/markdown").data
+        onExternalActivity {
+            it.startActivity(send("text/markdown").putExtra(Intent.EXTRA_STREAM, file).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+        }
+        awaitEditor("# Shared\n")
+        awaitWorkspace { it.documents.size == 3 && it.active.name == "shared.md" && !it.active.modified }
+        onExternalActivity { assertTrue(findEditor(it.window.decorView)!!.editorLanguage is TextMateLanguage) }
+    }
+
+    @Test
     fun formattingJsonIsOneUndoStepAndGoesToAnError() {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         awaitEditor(sample)

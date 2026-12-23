@@ -228,6 +228,8 @@ fun App(
     onForgetRecent: (RecentFile) -> Unit,
     onSave: () -> Unit,
     onSaveAs: () -> Unit,
+    /** Hands the active file to another app. */
+    onShare: () -> Unit,
     /** The + tab: plain text on a tap, the kind chosen from its long-press menu otherwise. */
     onNew: (NewFile) -> Unit,
     onSelect: (Long) -> Unit,
@@ -532,7 +534,8 @@ fun App(
                     }
                     // What is only ever in the menu, just above Settings, its last item.
                     val menuOnly = listOfNotNull(
-                        if (workspace.active.isJson) ToolAction(null, "Format JSON", onFormatJson, !editorHidden) else null)
+                        if (workspace.active.isJson) ToolAction(null, "Format JSON", onFormatJson, !editorHidden) else null,
+                        ToolAction(null, "Share", onShare, !showingSettings))
                     val (settingsInMenu, buttonsInMenu) = inMenu.partition { it == ToolbarButton.Settings }
                     val menu = buttonsInMenu.map(tool) + menuOnly + settingsInMenu.map(tool)
                     Column(Modifier.fillMaxWidth()) {

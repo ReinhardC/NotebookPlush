@@ -2,6 +2,7 @@ package com.notebookplush
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
@@ -25,6 +26,7 @@ import androidx.compose.material.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.IntentCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
@@ -63,7 +65,10 @@ import com.notebookplush.storage.TextCodec
 import com.notebookplush.storage.WorkspaceSession
 import com.notebookplush.storage.checkFile
 import com.notebookplush.storage.fileNow
+import com.notebookplush.storage.mimeType
 import com.notebookplush.storage.outsideChange
+import com.notebookplush.storage.shareCopy
+import com.notebookplush.storage.sharedText
 import com.notebookplush.update.UpdatesDialog
 import com.notebookplush.update.UpdatesViewModel
 import com.notebookplush.ui.ImmersiveSystemBars
@@ -165,7 +170,7 @@ class MainActivity : ComponentActivity() {
     private val checking = mutableSetOf<Long>()
     private val restoreError get() = session.restoreError
     private val editors = mutableMapOf<Long, CodeEditor>()
-    private var viewIntentHandled = false
+    private var intentHandled = false
     private var exportDocument: Document?
         get() = session.exportDocument
         set(value) { session.exportDocument = value }
@@ -175,12 +180,7 @@ class MainActivity : ComponentActivity() {
     }
     private val saveAs = registerForActivityResult(object : ActivityResultContracts.CreateDocument("text/plain") {
         override fun createIntent(context: Context, input: String): Intent =
-            super.createIntent(context, input).setType(when {
-                input.endsWith(".json", true) -> "application/json"
-                // The picker appends .txt to a Markdown name saved as plain text.
-                isMarkdownFile(input) -> "text/markdown"
-                else -> "text/plain"
-            })
+            super.createIntent(context, input).setType(mimeType(input))
     }) { uri ->
         val exported = exportDocument
         if (uri != null && exported != null) { keepAccess(uri); writeDocument(uri, exported, overwrite = true) }
@@ -194,7 +194,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        viewIntentHandled = savedInstanceState?.getBoolean("viewIntentHandled") ?: false
+        intentHandled = savedInstanceState?.getBoolean("intentHandled") ?: false
         searchQuery = savedInstanceState?.getString("searchQuery")
         replaceText = savedInstanceState?.getString("replaceText")
         enableEdgeToEdge()
@@ -278,6 +278,7 @@ class MainActivity : ComponentActivity() {
                 onForgetRecent = { file -> changeRecentFiles(forgetRecent(recentFiles, file.uri)) },
                 onSave = { saveDocument() },
                 onSaveAs = { saveDocumentAs() },
+                onShare = { shareDocument() },
                 onNew = { newDocument(it) }, onSelect = { selectDocument(it); askAboutChange(it) },
                 changedFiles = changedFiles, unreachableFiles = unreachableFiles,
                 onCloseTabs = { ids, keepId, onClosed -> requestCloseTabs(ids, keepId, onClosed) },
@@ -376,7 +377,7 @@ class MainActivity : ComponentActivity() {
             )
             LaunchedEffect(updateState.initialized, updateState.busy, automaticUpdates) { updates.checkAtStartup() }
         }
-        if (!viewIntentHandled) openViewIntent(intent)
+        if (!intentHandled) openIntent(intent)
     }
 
     /**
@@ -461,27 +462,43 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        viewIntentHandled = false
-        openViewIntent(intent)
+        intentHandled = false
+        openIntent(intent)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
-        outState.putBoolean("viewIntentHandled", viewIntentHandled)
+        outState.putBoolean("intentHandled", intentHandled)
         outState.putString("searchQuery", searchQuery)
         outState.putString("replaceText", replaceText)
         super.onSaveInstanceState(outState)
     }
 
-    private fun openViewIntent(request: Intent) {
-        if (request.action != Intent.ACTION_VIEW || restoreError != null) return
-        val uri = request.data ?: return
+    /** Opens what another app asks to have opened, or has shared: a file, or a text of its own. */
+    private fun openIntent(request: Intent) {
+        if (restoreError != null) return
+        when (request.action) {
+            Intent.ACTION_VIEW -> request.data?.let { openFrom(request, it) }
+            Intent.ACTION_SEND -> {
+                // From the list of recent apps, a closed app starts with the intent it was first opened with,
+                // which would bring in the same text once more.
+                if (request.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+                val file = IntentCompat.getParcelableExtra(request, Intent.EXTRA_STREAM, Uri::class.java)
+                if (file != null) openFrom(request, file)
+                else {
+                    sharedText(request.getCharSequenceExtra(Intent.EXTRA_TEXT), request.getCharSequenceExtra(Intent.EXTRA_SUBJECT))
+                        ?.let { addDocument(Document(workspace.nextId(), text = it)) }
+                    intentHandled = true
+                }
+            }
+        }
+    }
+
+    private fun openFrom(request: Intent, uri: Uri) {
         if (uri.scheme != "content" && uri.scheme != "file") return
-        // Some file managers grant persistable access with VIEW; keep it so Save works after a restart.
+        // Some file managers grant persistable access; keep it so Save works after a restart.
         keepAccess(uri)
         // Keep the request pending until the read completes, so rotation during I/O retries it.
-        readDocument(uri, request.type) {
-            if (intent.data == uri) viewIntentHandled = true
-        }
+        readDocument(uri, request.type) { if (intent === request) intentHandled = true }
     }
 
     private fun activeEditor(): CodeEditor? = editors[workspace.activeId]
@@ -888,9 +905,13 @@ class MainActivity : ComponentActivity() {
      * says so. That page counts as saved, so closing the tab unread asks nothing.
      */
     internal fun newDocument(kind: NewFile = NewFile.Text) {
-        captureEditors()
         val text = if (kind == NewFile.Markdown && markdownReference) markdownReferenceText() else ""
-        change(workspace.add(Document(workspace.nextId(), kind.fileName, text, savedText = text)))
+        addDocument(Document(workspace.nextId(), kind.fileName, text, savedText = text))
+    }
+
+    private fun addDocument(document: Document) {
+        captureEditors()
+        change(workspace.add(document))
         refreshEditorState()
     }
 
@@ -1034,10 +1055,32 @@ class MainActivity : ComponentActivity() {
         saveAs.launch(exported.name.ifBlank { "untitled.json" })
     }
 
-    /** Says so, and is true, when [document] has a character that its encoding cannot write. */
-    private fun refusesEncoding(document: Document): Boolean {
+    /** Hands a copy of the active tab, with what is not saved yet, to an app that the user picks. */
+    internal fun shareDocument() {
+        captureEditors()
+        val document = workspace.active
+        if (refusesEncoding(document, "shared")) return
+        fileWorker.execute {
+            val result = runCatching { shareCopy(this, document) }
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                result.mapCatching { copy ->
+                    val name = copy.lastPathSegment.orEmpty()
+                    val send = Intent(Intent.ACTION_SEND).setType(mimeType(name)).putExtra(Intent.EXTRA_STREAM, copy)
+                        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    send.clipData = ClipData.newRawUri(name, copy)
+                    // This app takes shared files as well, but the tab is here already.
+                    startActivity(Intent.createChooser(send, null)
+                        .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(componentName)))
+                }.onFailure { Toast.makeText(this, "Could not share file: ${it.localizedMessage}", Toast.LENGTH_LONG).show() }
+            }
+        }
+    }
+
+    /** Says so, and is true, when [document] has a character that its encoding cannot write, and so is not [done]. */
+    private fun refusesEncoding(document: Document, done: String = "saved"): Boolean {
         val missing = TextCodec.missing(document.text, document.encoding) ?: return false
-        Toast.makeText(this, "Not saved: ${document.encoding.label} has no \u201c$missing\u201d. Choose another text encoding.",
+        Toast.makeText(this, "Not $done: ${document.encoding.label} has no \u201c$missing\u201d. Choose another text encoding.",
             Toast.LENGTH_LONG).show()
         return true
     }
