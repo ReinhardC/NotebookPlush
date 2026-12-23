@@ -1,8 +1,8 @@
 # NotebookPlush
 
-<img src="shared/src/commonMain/composeResources/drawable/plush_notebook.png" alt="The app's icon: a blue plush notebook" width="160"/>
-
 A cozy text editor for Android tablets, phones, and Samsung DeX, at home with JSON and Markdown.
+
+<img src="docs/screenshots/markdown-split.png" alt="NotebookPlush in a DeX window: Markdown source in color on the left, the finished page with a table and a picture on the right, and the menu of tools open" width="900"/>
 
 **Vibecoded:** AI writes the code, a person decides what the app should do and tries it out.
 
