@@ -1,10 +1,8 @@
 # NotebookPlush
 
-A cozy text editor for Android, at home with JSON and Markdown.
+A cozy vibecoded text editor for Android, at home with JSON and Markdown.
 
 <img src="docs/screenshots/markdown-split.png" alt="NotebookPlush in a window: Markdown source in color on the left, the finished page with a table and a picture on the right, and the menu of tools open" width="900"/>
-
-**Vibecoded:** AI writes the code, a person decides what the app should do and tries it out.
 
 **[Download the APK](https://github.com/ReinhardC/NotebookPlush/releases/latest/download/androidApp-release.apk)** (under 3 MB, Android 7 or newer) · [All releases](https://github.com/ReinhardC/NotebookPlush/releases) · [What's new](docs/whats-new.md) · [Backlog](docs/backlog.md)
 
