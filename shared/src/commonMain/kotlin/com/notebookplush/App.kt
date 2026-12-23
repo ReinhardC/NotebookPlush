@@ -155,6 +155,8 @@ private val ToolbarHeight = 46.dp
 /** Width of one toolbar button, and the bar's padding at either end. */
 private val ToolWidth = 44.dp
 private val ToolbarPadding = 12.dp
+/** Height of one item of the overflow menu. */
+private val ToolMenuRowHeight = 40.dp
 /** What the search field's two arrows take, with the gap before them, and the space to its left. */
 private val SearchArrowsWidth = ToolWidth * 2 + 4.dp
 private val SearchGap = 16.dp
@@ -1160,25 +1162,38 @@ private fun ToolSlot(shown: Boolean, content: @Composable () -> Unit) {
 /**
  * The three dots at the toolbar's right end, and their menu: first what is only ever there, [menuOnly],
  * then, below a line, the [buttons] that are not in the bar, and the save [status] when the bar has no
- * room for it.
+ * room for it. A plain popup, for the reason [HistoryMenu] has.
  */
 @Composable
 private fun OverflowTool(menuOnly: List<ToolAction>, buttons: List<ToolAction>, status: String?, anchored: @Composable () -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Box {
+    // Room above the button, so that in a short window the menu scrolls rather than covering the toolbar.
+    var anchorTop by remember { mutableStateOf(Float.MAX_VALUE) }
+    Box(Modifier.onGloballyPositioned { anchorTop = it.positionInWindow().y }) {
         Tool(EditorIcons.More, "More tools", { open = true }, active = open)
         anchored()
-        MaterialTheme(shapes = MaterialTheme.shapes.copy(small = RoundedCornerShape(12.dp))) {
-            DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.widthIn(min = 220.dp)) {
+        if (!open) return@Box
+        val density = LocalDensity.current
+        val gap = toolbarMenuGap()
+        val above = WindowInsets.systemBars.union(WindowInsets.displayCutout).getTop(density)
+        val room = with(density) { (anchorTop - gap - above).toDp() } - 8.dp
+        Popup(remember(gap) { StandOnEdgeAbove(gap) }, onDismissRequest = { open = false }, properties = PopupProperties(focusable = true)) {
+            Card(shape = RoundedCornerShape(12.dp), elevation = 8.dp) { Column(Modifier.widthIn(min = 220.dp).width(IntrinsicSize.Max)
+                .heightIn(max = room.coerceAtLeast(ToolMenuRowHeight)).verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
                 menuOnly.forEach { action -> ToolMenuItem(action) { open = false } }
                 if (buttons.isNotEmpty()) Divider(color = MaterialTheme.colors.onSurface.copy(alpha = .12f))
                 buttons.forEach { action -> ToolMenuItem(action) { open = false } }
                 if (status != null) Text(status, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     color = MaterialTheme.colors.onSurface.copy(alpha = .6f), fontSize = 11.sp)
-            }
+            } }
         }
     }
 }
+
+/** From the top of a toolbar button to the bottom of its menu, which stands just clear of the toolbar. */
+@Composable
+private fun toolbarMenuGap(): Int =
+    with(LocalDensity.current) { (ToolbarHeight - ToolWidth).roundToPx() / 2 + 4.dp.roundToPx() }
 
 /** A toolbar button as a menu item. It takes the button's long press too, which a stock menu item would not. */
 @Composable
@@ -1189,7 +1204,7 @@ private fun ToolMenuItem(action: ToolAction, onDone: () -> Unit) {
         action.active -> colors.primary
         else -> colors.onSurface
     }
-    Row(Modifier.fillMaxWidth().height(40.dp).semantics { selected = action.active }
+    Row(Modifier.fillMaxWidth().height(ToolMenuRowHeight).semantics { selected = action.active }
         .then(action.onLongClick?.let { held -> Modifier.onRightClick { onDone(); held() } } ?: Modifier)
         .combinedClickable(enabled = action.enabled, role = Role.Button, onClick = { onDone(); action.onClick() },
             onLongClick = action.onLongClick?.let { held -> { onDone(); held() } }, onLongClickLabel = action.onLongClickLabel)
@@ -1386,7 +1401,7 @@ private fun RecentFilesMenu(expanded: Boolean, recent: List<RecentFile>, onDismi
     onOpen: (RecentFile) -> Unit, onForget: (RecentFile) -> Unit) {
     if (!expanded) return
     val colors = MaterialTheme.colors
-    val gap = with(LocalDensity.current) { (ToolbarHeight - ToolWidth).roundToPx() / 2 + 4.dp.roundToPx() }
+    val gap = toolbarMenuGap()
     Popup(remember(gap) { StandOnEdgeAbove(gap) }, onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
         Surface(shape = RoundedCornerShape(12.dp), elevation = 8.dp,
             color = lerp(colors.surface, Color.White, if (colors.isLight) 0f else .04f).copy(alpha = .94f)) {
