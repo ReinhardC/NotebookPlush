@@ -58,6 +58,8 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 
 ### Search and replace
 
+<img src="docs/screenshots/search-light.png" alt="Light mode: a JSON file with the search and replace fields open above each other, and the matches highlighted in the text" width="900"/>
+
 - Tap the magnifier or press **Ctrl+F** to search as you type. The field shows the match's position and the total, such as `3/12`; step with the arrows to its right, **Enter**, or **F3**. **Aa** matches case and **ab** whole words.
 - Drag the scrollbar for a small map of the whole text beside it: a box marks the part in view, and the search's matches are lit up.
 - Hold the magnifier or press **Ctrl+H** to replace: the replace field appears with arrows that replace the selected match and step on. Hold the replace-next arrow to replace all, after a confirmation, as one undoable edit.
