@@ -4,6 +4,23 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ## December 2026
 
+### Format JSON
+
+- **Format JSON** in the **⋮** menu of a `.json` tab puts every item on a line of its own, indented by the **tab size** of the Settings. The caret stays at its character, and one Undo takes it all back.
+- Only the spacing between the items changes. Numbers such as `1.0` or `1e5`, the order of the keys, a key that occurs twice, the kind of line break, and an empty last line stay as they are.
+- When the text is not JSON, it is left alone. The caret goes to what is wrong, and a message names the line and the problem, such as a missing comma, a comma too many, or a bracket that is never closed. Comments count as well: JSON has none.
+
+### Sharing
+
+- **Share** in the **⋮** menu hands the tab to another app as a file, with its name, in its text encoding, and with the changes that are not saved yet. It is a copy: the other app cannot change yours. Copies are cleared away after a day, the next time you share.
+- **From another app**, share a text or a link and pick NotebookPlush: it opens as a new text tab, with the title that came with it, such as the page's, on the first line. It is not a file yet, so Save asks where to put it.
+- A shared **JSON, text or Markdown file** opens like one from a file manager. Many apps lend a file only for a moment and only to read, so Save may ask for a place to put it.
+
+### Colors in the Markdown source
+
+- The text of a Markdown tab is colored where you edit it: headings, **bold**, *italic*, struck-out text, code, links, list marks and task boxes, quotes, tables, HTML tags, and comments. Headings, links, and list marks take the app's color; bold, italic, and code have the colors of values in JSON.
+- A picture pasted into the text is one very long line. The coloring is built to get past it, and past any other long line, without holding up the editor.
+
 ### What an update brings
 
 - When the app finds an update, the dialog lists **what's new** in it: every change since the version you have, also when you skipped some. When there is no update, **Check now** shows the latest changes in the version you have.
@@ -32,12 +49,12 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 ### A color of your own
 
 - **Settings > Interface > Color** changes the color the app is tinted with: pick one of nine, or set hue and saturation with the sliders. The app takes it on as you drag, in light and dark mode: the bars, tabs, buttons, text, selection, the notebook at the top left, and the links in the Markdown view.
-- Text stays as readable in every color as it is in blue, and in dark mode it is always white. JSON values keep the colors that tell them apart; one that the keys would look like, such as the green of texts when the app is green, turns blue instead.
+- Text stays as readable in every color as it is in blue, and in dark mode it is always white. JSON values, and bold, italic, and code in Markdown, keep the colors that tell them apart; one that the keys would look like, such as the green of texts when the app is green, turns blue instead.
 - The app's icon on the home screen stays blue.
 
 ### Toolbar buttons of your choice
 
-- **⋮ menu:** the three dots at the right end of the bottom toolbar open a menu with every button that is not in the bar. A button works the same in either place, held down too: hold **Save** for Save as, or **Search** to replace.
+- **⋮ menu:** the three dots at the right end of the bottom toolbar open a menu with every button that is not in the bar, and with **Share** and **Format JSON**, which are only there. A button works the same in either place, held down too: hold **Save** for Save as, or **Search** to replace.
 - **Toolbar buttons** (Settings, under Interface) shows the symbols of all the buttons: open, save, undo, redo, search, Markdown view, word wrap, indent guides, show whitespace, go to line, text encoding, and settings. Tap one to show it in the bar or to grey it out, which puts it in the menu. Open, save, undo, search, and Markdown view start in the bar, the others greyed.
 - **Markdown view** is now right of Search in the bar. Only Markdown tabs have it, in the bar or in the menu; while Settings is open the bar shows it greyed for any tab, so you can see where it goes.
 - This takes the place of **Show redo button**; if that was on, Redo stays in the bar. While Redo is not in the bar, holding Undo still redoes.

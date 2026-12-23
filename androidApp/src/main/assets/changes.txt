@@ -1,3 +1,9 @@
+2026-12-23
+- JSON: Format JSON in the ⋮ menu puts each item on its own line, or takes you to the error
+- Share in the ⋮ menu sends the open file to another app, with changes you have not saved yet
+- Share a text, a link, or a file in another app and pick NotebookPlush to open it in a new tab
+- Markdown: headings, bold, links, lists, code, and more are in color where you edit the text
+
 2026-12-22
 - Markdown: tap the box of a task in the Markdown view to tick it
 - Updates: the update dialog lists what is new

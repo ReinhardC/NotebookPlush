@@ -12,13 +12,14 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 
 ### Editing
 
-- A monospace editor with line numbers, undo/redo, optional word wrap, and JSON syntax highlighting. Editing never reformats or validates your text.
+- A monospace editor with line numbers, undo/redo, optional word wrap, and syntax highlighting for JSON and Markdown. Editing never reformats or validates your text; **Format JSON** in the ⋮ menu does when you ask for it, one item to a line, or goes to the error.
 - Light and dark themes follow the device setting.
 - Selecting is made for fingers. A magnifier shows the caret while you drag a handle. Put a second finger down and lift the first, and the drag carries on from the second, so you can reach a line's start or get your hand off the text. A second finger on the magnifier itself drags it out of the way, and **Aim point in the magnifier** in Settings marks the spot where the cursor lands with a yellow dot.
 
 ### Files and tabs
 
 - Open files with the Android document picker, or with **Open with → NotebookPlush** from a file manager, for JSON, TXT, and Markdown files. Reopening a file selects its tab and keeps unsaved edits. Hold Open, or right-click it, for the last 10 files opened or saved, each with an eraser to forget it. Save writes back to the file; hold Save for Save as.
+- **Share** in the ⋮ menu hands a copy of the tab to another app as a file. The other way round, a text, link, or file shared to NotebookPlush opens in a new tab.
 - Files are read as UTF-8, UTF-16, or an older Western encoding, whichever they are in, and saved in the same one. **Text encoding** in the ⋮ menu reads a file in another encoding or converts it.
 - Keep several files open in compact scrolling tabs, each with its own text, cursor, and undo history. A dot marks unsaved changes, and an orange ↻ a file that another app has changed as well. `+` starts a new text file; hold it to choose JSON, Markdown, or text. Hold a tab to close it, close the others, rename it, or reload it from its file. With a mouse, a right click opens both menus too.
 - Every tab autosaves locally after 500 ms of inactivity and when the app leaves the foreground. Names, text, cursors, and the selected tab come back at the next launch. A file that another app changes is reloaded if its tab has no unsaved changes; otherwise the tab is marked, and Save asks which text to keep. Autosave never overwrites the opened file, and closing a tab with unsaved changes asks first.
@@ -44,7 +45,7 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 
 ### Toolbar
 
-- **⋮** at the right end of the bottom toolbar lists every button that is not in the bar. **Toolbar buttons** in Settings chooses which are: open, save, undo, redo, search, Markdown view (for Markdown tabs), word wrap, indent guides, show whitespace, go to line, text encoding, and settings. In a narrow window, those that do not fit move to the menu as well.
+- **⋮** at the right end of the bottom toolbar lists every button that is not in the bar, and Share and Format JSON. **Toolbar buttons** in Settings chooses which are: open, save, undo, redo, search, Markdown view (for Markdown tabs), word wrap, indent guides, show whitespace, go to line, text encoding, and settings. In a narrow window, those that do not fit move to the menu as well.
 - **Go to line**, or **Ctrl+G**, jumps to a line by its number.
 - While Redo is not in the bar, holding Undo redoes too.
 - A tap on an empty part of the tab bar goes to the top of the document, one on an empty part of the bottom toolbar to its end, in the text and the Markdown view alike.
@@ -67,7 +68,7 @@ GitHub CI builds, signs, and publishes a release after checks pass on each push 
 ## Built with
 
 - [Sora Editor](https://github.com/Rosemoe/sora-editor/tree/0.24.6) 0.24.6 (LGPL 2.1 or later; upstream marks this release as prerelease), hosted in Compose with `AndroidView`.
-- JSON highlighting from Sora's TextMate engine and the [VS Code JSON grammar](https://github.com/microsoft/vscode/blob/main/extensions/json/syntaxes/JSON.tmLanguage.json), bundled with custom light and dark themes for offline use.
+- Highlighting by Sora's TextMate engine, with the [VS Code JSON grammar](https://github.com/microsoft/vscode/blob/main/extensions/json/syntaxes/JSON.tmLanguage.json) and a small Markdown grammar of the app's own, bundled with custom light and dark themes for offline use.
 - [Multiplatform Markdown Renderer](https://github.com/mikepenz/multiplatform-markdown-renderer) 0.46.0 with the [JetBrains Markdown](https://github.com/JetBrains/markdown) parser (both Apache 2.0).
 - [Coil](https://github.com/coil-kt/coil) 3.6.3 for images, with [OkHttp](https://github.com/square/okhttp) for the web and [AndroidSVG](https://github.com/BigBadaboom/androidsvg) for SVG (all Apache 2.0).
 
@@ -127,14 +128,14 @@ Deployment only updates compatible installations and never uninstalls an app. Se
 
 - `shared/src/commonMain/kotlin/com/notebookplush/App.kt`: shared Compose UI. Start editing here.
 - `androidApp/src/main/kotlin/com/notebookplush/MainActivity.kt`: Sora editor adapter, document picker, and local autosave.
-- `androidApp/src/main/kotlin/com/notebookplush/JsonHighlighting.kt`: offline TextMate grammar/theme setup.
+- `androidApp/src/main/kotlin/com/notebookplush/Highlighting.kt`: offline TextMate grammar/theme setup.
 - `shared/src/commonMain/kotlin/com/notebookplush/model/Workspace.kt`: document tabs and selection.
 - `shared/src/commonMain/kotlin/com/notebookplush/ui/`: the Markdown view, its images, tables, and zoom.
 - `androidApp/src/main/kotlin/com/notebookplush/storage/`: atomic workspace persistence and state retained across rotation.
 - `androidApp/src/main/kotlin/com/notebookplush/update/`: hosted checks, download verification, reminders, and installer handoff.
 - `tools/`: shared hosting configuration and publication scripts.
 - `.github/workflows/build.yml`: build checks and configured main-release publication.
-- `androidApp/src/main/assets/textmate/`: JSON grammar, language configuration, and custom themes.
+- `androidApp/src/main/assets/textmate/`: JSON and Markdown grammars, JSON language configuration, and custom themes.
 - `shared/src/commonMain/composeResources/drawable/plush_notebook.png`: shared app artwork.
 - `androidApp/src/main/res/mipmap-*`: launcher icon resources.
 - `gradle/libs.versions.toml`: dependency and plugin versions.
