@@ -1,8 +1,8 @@
 # NotebookPlush
 
-A cozy text editor for Android tablets, phones, and Samsung DeX, at home with JSON and Markdown.
+A cozy text editor for Android, at home with JSON and Markdown.
 
-<img src="docs/screenshots/markdown-split.png" alt="NotebookPlush in a DeX window: Markdown source in color on the left, the finished page with a table and a picture on the right, and the menu of tools open" width="900"/>
+<img src="docs/screenshots/markdown-split.png" alt="NotebookPlush in a window: Markdown source in color on the left, the finished page with a table and a picture on the right, and the menu of tools open" width="900"/>
 
 **Vibecoded:** AI writes the code, a person decides what the app should do and tries it out.
 
