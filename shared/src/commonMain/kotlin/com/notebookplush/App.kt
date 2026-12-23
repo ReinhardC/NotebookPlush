@@ -534,8 +534,8 @@ fun App(
                     }
                     // What is only ever in the menu. Share comes last, so that it keeps its place when Format JSON comes and goes.
                     val menuOnly = listOfNotNull(
-                        if (workspace.active.isJson) ToolAction(null, "Format JSON", onFormatJson, !editorHidden) else null,
-                        ToolAction(null, "Share", onShare, !showingSettings))
+                        if (workspace.active.isJson) ToolAction(EditorIcons.FormatJson, "Format JSON", onFormatJson, !editorHidden) else null,
+                        ToolAction(EditorIcons.Share, "Share", onShare, !showingSettings))
                     Column(Modifier.fillMaxWidth()) {
                         // Replace lifts find into a tab that rises out of the toolbar over the replace group,
                         // and the replace field takes the find field's place below.
@@ -1131,11 +1131,8 @@ private fun EncodingDialog(document: Document, onDismiss: () -> Unit, onUseToSav
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } })
 }
 
-/**
- * What a toolbar button does and how it stands, for the bar and the overflow menu to show in their own ways.
- * One without an [icon] is for the menu alone.
- */
-private class ToolAction(val icon: ImageVector?, val label: String, val onClick: () -> Unit, val enabled: Boolean = true,
+/** What a toolbar button does and how it stands, for the bar and the overflow menu to show in their own ways. */
+private class ToolAction(val icon: ImageVector, val label: String, val onClick: () -> Unit, val enabled: Boolean = true,
     val active: Boolean = false, val dimmed: Boolean = false,
     val onLongClick: (() -> Unit)? = null, val onLongClickLabel: String? = null,
     /** What it is set to, which the menu has room to say. */
@@ -1148,7 +1145,7 @@ private fun switchTool(button: ToolbarButton, on: Boolean, onChanged: (Boolean) 
     ToolAction(button.icon, button.label, { onChanged(!on) }, active = on, note = if (on) "On" else "Off")
 
 @Composable
-private fun Tool(action: ToolAction) = Tool(requireNotNull(action.icon), action.description, action.onClick, action.enabled, action.active,
+private fun Tool(action: ToolAction) = Tool(action.icon, action.description, action.onClick, action.enabled, action.active,
     action.dimmed, action.onLongClick, action.onLongClickLabel)
 
 /** Room for one toolbar button that opens and closes with the search field's slide instead of jumping. */
@@ -1192,13 +1189,12 @@ private fun ToolMenuItem(action: ToolAction, onDone: () -> Unit) {
         action.active -> colors.primary
         else -> colors.onSurface
     }
-    Row(Modifier.fillMaxWidth().height(48.dp).semantics { selected = action.active }
+    Row(Modifier.fillMaxWidth().height(40.dp).semantics { selected = action.active }
         .then(action.onLongClick?.let { held -> Modifier.onRightClick { onDone(); held() } } ?: Modifier)
         .combinedClickable(enabled = action.enabled, role = Role.Button, onClick = { onDone(); action.onClick() },
             onLongClick = action.onLongClick?.let { held -> { onDone(); held() } }, onLongClickLabel = action.onLongClickLabel)
         .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-        // One without an icon still lines up with those that have one.
-        Box(Modifier.size(18.dp)) { if (action.icon != null) Icon(action.icon, null, Modifier.fillMaxSize(), tint = tint) }
+        Icon(action.icon, null, Modifier.size(18.dp), tint = tint)
         Spacer(Modifier.width(12.dp))
         Text(action.label, color = tint, fontSize = 14.sp)
         if (action.note != null) {

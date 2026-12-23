@@ -145,6 +145,22 @@ internal object EditorIcons {
         moveTo(4.5f, 21f); lineTo(12f, 7f); lineTo(19.5f, 21f); moveTo(7.5f, 16f); lineTo(16.5f, 16f)
         moveTo(7f, 3.5f); lineTo(9.2f, 3.5f); moveTo(14.8f, 3.5f); lineTo(17f, 3.5f)
     }
+    /** A brace of [Json], and beside it what it holds, set out line by line. */
+    val FormatJson = icon("Format JSON") {
+        moveTo(8f, 3f); curveTo(4f, 3f, 5f, 7f, 5f, 9f); lineTo(2f, 12f); lineTo(5f, 15f)
+        curveTo(5f, 17f, 4f, 21f, 8f, 21f)
+        moveTo(11f, 6f); lineTo(21f, 6f); moveTo(14f, 12f); lineTo(21f, 12f); moveTo(11f, 18f); lineTo(21f, 18f)
+    }
+    /** One dot joined to two others, Android's sign for sharing. */
+    val Share = icon("Share") {
+        for ((x, y) in listOf(18f to 5f, 6f to 12f, 18f to 19f)) {
+            moveTo(x + 2.8f, y)
+            arcToRelative(2.8f, 2.8f, 0f, false, true, -5.6f, 0f)
+            arcToRelative(2.8f, 2.8f, 0f, false, true, 5.6f, 0f)
+            close()
+        }
+        moveTo(8.4f, 10.6f); lineTo(15.6f, 6.4f); moveTo(8.4f, 13.4f); lineTo(15.6f, 17.6f)
+    }
 
     /** The window's outline, shaded over the part the Markdown preview takes. */
     private fun previewIcon(name: String, shade: (PathBuilder.() -> Unit)? = null, draw: PathBuilder.() -> Unit = {}): ImageVector =
