@@ -53,6 +53,7 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
   </tr>
 </table>
 
+- CSV and TSV files have a view too: see [Tables](#tables).
 - Tabs named `.md` or `.markdown` get a view button in the bottom bar that cycles **source only**, **split**, and **view only**. Split is side by side, or stacked in a window narrower than 600 dp. Drag the handle on the divider to resize the panes, or past its limit to show only the source or only the view; double-tap it to even the panes out.
 - Renders GitHub-flavored Markdown: headings, emphasis, lists, task lists, tables, quotes, code blocks, links, and images. A new Markdown file starts with a reference page showing each of them, which a setting turns off.
 - Images load from the web, from the document itself (`data:` links, of any length), from files beside it, and from `content:` addresses, as PNG, JPEG, GIF, WebP, or SVG. For pictures on the device the Markdown view asks once for access to its files. A picture that cannot be loaded shows the text in its brackets.
@@ -64,6 +65,11 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 - In a Markdown tab the selection popup adds formatting above cut, copy, and paste: bold, italic, underline, strikethrough, code, link, headings, lists, tasks, and quote. Each is a toggle and one undo step.<br/>
   <img src="docs/screenshots/part-selection.png" alt="The popup over a selected word: bold, italic, underline, strikethrough, code, and link, then headings, lists, task, and quote, then select all, cut, copy, and paste" width="520"/>
 - In Settings, **Markdown reference in new files** fills a new Markdown file with the reference page, **Fit Markdown view to width** lets it use a wide pane instead of a centered column, and **Black on white Markdown view** draws it as black text on a white page, in dark mode too.
+
+### Tables
+
+- Tabs named `.csv` or `.tsv` get the same view button, for a table beside the text or on its own. The first row is its header and stays in place, columns of numbers are set right, and a table too wide for the pane scrolls sideways.
+- Commas, semicolons, and tabs are told apart by themselves, and quoted cells may have commas and line breaks in them. The table is for reading: editing is done in the text, and the table follows it.
 
 ### Search and replace
 
@@ -79,7 +85,7 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 
 <img src="docs/screenshots/part-menu.png" alt="The overflow menu: Format JSON and Share, then the tools that are not in the toolbar" width="220"/>
 
-- **⋮** at the right end of the bottom toolbar lists every button that is not in the bar, below Share and Format JSON, which are only there. **Toolbar buttons** in Settings chooses which are: open, save, undo, redo, search, Markdown view (for Markdown tabs), word wrap, indent guides, show whitespace, go to line, text encoding, and settings. In a narrow window, those that do not fit move to the menu as well.
+- **⋮** at the right end of the bottom toolbar lists every button that is not in the bar, below Share and Format JSON, which are only there. **Toolbar buttons** in Settings chooses which are: open, save, undo, redo, search, view (for Markdown and table tabs), word wrap, indent guides, show whitespace, go to line, text encoding, and settings. In a narrow window, those that do not fit move to the menu as well.
 - **Go to line**, or **Ctrl+G**, jumps to a line by its number.
 - While Redo is not in the bar, holding Undo redoes too.
 - A tap on an empty part of the tab bar goes to the top of the document, one on an empty part of the bottom toolbar to its end, in the text and the Markdown view alike.

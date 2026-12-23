@@ -91,6 +91,7 @@ import com.notebookplush.model.baseColorLabel
 import com.notebookplush.model.draggedPast
 import com.notebookplush.model.isJsonFile
 import com.notebookplush.model.isMarkdownFile
+import com.notebookplush.model.isTableFile
 import com.notebookplush.model.draggedShare
 import com.notebookplush.model.fittingButtons
 import com.notebookplush.model.lineNumber
@@ -112,6 +113,7 @@ import com.notebookplush.ui.CloseOtherTabsIcon
 import com.notebookplush.ui.EraserButton
 import com.notebookplush.ui.LocalPalette
 import com.notebookplush.ui.MarkdownPreview
+import com.notebookplush.ui.TablePreview
 import com.notebookplush.ui.ResetButton
 import com.notebookplush.ui.ScrollTogether
 import com.notebookplush.ui.TouchedPane
@@ -350,7 +352,7 @@ fun App(
             if (lastDocumentId != workspace.activeId) showingSettings = false
             lastDocumentId = workspace.activeId
         }
-        val previewAvailable = workspace.active.isMarkdown && !showingSettings
+        val previewAvailable = workspace.active.hasPreview && !showingSettings
         val preview = if (previewAvailable) previewMode else PreviewMode.Off
         // A full preview hides the editor, so the tools that act on it rest as they do behind Settings.
         val editorHidden = showingSettings || preview == PreviewMode.Full
@@ -403,7 +405,7 @@ fun App(
                     markdownReference, onMarkdownReferenceChanged,
                     baseColor, onBaseColorChanged, barOpacity, onBarOpacityChanged, showLogo, onShowLogoChanged,
                     onClose = { settingsOpen = false; showingSettings = false })
-                else EditorWithPreview(preview, workspace.active.id, workspace.active.text,
+                else EditorWithPreview(preview, workspace.active.id, workspace.active.name, workspace.active.text,
                     if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, previewFitWidth, previewBlackOnWhite,
                     previewSplit, onPreviewSplitChanged, onPreviewModeChanged,
                     localImages, onAllowLocalImages, onDeclineLocalImages, onTask, together, editor)
@@ -437,9 +439,9 @@ fun App(
                     })
                 BoxWithConstraints(Modifier.align(Alignment.BottomStart).fillMaxWidth()) {
                     val barWidth = maxWidth - ToolbarPadding * 2
-                    // The Markdown view's button is for Markdown tabs only. Settings has it too, whatever the
+                    // The view button is for Markdown and table tabs only. Settings has it too, whatever the
                     // tab behind it, so that the bar shows every choice made there.
-                    val available = if (workspace.active.isMarkdown || showingSettings) ToolbarButton.entries
+                    val available = if (workspace.active.hasPreview || showingSettings) ToolbarButton.entries
                         else ToolbarButton.entries - ToolbarButton.MarkdownView
                     // The chosen buttons, as far as they fit beside the overflow button.
                     val resting = fittingButtons(toolbarButtons.intersect(available.toSet()), (barWidth / ToolWidth).toInt() - 1)
@@ -672,13 +674,13 @@ fun App(
 private enum class Pane { Editor, Preview, Divider, Handle, Grip }
 
 /**
- * The editor, the Markdown preview, or both: side by side, or stacked in a narrow window with
+ * The editor, the preview of Markdown or of a table, or both: side by side, or stacked in a narrow window with
  * the space between the bars shared equally. Both panes reach under the bars, as the editor
  * does alone. The editor keeps its place in the composition through every arrangement, so its
  * view is not rebuilt as the preview comes and goes.
  */
 @Composable
-private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, bottomBars: Dp, dark: Boolean, fitWidth: Boolean,
+private fun EditorWithPreview(mode: PreviewMode, document: Long, name: String, text: String, bottomBars: Dp, dark: Boolean, fitWidth: Boolean,
     blackOnWhite: Boolean,
     split: Float, onSplitChanged: (Float) -> Unit, onModeChanged: (PreviewMode) -> Unit,
     images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit, onTask: (Int) -> Unit,
@@ -701,10 +703,11 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, text: String, b
         val before = remember { floatArrayOf(EvenSplit) }
         Layout({
             if (mode != PreviewMode.Full) editor(Modifier.layoutId(Pane.Editor), dark, !stacked || leaving == PreviewMode.Off)
-            if (mode != PreviewMode.Off) MarkdownPreview(document, text,
-                // Stacked, the editor above already clears the file bar and the logo.
-                topInset = if (stacked && leaving != PreviewMode.Full) 16.dp else PageInset,
-                bottomInset = PageInset - ToolbarHeight + bottomBars,
+            // Stacked, the editor above already clears the file bar and the logo.
+            val topInset = if (stacked && leaving != PreviewMode.Full) 16.dp else PageInset
+            val bottomInset = PageInset - ToolbarHeight + bottomBars
+            if (mode != PreviewMode.Off && isTableFile(name)) TablePreview(document, name, text, topInset, bottomInset, together, Modifier.layoutId(Pane.Preview))
+            else if (mode != PreviewMode.Off) MarkdownPreview(document, text, topInset, bottomInset,
                 fitWidth, blackOnWhite, images, onAllowImages, onDeclineImages, together, onTask, Modifier.layoutId(Pane.Preview))
             if (mode == PreviewMode.Split) {
                 val colors = MaterialTheme.colors
@@ -837,7 +840,7 @@ private class SplitLayout {
 private fun SplitGrip(stacked: Boolean, laidOut: SplitLayout, share: () -> Float, onDragged: (Float, PreviewMode?) -> Unit,
     onHeld: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val held by rememberUpdatedState(onHeld)
-    Box(modifier.semantics { contentDescription = "Divider between editor and Markdown view" }
+    Box(modifier.semantics { contentDescription = "Divider between editor and view" }
         .pointerInput(Unit) { detectTapGestures(onDoubleTap = { onDragged(EvenSplit, null); held(false) }) }
         .pointerInput(stacked, laidOut) {
             var from = EvenSplit

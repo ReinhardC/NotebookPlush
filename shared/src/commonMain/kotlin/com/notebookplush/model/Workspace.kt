@@ -25,6 +25,9 @@ data class Document(
     val modified: Boolean get() = text != savedText || encoding != savedEncoding
     /** Markdown tabs offer the rendered preview beside their source. */
     val isMarkdown: Boolean get() = isMarkdownFile(name)
+    /** CSV and TSV tabs offer theirs as a table. */
+    val isTable: Boolean get() = isTableFile(name)
+    val hasPreview: Boolean get() = isMarkdown || isTable
     val isJson: Boolean get() = isJsonFile(name)
     val isYaml: Boolean get() = isYamlFile(name)
     val isXml: Boolean get() = isXmlFile(name)
@@ -44,7 +47,7 @@ fun isXmlFile(name: String): Boolean = XmlEndings.any { name.endsWith(it, true) 
 
 private val XmlEndings = listOf(".xml", ".svg", ".xsd", ".xsl", ".xslt", ".xhtml", ".plist", ".gpx", ".kml", ".rss")
 
-/** How a Markdown tab divides the window between its source and the rendered preview. */
+/** How a tab with a preview divides the window between its source and the preview: rendered Markdown, or a table. */
 enum class PreviewMode {
     Off, Split, Full;
 

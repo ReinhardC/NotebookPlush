@@ -12,7 +12,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -162,10 +161,9 @@ private fun driverOf(down: List<PointerId>, fingers: Map<PointerId, PaneFinger>,
     return if (abs(travel(onSource).y) > slop / 2) onSource else onPreview
 }
 
-/** Keeps [list], which shows [blocks] of [content] as its items, level with the source while the panes are joined. */
+/** Keeps [list], which has the [shown] blocks among its items, level with the source while the panes are joined. */
 @Composable
-internal fun FollowSource(together: ScrollTogether, content: String, blocks: List<ASTNode>, list: LazyListState) {
-    val shown = remember(content, blocks) { sourceBlocks(content, blocks) }
+internal fun FollowSource(together: ScrollTogether, shown: List<SourceBlock>, list: LazyListState) {
     LaunchedEffect(together, together.joined, shown) {
         if (together.leader == null) return@LaunchedEffect
         list.stopScroll(MutatePriority.UserInput)
@@ -222,7 +220,7 @@ private fun LazyListState.placeOf(place: SharedPlace, blocks: List<SourceBlock>)
 }
 
 /** The lines each of the document's [blocks] is written on. Line ends between blocks are items too, but not places to go by. */
-private fun sourceBlocks(content: String, blocks: List<ASTNode>): List<SourceBlock> {
+internal fun sourceBlocks(content: String, blocks: List<ASTNode>): List<SourceBlock> {
     val starts = lineStarts(content)
     return blocks.mapIndexedNotNull { item, node ->
         if (node.type == MarkdownTokenTypes.EOL || node.type == MarkdownTokenTypes.WHITE_SPACE) null

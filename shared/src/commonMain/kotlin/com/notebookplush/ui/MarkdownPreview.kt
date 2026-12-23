@@ -225,8 +225,9 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
                 success = { parsed, components, fill ->
                     // The document's blocks, each a row, so only those in view are laid out.
                     val blocks = remember(parsed.node) { parsed.node.children }
-                    FollowEdits(document, parsed.content, blocks, list)
-                    FollowSource(together, parsed.content, blocks, list)
+                    val starts = remember(blocks) { blocks.map { it.startOffset } }
+                    FollowEdits(document, parsed.content, starts, { blocks[it].endOffset }, list)
+                    FollowSource(together, remember(blocks) { sourceBlocks(parsed.content, blocks) }, list)
                     LazyColumn(fill, list,
                         PaddingValues(start = side, end = side, top = if (notice != null) 12.dp else topInset, bottom = bottomInset)) {
                         items(blocks, key = { it.startOffset }, contentType = { it.type }) { MarkdownElement(it, components, parsed.content) }
@@ -242,21 +243,21 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
 
 /**
  * Scrolls [list] to the place an edit changed, each time the rendered [content] changes: the
- * block the edit is in, and within a tall block about as far down as the edit is through its
+ * block the edit is in, of those that begin at [starts] and end at [endOf], and within a tall block about as far down as the edit is through its
  * text. An edit already in view moves nothing. Switching to another [document] is not an edit.
  */
 @Composable
-private fun FollowEdits(document: Long, content: String, blocks: List<ASTNode>, list: LazyListState) {
+internal fun FollowEdits(document: Long, content: String, starts: List<Int>, endOf: (Int) -> Int, list: LazyListState) {
     val margin = with(LocalDensity.current) { EditMargin.toPx() }
     // The text last rendered, to compare the next with.
     val rendered = remember(document) { arrayOfNulls<String>(1) }
-    LaunchedEffect(content, blocks) {
+    LaunchedEffect(content, starts) {
         val before = rendered[0]
         rendered[0] = content
         val edit = before?.let { editedAt(it, content) } ?: return@LaunchedEffect
-        val index = blockAt(blocks.map { it.startOffset }, edit)
-        val block = blocks.getOrNull(index) ?: return@LaunchedEffect
-        val part = partOfBlock(edit, block.startOffset, block.endOffset)
+        val index = blockAt(starts, edit)
+        if (index < 0) return@LaunchedEffect
+        val part = partOfBlock(edit, starts[index], endOf(index))
         // How far the edit is out of view, if its block is laid out. Rows count from the top inset.
         fun away(): Float? {
             val layout = list.layoutInfo

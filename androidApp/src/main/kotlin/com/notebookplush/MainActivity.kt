@@ -516,14 +516,14 @@ class MainActivity : ComponentActivity() {
 
     /** A full preview leaves nothing to type into, so the keyboard goes when one takes over the window. */
     private fun hideKeyboardBehindPreview() {
-        if (previewMode == PreviewMode.Full && workspace.active.isMarkdown) {
+        if (previewMode == PreviewMode.Full && workspace.active.hasPreview) {
             WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime())
         }
     }
 
-    /** Search works on the source, so its shortcuts bring the editor back beside a full Markdown preview. */
+    /** Search works on the source, so its shortcuts bring the editor back beside a full preview. */
     private fun showSource() {
-        if (previewMode == PreviewMode.Full && workspace.active.isMarkdown) setPreviewMode(PreviewMode.Split)
+        if (previewMode == PreviewMode.Full && workspace.active.hasPreview) setPreviewMode(PreviewMode.Split)
     }
 
     /**

@@ -4,6 +4,14 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ## December 2026
 
+### Tables for CSV and TSV
+
+- A tab whose name ends in `.csv` or `.tsv` has the **view** button that Markdown tabs have, with the same choices: source only, split, and view only. It shows the file as a table. The choice is one for all tabs, so a CSV file opens in split view if that is how you left Markdown.
+- The first row is the **header** and stays in place while the rows scroll. Columns are as wide as what is in them, long text wraps, and columns with nothing but numbers are set right. A table wider than the pane scrolls sideways.
+- **Commas, semicolons, or tabs:** the app finds out which of them separates the columns, also in German files with a comma in the numbers. A first line such as `sep=;`, as Excel knows it, settles it. Quoted cells may contain separators, line breaks, and doubled quotes.
+- The table follows what you type, and one finger on each pane scrolls both together. It is for reading only and never changes the file. Only the rows in view are drawn, so long files are fine; at most 300 columns are shown.
+- The button is called **View** now instead of Markdown view.
+
 ### Colors for YAML, XML, and HTML
 
 - **YAML** (`.yaml`, `.yml`): keys take the app's color, as in JSON. Text, numbers, and words such as `true` and `null` have the colors of JSON's values; anchors and tags look like those words, and comments are gray.
@@ -68,7 +76,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 - **⋮ menu:** the three dots at the right end of the bottom toolbar open a menu with every button that is not in the bar, and above them, over a line, **Share** and **Format JSON**, which are only there. A button works the same in either place, held down too: hold **Save** for Save as, or **Search** to replace.
 - **Toolbar buttons** (Settings, under Interface) shows the symbols of all the buttons, in one line if the window is wide enough: open, save, undo, redo, search, Markdown view, word wrap, indent guides, show whitespace, go to line, text encoding, and settings. Tap one to show it in the bar or to grey it out, which puts it in the menu. Open, save, undo, search, and Markdown view start in the bar, the others greyed.
-- **Markdown view** is now right of Search in the bar. Only Markdown tabs have it, in the bar or in the menu; while Settings is open the bar shows it greyed for any tab, so you can see where it goes.
+- **Markdown view** is now right of Search in the bar. Only Markdown tabs, and now CSV and TSV tabs, have it, in the bar or in the menu; while Settings is open the bar shows it greyed for any tab, so you can see where it goes.
 - This takes the place of **Show redo button**; if that was on, Redo stays in the bar. While Redo is not in the bar, holding Undo still redoes.
 - **Word wrap, indent guides, and show whitespace** can be switched from the toolbar or the menu. Their buttons are in the accent color while they are on, and their rows in Settings have the same symbols.
 - In a window too narrow for all the chosen buttons, some of them move to the menu until there is room again, text encoding first. Where the bar has no room for the save status, the menu shows it.

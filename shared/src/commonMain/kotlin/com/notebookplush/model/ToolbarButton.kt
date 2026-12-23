@@ -3,7 +3,7 @@ package com.notebookplush.model
 /**
  * The buttons the bottom toolbar can hold, in the order it shows them. Settings chooses which are
  * in the bar; the others are items of its overflow menu, so every one of them is always at hand.
- * [MarkdownView] is in either place for Markdown tabs only; the others have nothing for it to show.
+ * [MarkdownView] is in either place for tabs with a preview only, Markdown and tables. Its name is a stored one.
  */
 enum class ToolbarButton(val label: String, val shownByDefault: Boolean) {
     Open("Open", true),
@@ -11,7 +11,7 @@ enum class ToolbarButton(val label: String, val shownByDefault: Boolean) {
     Undo("Undo", true),
     Redo("Redo", false),
     Search("Search", true),
-    MarkdownView("Markdown view", true),
+    MarkdownView("View", true),
     WordWrap("Word wrap", false),
     IndentGuides("Indent guides", false),
     Whitespace("Show whitespace", false),
