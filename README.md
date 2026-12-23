@@ -78,7 +78,7 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 
 ### Toolbar
 
-<img src="docs/screenshots/part-menu.png" alt="The overflow menu: Share, then the tools that are not in the toolbar" width="220"/>
+<img src="docs/screenshots/part-menu.png" alt="The overflow menu: Format JSON and Share, then the tools that are not in the toolbar" width="220"/>
 
 - **⋮** at the right end of the bottom toolbar lists every button that is not in the bar, below Share and Format JSON, which are only there. **Toolbar buttons** in Settings chooses which are: open, save, undo, redo, search, Markdown view (for Markdown tabs), word wrap, indent guides, show whitespace, go to line, text encoding, and settings. In a narrow window, those that do not fit move to the menu as well.
 - **Go to line**, or **Ctrl+G**, jumps to a line by its number.
