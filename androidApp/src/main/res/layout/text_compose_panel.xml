@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
+  Adapted from Sora Editor, Copyright (C) Rosemoe. License: LGPL 2.1 or later.
+
   Overrides Sora Editor's text_compose_panel by resource name, keeping its view ids.
 
   It puts the selection popup's buttons in the usual order: select all, then cut, copy, paste.

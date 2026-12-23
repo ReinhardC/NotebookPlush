@@ -1,14 +1,30 @@
 # NotebookPlush
 
-<img src="ChatGPT%20Image%20Sep%2030,%202026,%2012_17_43%20AM.png" alt="drawing" width="300"/>
+<img src="shared/src/commonMain/composeResources/drawable/plush_notebook.png" alt="The app's icon: a blue plush notebook" width="160"/>
 
-A cozy Android text editor for JSON and Markdown, built with Kotlin and Compose Multiplatform.
+A cozy text editor for Android tablets, phones, and Samsung DeX, at home with JSON and Markdown.
 
-[GitHub repository](https://github.com/ReinhardC/NotebookPlush) · [Download releases](https://github.com/ReinhardC/NotebookPlush/releases) · [Build and release runs](https://github.com/ReinhardC/NotebookPlush/actions) · [What's new](docs/whats-new.md)
+**[Download the APK](https://github.com/ReinhardC/NotebookPlush/releases/latest/download/androidApp-release.apk)** (under 3 MB, Android 7 or newer) · [All releases](https://github.com/ReinhardC/NotebookPlush/releases) · [What's new](docs/whats-new.md) · [Backlog](docs/backlog.md)
+
+- **Tabs that remember.** Several files open at once, each with its own cursor and undo history. Unsaved text is kept when the app closes, and comes back with it.
+- **Markdown beside its source.** Split view with tables, pictures, and task boxes you can tick, and formatting buttons on the selection popup.
+- **JSON in color.** Syntax highlighting, indent guides, and **Format JSON**, which sets a file out or takes you to the error in it.
+- **Made for fingers, a mouse, and a keyboard.** A magnifier for exact selecting, right click on tabs and buttons for what holding them does, and Ctrl+F, Ctrl+H, and Ctrl+G.
+- **Search and replace** as you type, with a small map of the whole file along the scrollbar.
+- **No ads, no account, no tracking.** It goes online to look for updates, which you can turn off, and to load web pictures in the Markdown view.
+
+## Install
+
+1. Download the APK on your device and open it.
+2. Android asks once whether your browser or file manager may install apps. Allow it, and confirm.
+
+From then on the app tells you when there is a new version, and what is new in it. **Settings → Updates** turns that off.
+
+If something does not work, or you miss something, [open an issue](https://github.com/ReinhardC/NotebookPlush/issues).
 
 ## Features
 
-This is the short version. [What's new](docs/whats-new.md) describes each feature in detail. The [backlog](docs/backlog.md) has what is planned.
+All of it in short; [What's new](docs/whats-new.md) has the details.
 
 ### Editing
 
@@ -67,12 +83,14 @@ GitHub CI builds, signs, and publishes a release after checks pass on each push 
 
 ## Built with
 
+Kotlin and Compose Multiplatform, and these libraries. The app is vibecoded: AI writes the code, a person decides what it should do and tries it out.
+
 - [Sora Editor](https://github.com/Rosemoe/sora-editor/tree/0.24.6) 0.24.6 (LGPL 2.1 or later; upstream marks this release as prerelease), hosted in Compose with `AndroidView`.
 - Highlighting by Sora's TextMate engine, with the [VS Code JSON grammar](https://github.com/microsoft/vscode/blob/main/extensions/json/syntaxes/JSON.tmLanguage.json) and a small Markdown grammar of the app's own, bundled with custom light and dark themes for offline use.
 - [Multiplatform Markdown Renderer](https://github.com/mikepenz/multiplatform-markdown-renderer) 0.46.0 with the [JetBrains Markdown](https://github.com/JetBrains/markdown) parser (both Apache 2.0).
 - [Coil](https://github.com/coil-kt/coil) 3.6.3 for images, with [OkHttp](https://github.com/square/okhttp) for the web and [AndroidSVG](https://github.com/BigBadaboom/androidsvg) for SVG (all Apache 2.0).
 
-Third-party license copies are in `third-party/` and bundled in the APK's assets. Sora is Android-specific; other platforms will need their own editor adapter, while the Compose app shell and workspace model can stay shared.
+Sora is Android-specific; other platforms will need their own editor adapter, while the Compose app shell and workspace model can stay shared.
 
 ## Open and run
 
@@ -142,4 +160,12 @@ Deployment only updates compatible installations and never uninstalls an app. Se
 
 Only Android is enabled for now. The UI lives in a Kotlin Multiplatform module, in the separate application and shared library structure of the [Android KMP guide](https://developer.android.com/kotlin/multiplatform/plugin), so more targets can be added later.
 
-<img src="Plush.png" alt="screenshot"/>
+## License
+
+[MIT](LICENSE), for everything that is the app's own. Not covered by it:
+
+- Three small resource files adapted from Sora Editor stay under its license, LGPL 2.1 or later: `text_compose_panel.xml`, `magnifier_popup.xml`, and `magnifier_background.xml` in `androidApp/src/main/res/`.
+- The JSON grammar and language configuration from VS Code are Microsoft's, also under MIT.
+- The libraries named above keep their own licenses.
+
+Copies of those licenses are in `third-party/` and in the APK's assets.

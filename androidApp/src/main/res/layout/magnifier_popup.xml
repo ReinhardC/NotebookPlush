@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
+  Adapted from Sora Editor, Copyright (C) Rosemoe. License: LGPL 2.1 or later.
+
   Overrides Sora Editor's magnifier_popup by resource name, keeping its view id. Clipping to the
   pill-shaped background cuts Sora's 6dp-cornered magnified image to the same pill (Android 12+;
   earlier versions keep the image's own corners over the pill and its shadow). The foreground

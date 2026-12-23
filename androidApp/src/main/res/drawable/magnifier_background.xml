@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
+  Adapted from Sora Editor, Copyright (C) Rosemoe. License: LGPL 2.1 or later.
+
   Overrides Sora Editor's magnifier_background (8dp corners) by resource name: a pill.
   The radius is half of Sora's fixed 70dp magnifier height; the editor tints the fill to its background.
 -->

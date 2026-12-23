@@ -3,6 +3,7 @@ Copyright (C) 2020-2026 Rosemoe
 License: LGPL 2.1 or later
 Unmodified library sources: https://github.com/Rosemoe/sora-editor/tree/0.24.6
 Artifacts: io.github.rosemoe:editor and io.github.rosemoe:language-textmate
+Adapted from it in this app, under the same license: text_compose_panel.xml, magnifier_popup.xml and magnifier_background.xml
 
 VS Code JSON TextMate grammar and language configuration
 Source: https://github.com/microsoft/vscode/tree/main/extensions/json
