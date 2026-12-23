@@ -9,6 +9,7 @@
 - Settings: the toolbar buttons are a little smaller, so that they all fit in one line
 - Open and share other text files too, such as YAML, XML, CSV, INI, and logs, as plain text
 - Save as keeps the ending of a file name, such as .yaml, instead of adding .txt
+- YAML, XML, and HTML files are in color, and so are kinds of XML such as SVG, GPX, and KML
 
 2026-12-22
 - Markdown: tap the box of a task in the Markdown view to tick it

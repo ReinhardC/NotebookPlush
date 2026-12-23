@@ -1,0 +1,199 @@
+{
+  "information_for_contributors": [
+    "XML for the source editor: tags, attributes, and their values, not a full parse of it.",
+    "A tag or a value that is never closed ends at the next <, which neither may contain, so that it does not color the rest of the file.",
+    "Tags are not nested, and repeats are possessive, so that files of one very long line stay fast. DataHighlightingTest times them."
+  ],
+  "name": "XML",
+  "scopeName": "text.xml",
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#cdata"
+    },
+    {
+      "include": "#instruction"
+    },
+    {
+      "include": "#declaration"
+    },
+    {
+      "include": "#tag"
+    },
+    {
+      "include": "#entity"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.block.xml",
+      "begin": "<!--",
+      "end": "-->"
+    },
+    "cdata": {
+      "contentName": "string.unquoted.cdata.xml",
+      "begin": "<!\\[CDATA\\[",
+      "end": "\\]\\]>",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.tag.xml"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.tag.xml"
+        }
+      }
+    },
+    "instruction": {
+      "begin": "(<\\?)([^\\s?<>]*+)",
+      "end": "\\?>",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.xml"
+        },
+        "2": {
+          "name": "entity.name.tag.xml"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.tag.xml"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#attribute"
+        }
+      ]
+    },
+    "declaration": {
+      "begin": "<![A-Za-z]++",
+      "end": ">",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.tag.xml"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.tag.xml"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#value"
+        },
+        {
+          "begin": "<![A-Za-z]++",
+          "end": ">",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.tag.xml"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.tag.xml"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#value"
+            }
+          ]
+        }
+      ]
+    },
+    "tag": {
+      "begin": "(</?+)([^\\s<>/=\"'!?&]++)",
+      "end": "/?+>|(?=<)",
+      "beginCaptures": {
+        "1": {
+          "name": "punctuation.definition.tag.xml"
+        },
+        "2": {
+          "name": "entity.name.tag.xml"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.tag.xml"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#attribute"
+        }
+      ]
+    },
+    "attribute": {
+      "patterns": [
+        {
+          "include": "#value"
+        },
+        {
+          "name": "punctuation.definition.tag.xml",
+          "match": "="
+        },
+        {
+          "name": "entity.other.attribute-name.xml",
+          "match": "[^\\s<>/?=\"']++"
+        }
+      ]
+    },
+    "value": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.xml",
+          "begin": "\"",
+          "end": "\"|(?=<)",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.tag.xml"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.tag.xml"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#entity"
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.xml",
+          "begin": "'",
+          "end": "'|(?=<)",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.tag.xml"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.tag.xml"
+            }
+          },
+          "patterns": [
+            {
+              "include": "#entity"
+            }
+          ]
+        }
+      ]
+    },
+    "entity": {
+      "name": "constant.character.entity.xml",
+      "match": "&#?+(?>[A-Za-z0-9_.:-]{1,40});"
+    }
+  }
+}

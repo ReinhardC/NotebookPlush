@@ -30,7 +30,7 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 
 <img src="docs/screenshots/part-magnifier.png" alt="The magnifier over the end of a selection, with a yellow dot where the cursor lands" width="410"/>
 
-- A monospace editor with line numbers, undo/redo, optional word wrap, and syntax highlighting for JSON and Markdown. Editing never reformats or validates your text; **Format JSON** in the ⋮ menu does when you ask for it, one item to a line, or goes to the error.
+- A monospace editor with line numbers, undo/redo, optional word wrap, and syntax highlighting for JSON, Markdown, YAML, XML, and HTML. Editing never reformats or validates your text; **Format JSON** in the ⋮ menu does when you ask for it, one item to a line, or goes to the error.
 - Light and dark themes follow the device setting.
 - Selecting is made for fingers. A magnifier shows the caret while you drag a handle. Put a second finger down and lift the first, and the drag carries on from the second, so you can reach a line's start or get your hand off the text. A second finger on the magnifier itself drags it out of the way, and **Aim point in the magnifier** in Settings marks the spot where the cursor lands with a yellow dot.
 
@@ -104,7 +104,7 @@ GitHub CI builds, signs, and publishes a release after checks pass on each push 
 Kotlin and Compose Multiplatform, and these libraries:
 
 - [Sora Editor](https://github.com/Rosemoe/sora-editor/tree/0.24.6) 0.24.6 (LGPL 2.1 or later; upstream marks this release as prerelease), hosted in Compose with `AndroidView`.
-- Highlighting by Sora's TextMate engine, with the [VS Code JSON grammar](https://github.com/microsoft/vscode/blob/main/extensions/json/syntaxes/JSON.tmLanguage.json) and a small Markdown grammar of the app's own, bundled with custom light and dark themes for offline use.
+- Highlighting by Sora's TextMate engine, with the [VS Code JSON grammar](https://github.com/microsoft/vscode/blob/main/extensions/json/syntaxes/JSON.tmLanguage.json) and small Markdown, YAML, XML, and HTML grammars of the app's own, bundled with custom light and dark themes for offline use.
 - [Multiplatform Markdown Renderer](https://github.com/mikepenz/multiplatform-markdown-renderer) 0.46.0 with the [JetBrains Markdown](https://github.com/JetBrains/markdown) parser (both Apache 2.0).
 - [Coil](https://github.com/coil-kt/coil) 3.6.3 for images, with [OkHttp](https://github.com/square/okhttp) for the web and [AndroidSVG](https://github.com/BigBadaboom/androidsvg) for SVG (all Apache 2.0).
 
@@ -171,7 +171,7 @@ Deployment only updates compatible installations and never uninstalls an app. Se
 - `androidApp/src/main/kotlin/com/notebookplush/update/`: hosted checks, download verification, reminders, and installer handoff.
 - `tools/`: shared hosting configuration and publication scripts.
 - `.github/workflows/build.yml`: build checks and configured main-release publication.
-- `androidApp/src/main/assets/textmate/`: JSON and Markdown grammars, JSON language configuration, and custom themes.
+- `androidApp/src/main/assets/textmate/`: JSON, Markdown, YAML, XML, and HTML grammars, JSON language configuration, and custom themes.
 - `shared/src/commonMain/composeResources/drawable/plush_notebook.png`: shared app artwork.
 - `androidApp/src/main/res/mipmap-*`: launcher icon resources.
 - `gradle/libs.versions.toml`: dependency and plugin versions.

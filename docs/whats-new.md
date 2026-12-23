@@ -4,9 +4,16 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ## December 2026
 
+### Colors for YAML, XML, and HTML
+
+- **YAML** (`.yaml`, `.yml`): keys take the app's color, as in JSON. Text, numbers, and words such as `true` and `null` have the colors of JSON's values; anchors and tags look like those words, and comments are gray.
+- **XML** (`.xml`, and `.svg`, `.xsd`, `.xsl`, `.xslt`, `.xhtml`, `.plist`, `.gpx`, `.kml`, `.rss`): tag names take the app's color, and attributes, their values, and entities such as `&amp;` have colors of their own.
+- **HTML** (`.html`, `.htm`) looks like XML. Scripts and styles inside a page stay plain.
+- The colors only help to read the text: nothing is checked or changed. Files of one very long line stay quick to edit.
+
 ### Other text files
 
-- **Open**, **Open with → NotebookPlush**, and **Share** from another app take any text file, such as YAML, XML, CSV, TOML, INI, or a log. They are shown as plain text; colors are for JSON and Markdown.
+- **Open**, **Open with → NotebookPlush**, and **Share** from another app take any text file, such as YAML, XML, CSV, TOML, INI, or a log. Most are shown as plain text; JSON, Markdown, YAML, XML, and HTML have colors.
 - **Save as** keeps the ending of the name, such as `.yaml`. A name without an ending is still saved as `.txt`.
 
 ### Format JSON

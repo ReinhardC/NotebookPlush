@@ -11,10 +11,10 @@
     "editorCursor.foreground": "#416DA7"
   },
   "tokenColors": [
-    { "scope": "support.type.property-name.json", "settings": { "foreground": "#416DA7" } },
-    { "scope": "string.quoted.double.json", "settings": { "foreground": "#38764A" } },
-    { "scope": "constant.numeric.json", "settings": { "foreground": "#A35728" } },
-    { "scope": "constant.language.json", "settings": { "foreground": "#8357A6" } },
+    { "scope": "support.type.property-name, entity.name.tag.xml, entity.name.tag.html", "settings": { "foreground": "#416DA7" } },
+    { "scope": "string.quoted, string.unquoted", "settings": { "foreground": "#38764A" } },
+    { "scope": "constant.numeric, constant.character.entity", "settings": { "foreground": "#A35728" } },
+    { "scope": "constant.language, entity.other.attribute-name", "settings": { "foreground": "#8357A6" } },
     { "scope": "punctuation", "settings": { "foreground": "#61738A" } },
     { "scope": "markup.heading, markup.link, punctuation.definition.list", "settings": { "foreground": "#416DA7" } },
     { "scope": "markup.underline.link, markup.quote, markup.strikethrough, entity.name.tag, comment", "settings": { "foreground": "#61738A" } },

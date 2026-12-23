@@ -26,11 +26,23 @@ data class Document(
     /** Markdown tabs offer the rendered preview beside their source. */
     val isMarkdown: Boolean get() = isMarkdownFile(name)
     val isJson: Boolean get() = isJsonFile(name)
+    val isYaml: Boolean get() = isYamlFile(name)
+    val isXml: Boolean get() = isXmlFile(name)
+    val isHtml: Boolean get() = isHtmlFile(name)
 }
 
 fun isJsonFile(name: String): Boolean = name.endsWith(".json", true)
 
 fun isMarkdownFile(name: String): Boolean = name.endsWith(".md", true) || name.endsWith(".markdown", true)
+
+fun isYamlFile(name: String): Boolean = name.endsWith(".yaml", true) || name.endsWith(".yml", true)
+
+fun isHtmlFile(name: String): Boolean = name.endsWith(".html", true) || name.endsWith(".htm", true)
+
+/** XML by its own ending or that of a common kind of file written in it. */
+fun isXmlFile(name: String): Boolean = XmlEndings.any { name.endsWith(it, true) }
+
+private val XmlEndings = listOf(".xml", ".svg", ".xsd", ".xsl", ".xslt", ".xhtml", ".plist", ".gpx", ".kml", ".rss")
 
 /** How a Markdown tab divides the window between its source and the rendered preview. */
 enum class PreviewMode {

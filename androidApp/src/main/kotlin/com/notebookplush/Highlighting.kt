@@ -17,7 +17,7 @@ import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import org.eclipse.tm4e.core.registry.IThemeSource
 
-/** The colors of JSON and Markdown. The grammars and themes live in assets and work entirely offline. */
+/** The colors of JSON, Markdown, YAML, XML, and HTML. The grammars and themes live in assets and work entirely offline. */
 internal object Highlighting {
     private var initialized = false
     private val files = mutableMapOf<Boolean, String>()
@@ -40,6 +40,9 @@ internal object Highlighting {
     fun grammar(document: Document): String? = when {
         document.isJson -> "source.json"
         document.isMarkdown -> "text.html.markdown"
+        document.isYaml -> "source.yaml"
+        document.isXml -> "text.xml"
+        document.isHtml -> "text.html.basic"
         else -> null
     }
 

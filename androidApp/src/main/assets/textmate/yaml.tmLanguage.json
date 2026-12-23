@@ -1,0 +1,260 @@
+{
+  "information_for_contributors": [
+    "YAML for the source editor: keys, values, and comments, not a full parse of it.",
+    "As in the Markdown grammar no rule may go back over what it has read, nor read on to the line's end from every mark:",
+    "repeats are possessive or atomic, keys end after 256 characters, and a value does not start where another rule does, which would read the whole line each time, and reads 200 words at most. DataHighlightingTest times the rules on very long lines."
+  ],
+  "name": "YAML",
+  "scopeName": "source.yaml",
+  "patterns": [
+    {
+      "include": "#block"
+    },
+    {
+      "include": "#document"
+    },
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#key"
+    },
+    {
+      "include": "#item"
+    },
+    {
+      "include": "#flow"
+    },
+    {
+      "include": "#quoted"
+    },
+    {
+      "include": "#property"
+    },
+    {
+      "include": "#value"
+    }
+  ],
+  "repository": {
+    "block": {
+      "patterns": [
+        {
+          "contentName": "string.unquoted.block.yaml",
+          "begin": "^( *+)(-) ((?>\"(?>(?:[^\"\\\\]++|\\\\.){0,40})\"|'[^']*+'|(?:[^\\s\\-?:,\\[\\]{}#&*!|>'\"%@`]|[-?:](?=\\S))(?>(?:[^:\\s]|:(?=\\S)|[ \\t](?![ \\t]*+(?:#|:(?:\\s|$)))){0,256})))[ \\t]*+(:)[ \\t]++((?>(?:[&!][^\\s]*+[ \\t]++){0,4}))([|>][-+0-9]{0,2})[ \\t]*+(#.*)?$",
+          "end": "^(?!\\1   |[ \\t]*$)",
+          "beginCaptures": {
+            "2": {
+              "name": "punctuation.definition.yaml"
+            },
+            "3": {
+              "name": "support.type.property-name.yaml"
+            },
+            "4": {
+              "name": "punctuation.definition.yaml"
+            },
+            "5": {
+              "name": "constant.language.yaml"
+            },
+            "6": {
+              "name": "punctuation.definition.yaml"
+            },
+            "7": {
+              "name": "comment.line.yaml"
+            }
+          }
+        },
+        {
+          "contentName": "string.unquoted.block.yaml",
+          "begin": "^( *+)((?>\"(?>(?:[^\"\\\\]++|\\\\.){0,40})\"|'[^']*+'|(?:[^\\s\\-?:,\\[\\]{}#&*!|>'\"%@`]|[-?:](?=\\S))(?>(?:[^:\\s]|:(?=\\S)|[ \\t](?![ \\t]*+(?:#|:(?:\\s|$)))){0,256})))[ \\t]*+(:)[ \\t]++((?>(?:[&!][^\\s]*+[ \\t]++){0,4}))([|>][-+0-9]{0,2})[ \\t]*+(#.*)?$",
+          "end": "^(?!\\1 |[ \\t]*$)",
+          "beginCaptures": {
+            "2": {
+              "name": "support.type.property-name.yaml"
+            },
+            "3": {
+              "name": "punctuation.definition.yaml"
+            },
+            "4": {
+              "name": "constant.language.yaml"
+            },
+            "5": {
+              "name": "punctuation.definition.yaml"
+            },
+            "6": {
+              "name": "comment.line.yaml"
+            }
+          }
+        },
+        {
+          "contentName": "string.unquoted.block.yaml",
+          "begin": "^( *+)(-)[ \\t]++((?>(?:[&!][^\\s]*+[ \\t]++){0,4}))([|>][-+0-9]{0,2})[ \\t]*+(#.*)?$",
+          "end": "^(?!\\1 |[ \\t]*$)",
+          "beginCaptures": {
+            "2": {
+              "name": "punctuation.definition.yaml"
+            },
+            "3": {
+              "name": "constant.language.yaml"
+            },
+            "4": {
+              "name": "punctuation.definition.yaml"
+            },
+            "5": {
+              "name": "comment.line.yaml"
+            }
+          }
+        }
+      ]
+    },
+    "document": {
+      "patterns": [
+        {
+          "name": "punctuation.definition.yaml",
+          "match": "^(?:---|\\.\\.\\.)(?=\\s|$)"
+        },
+        {
+          "name": "comment.line.yaml",
+          "match": "^%.*$"
+        }
+      ]
+    },
+    "comment": {
+      "name": "comment.line.yaml",
+      "match": "(?<!\\S)#.*$"
+    },
+    "key": {
+      "match": "^[ \\t]*+((?:[-?][ \\t]++)*+)((?>\"(?>(?:[^\"\\\\]++|\\\\.){0,40})\"|'[^']*+'|(?:[^\\s\\-?:,\\[\\]{}#&*!|>'\"%@`]|[-?:](?=\\S))(?>(?:[^:\\s]|:(?=\\S)|[ \\t](?![ \\t]*+(?:#|:(?:\\s|$)))){0,256})))[ \\t]*+(:)(?=\\s|$)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.yaml"
+        },
+        "2": {
+          "name": "support.type.property-name.yaml"
+        },
+        "3": {
+          "name": "punctuation.definition.yaml"
+        }
+      }
+    },
+    "item": {
+      "match": "^[ \\t]*+((?:[-?:](?:[ \\t]++|$))++)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.yaml"
+        }
+      }
+    },
+    "flow": {
+      "begin": "[\\[{]",
+      "end": "[\\]}]",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.yaml"
+        }
+      },
+      "endCaptures": {
+        "0": {
+          "name": "punctuation.definition.yaml"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#flow"
+        },
+        {
+          "name": "support.type.property-name.yaml",
+          "match": "(?<![^\\s,\\[{])(?:\"(?>(?:[^\"\\\\]++|\\\\.){0,40})\"(?=[ \\t]*+:)|'[^']*+'(?=[ \\t]*+:)|[^\\s,\\[\\]{}:#\"'&*!](?>(?:[^\\s,\\[\\]{}:]|:(?![\\s,\\[\\]{}]|$)|[ \\t](?![ \\t]*+[#:])){0,100})(?=[ \\t]*+:(?:[\\s,\\[\\]{}]|$)))"
+        },
+        {
+          "include": "#quoted"
+        },
+        {
+          "include": "#property"
+        },
+        {
+          "name": "punctuation.definition.yaml",
+          "match": "[,:]"
+        },
+        {
+          "name": "constant.language.yaml",
+          "match": "(?<![^\\s,\\[{])(?:true|True|TRUE|false|False|FALSE|null|Null|NULL|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|~)(?=[ \\t]*+(?:$|[,\\[\\]{}])|[ \\t]++#)"
+        },
+        {
+          "name": "constant.numeric.yaml",
+          "match": "(?<![^\\s,\\[{])[-+]?+(?:0x[0-9A-Fa-f]++|0o[0-7]++|[0-9][0-9_]*+(?:\\.[0-9_]*+)?+(?:[eE][-+]?+[0-9]++)?+|\\.[0-9]++|\\.(?:inf|Inf|INF|nan|NaN|NAN))(?=[ \\t]*+(?:$|[,\\[\\]{}])|[ \\t]++#)"
+        },
+        {
+          "name": "string.unquoted.yaml",
+          "match": "(?<![^\\s,\\[{:])[^\\s,\\[\\]{}:\"'&*!#](?>(?:[^\\s,\\[\\]{}:]++|:(?![\\s,\\[\\]{}]|$)|[ \\t]++(?![#:\\s,\\[\\]{}]|$))*+)"
+        }
+      ]
+    },
+    "quoted": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.yaml",
+          "begin": "\"",
+          "end": "\"",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.yaml"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.yaml"
+            }
+          },
+          "patterns": [
+            {
+              "match": "\\\\."
+            }
+          ]
+        },
+        {
+          "name": "string.quoted.single.yaml",
+          "begin": "'",
+          "end": "'(?!')",
+          "beginCaptures": {
+            "0": {
+              "name": "punctuation.definition.yaml"
+            }
+          },
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.yaml"
+            }
+          },
+          "patterns": [
+            {
+              "match": "''"
+            }
+          ]
+        }
+      ]
+    },
+    "property": {
+      "name": "constant.language.yaml",
+      "match": "(?<![^\\s,\\[{])[&*!][^\\s,\\[\\]{}]*+"
+    },
+    "value": {
+      "patterns": [
+        {
+          "name": "constant.language.yaml",
+          "match": "(?<![^\\s,\\[{])(?:true|True|TRUE|false|False|FALSE|null|Null|NULL|yes|Yes|YES|no|No|NO|on|On|ON|off|Off|OFF|~)(?=[ \\t]*+$|[ \\t]++#)"
+        },
+        {
+          "name": "constant.numeric.yaml",
+          "match": "(?<![^\\s,\\[{])[-+]?+(?:0x[0-9A-Fa-f]++|0o[0-7]++|[0-9][0-9_]*+(?:\\.[0-9_]*+)?+(?:[eE][-+]?+[0-9]++)?+|\\.[0-9]++|\\.(?:inf|Inf|INF|nan|NaN|NAN))(?=[ \\t]*+$|[ \\t]++#)"
+        },
+        {
+          "name": "string.unquoted.yaml",
+          "match": "(?<!\\S)[^\\s\"'&*!\\[{#]\\S*+(?>(?:[ \\t]++(?!#|$)\\S++){0,200})"
+        }
+      ]
+    }
+  }
+}
