@@ -15,8 +15,6 @@ A cozy text editor for Android, at home with JSON and Markdown.
 - **Search and replace** as you type, with a small map of the whole file along the scrollbar.
 - **No ads, no account, no tracking.** It goes online to look for updates, which you can turn off, and to load web pictures in the Markdown view.
 
-<img src="docs/screenshots/json-magnifier.png" alt="A JSON file in color, with indent guides and whitespace shown. The magnifier stands over the end of a selection being dragged, a yellow dot marking where the cursor lands" width="900"/>
-
 ## Install
 
 1. Download the APK on your device and open it.
@@ -57,8 +55,6 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 - In Settings, **Markdown reference in new files** fills a new Markdown file with the reference page, **Fit Markdown view to width** lets it use a wide pane instead of a centered column, and **Black on white Markdown view** draws it as black text on a white page, in dark mode too.
 
 ### Search and replace
-
-<img src="docs/screenshots/search-light.png" alt="Light mode: a JSON file with the search and replace fields open above each other, and the matches highlighted in the text" width="900"/>
 
 - Tap the magnifier or press **Ctrl+F** to search as you type. The field shows the match's position and the total, such as `3/12`; step with the arrows to its right, **Enter**, or **F3**. **Aa** matches case and **ab** whole words.
 - Drag the scrollbar for a small map of the whole text beside it: a box marks the part in view, and the search's matches are lit up.
@@ -175,3 +171,8 @@ Only Android is enabled for now. The UI lives in a Kotlin Multiplatform module, 
 - The libraries named above keep their own licenses.
 
 Copies of those licenses are in `third-party/` and in the APK's assets.
+
+## Screenshots
+
+<img src="docs/screenshots/json-magnifier.png" alt="A JSON file in color, with indent guides and whitespace shown. The magnifier stands over the end of a selection being dragged, a yellow dot marking where the cursor lands" width="49%"/>
+<img src="docs/screenshots/search-light.png" alt="Light mode: a JSON file with the search and replace fields open above each other, and the matches highlighted in the text" width="49%"/>
