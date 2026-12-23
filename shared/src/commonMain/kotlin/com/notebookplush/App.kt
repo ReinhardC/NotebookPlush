@@ -532,12 +532,10 @@ fun App(
                             }, active = showingSettings)
                         }
                     }
-                    // What is only ever in the menu, just above Settings, its last item.
+                    // What is only ever in the menu. Share comes last, so that it keeps its place when Format JSON comes and goes.
                     val menuOnly = listOfNotNull(
                         if (workspace.active.isJson) ToolAction(null, "Format JSON", onFormatJson, !editorHidden) else null,
                         ToolAction(null, "Share", onShare, !showingSettings))
-                    val (settingsInMenu, buttonsInMenu) = inMenu.partition { it == ToolbarButton.Settings }
-                    val menu = buttonsInMenu.map(tool) + menuOnly + settingsInMenu.map(tool)
                     Column(Modifier.fillMaxWidth()) {
                         // Replace lifts find into a tab that rises out of the toolbar over the replace group,
                         // and the replace field takes the find field's place below.
@@ -606,7 +604,7 @@ fun App(
                             ToolbarButton.entries.filterNot { it.beforeSearch }.forEach { button ->
                                 key(button) { ToolSlot(button in trailing) { Tool(tool(button)) } }
                             }
-                            OverflowTool(menu, if (showStatus) null else saveStatus) {
+                            OverflowTool(menuOnly, inMenu.map(tool), if (showStatus) null else saveStatus) {
                                 if (ToolbarButton.Open in inMenu) recentMenu()
                             }
                         }
@@ -1163,18 +1161,21 @@ private fun ToolSlot(shown: Boolean, content: @Composable () -> Unit) {
 }
 
 /**
- * The three dots at the toolbar's right end, and their menu: the buttons that are not in the bar,
- * what is only in the menu, and the save [status] when the bar has no room for it.
+ * The three dots at the toolbar's right end, and their menu: first what is only ever there, [menuOnly],
+ * then, below a line, the [buttons] that are not in the bar, and the save [status] when the bar has no
+ * room for it.
  */
 @Composable
-private fun OverflowTool(actions: List<ToolAction>, status: String?, anchored: @Composable () -> Unit) {
+private fun OverflowTool(menuOnly: List<ToolAction>, buttons: List<ToolAction>, status: String?, anchored: @Composable () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         Tool(EditorIcons.More, "More tools", { open = true }, active = open)
         anchored()
         MaterialTheme(shapes = MaterialTheme.shapes.copy(small = RoundedCornerShape(12.dp))) {
             DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.widthIn(min = 220.dp)) {
-                actions.forEach { action -> ToolMenuItem(action) { open = false } }
+                menuOnly.forEach { action -> ToolMenuItem(action) { open = false } }
+                if (buttons.isNotEmpty()) Divider(color = MaterialTheme.colors.onSurface.copy(alpha = .12f))
+                buttons.forEach { action -> ToolMenuItem(action) { open = false } }
                 if (status != null) Text(status, Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     color = MaterialTheme.colors.onSurface.copy(alpha = .6f), fontSize = 11.sp)
             }

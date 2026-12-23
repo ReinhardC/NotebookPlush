@@ -45,7 +45,7 @@ This is the short version. [What's new](docs/whats-new.md) describes each featur
 
 ### Toolbar
 
-- **⋮** at the right end of the bottom toolbar lists every button that is not in the bar, and Share and Format JSON. **Toolbar buttons** in Settings chooses which are: open, save, undo, redo, search, Markdown view (for Markdown tabs), word wrap, indent guides, show whitespace, go to line, text encoding, and settings. In a narrow window, those that do not fit move to the menu as well.
+- **⋮** at the right end of the bottom toolbar lists every button that is not in the bar, below Share and Format JSON, which are only there. **Toolbar buttons** in Settings chooses which are: open, save, undo, redo, search, Markdown view (for Markdown tabs), word wrap, indent guides, show whitespace, go to line, text encoding, and settings. In a narrow window, those that do not fit move to the menu as well.
 - **Go to line**, or **Ctrl+G**, jumps to a line by its number.
 - While Redo is not in the bar, holding Undo redoes too.
 - A tap on an empty part of the tab bar goes to the top of the document, one on an empty part of the bottom toolbar to its end, in the text and the Markdown view alike.
