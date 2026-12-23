@@ -16,6 +16,11 @@
     { "scope": "constant.numeric.json", "settings": { "foreground": "#E9BC8C" } },
     { "scope": "constant.language.json", "settings": { "foreground": "#D4B5F1" } },
     { "scope": "punctuation", "settings": { "foreground": "#AEC0D7" } },
+    { "scope": "markup.heading, markup.link, punctuation.definition.list", "settings": { "foreground": "#A8C8FF" } },
+    { "scope": "markup.underline.link, markup.quote, markup.strikethrough, entity.name.tag, comment", "settings": { "foreground": "#AEC0D7" } },
+    { "scope": "markup.bold", "settings": { "foreground": "#E9BC8C" } },
+    { "scope": "markup.italic", "settings": { "foreground": "#D4B5F1" } },
+    { "scope": "markup.raw", "settings": { "foreground": "#A7D7AB" } },
     { "scope": "invalid", "settings": { "foreground": "#FFA8AF" } }
   ]
 }

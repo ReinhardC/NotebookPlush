@@ -1,0 +1,423 @@
+{
+  "information_for_contributors": [
+    "Markdown for the source editor: colors that help to find one's way, not a full parse of it.",
+    "The editor tries every rule on every line, and a picture pasted into a document is one line of 100,000 characters or more.",
+    "So no rule may go back over what it has read, nor may one that starts at every mark read on to the line's end each time:",
+    "repeats are possessive (*+ and ++) and stop at the next mark of their kind, and those that step over other marks do so 40 times at most.",
+    "MarkdownHighlightingTest times them on such lines. VS Code's own grammar takes minutes for some."
+  ],
+  "name": "Markdown",
+  "scopeName": "text.html.markdown",
+  "patterns": [
+    {
+      "include": "#fence"
+    },
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#rule"
+    },
+    {
+      "include": "#heading"
+    },
+    {
+      "include": "#definition"
+    },
+    {
+      "include": "#quote"
+    },
+    {
+      "include": "#list"
+    },
+    {
+      "include": "#table"
+    },
+    {
+      "include": "#inline"
+    }
+  ],
+  "repository": {
+    "fence": {
+      "patterns": [
+        {
+          "contentName": "markup.raw.markdown",
+          "begin": "^([ \\t>]*+(?:(?:[-*+]|[0-9]{1,9}[.)])[ \\t]++)?+)(`{3,})([^`]*)$",
+          "end": "^[ \\t>]*+(\\2`*+)[ \\t]*+$",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.list.markdown"
+            },
+            "2": {
+              "name": "punctuation.definition.markdown"
+            },
+            "3": {
+              "name": "punctuation.definition.markdown"
+            }
+          },
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.markdown"
+            }
+          }
+        },
+        {
+          "contentName": "markup.raw.markdown",
+          "begin": "^([ \\t>]*+(?:(?:[-*+]|[0-9]{1,9}[.)])[ \\t]++)?+)(~{3,})(.*)$",
+          "end": "^[ \\t>]*+(\\2~*+)[ \\t]*+$",
+          "beginCaptures": {
+            "1": {
+              "name": "punctuation.definition.list.markdown"
+            },
+            "2": {
+              "name": "punctuation.definition.markdown"
+            },
+            "3": {
+              "name": "punctuation.definition.markdown"
+            }
+          },
+          "endCaptures": {
+            "1": {
+              "name": "punctuation.definition.markdown"
+            }
+          }
+        }
+      ]
+    },
+    "comment": {
+      "name": "comment.block.markdown",
+      "begin": "<!--",
+      "end": "-->"
+    },
+    "rule": {
+      "patterns": [
+        {
+          "name": "punctuation.definition.markdown",
+          "match": "^ {0,3}(?:(?:\\*[ \\t]*+){3,}|(?:-[ \\t]*+){3,}|(?:_[ \\t]*+){3,})$"
+        },
+        {
+          "name": "markup.heading.markdown",
+          "match": "^ {0,3}=++[ \\t]*+$"
+        }
+      ]
+    },
+    "heading": {
+      "name": "markup.heading.markdown",
+      "match": "(?:^|\\G)[ \\t]{0,3}#{1,6}(?:[ \\t].*)?$"
+    },
+    "definition": {
+      "match": "^ {0,3}(\\[)([^\\[\\]]++)(\\]:)[ \\t]*+(\\S*+)(.*)$",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.markdown"
+        },
+        "2": {
+          "name": "markup.link.markdown"
+        },
+        "3": {
+          "name": "punctuation.definition.markdown"
+        },
+        "4": {
+          "name": "markup.underline.link.markdown"
+        },
+        "5": {
+          "name": "markup.underline.link.markdown"
+        }
+      }
+    },
+    "quote": {
+      "name": "markup.quote.markdown",
+      "begin": "(?:^|\\G)[ \\t]*+>[ \\t>]*+",
+      "end": "$",
+      "beginCaptures": {
+        "0": {
+          "name": "punctuation.definition.list.markdown"
+        }
+      },
+      "patterns": [
+        {
+          "include": "#heading"
+        },
+        {
+          "include": "#list"
+        },
+        {
+          "include": "#table"
+        },
+        {
+          "include": "#inline"
+        }
+      ]
+    },
+    "list": {
+      "match": "(?:^|\\G)[ \\t]*+([-*+]|[0-9]{1,9}[.)])(?=[ \\t]|$)(?:[ \\t]++(\\[[ xX]\\])(?=[ \\t]|$))?+",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.list.markdown"
+        },
+        "2": {
+          "name": "punctuation.definition.list.markdown"
+        }
+      }
+    },
+    "table": {
+      "patterns": [
+        {
+          "name": "punctuation.definition.markdown",
+          "match": "^[ \\t]*+\\|?+(?:[ \\t]*+:?+-++:?+[ \\t]*+\\|)++(?:[ \\t]*+:?+-++:?+)?+[ \\t]*+$"
+        },
+        {
+          "name": "punctuation.definition.markdown",
+          "match": "\\|"
+        }
+      ]
+    },
+    "inline": {
+      "patterns": [
+        {
+          "include": "#escape"
+        },
+        {
+          "include": "#code"
+        },
+        {
+          "include": "#comment"
+        },
+        {
+          "include": "#link"
+        },
+        {
+          "include": "#tag"
+        },
+        {
+          "include": "#strong"
+        },
+        {
+          "include": "#emphasis"
+        },
+        {
+          "include": "#struck"
+        }
+      ]
+    },
+    "escape": {
+      "match": "\\\\[!-/:-@\\[-`{-~]"
+    },
+    "code": {
+      "match": "(?<!`)(`++)((?>(?:(?!\\1(?!`))(?:[^`]++|`++)){0,40}))(\\1)(?!`)",
+      "captures": {
+        "1": {
+          "name": "punctuation.definition.markdown"
+        },
+        "2": {
+          "name": "markup.raw.markdown"
+        },
+        "3": {
+          "name": "punctuation.definition.markdown"
+        }
+      }
+    },
+    "link": {
+      "patterns": [
+        {
+          "match": "(?<!\\\\)(!?+\\[)((?>(?:[^\\[\\]\\\\]++|\\\\.|\\[(?>(?:[^\\[\\]\\\\]++|\\\\.){0,40})\\](?:\\([^\\s()]*+\\))?+){0,40}))(\\]\\()(<[^<>]*+>|(?>(?:[^\\s()<>]++|\\([^\\s()]*+\\)){0,40}))([ \\t]++(?:\"[^\"]*+\"|'[^']*+'|\\([^()]*+\\)))?+[ \\t]*+(\\))",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.markdown"
+            },
+            "2": {
+              "patterns": [
+                {
+                  "include": "#escape"
+                },
+                {
+                  "include": "#code"
+                },
+                {
+                  "include": "#link"
+                }
+              ],
+              "name": "markup.link.markdown"
+            },
+            "3": {
+              "name": "punctuation.definition.markdown"
+            },
+            "4": {
+              "name": "markup.underline.link.markdown"
+            },
+            "5": {
+              "name": "markup.underline.link.markdown"
+            },
+            "6": {
+              "name": "punctuation.definition.markdown"
+            }
+          }
+        },
+        {
+          "match": "(?<!\\\\)(!?+\\[)([^\\[\\]]++)(\\]\\[)([^\\[\\]]*+)(\\])",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.markdown"
+            },
+            "2": {
+              "name": "markup.link.markdown"
+            },
+            "3": {
+              "name": "punctuation.definition.markdown"
+            },
+            "4": {
+              "name": "markup.underline.link.markdown"
+            },
+            "5": {
+              "name": "punctuation.definition.markdown"
+            }
+          }
+        },
+        {
+          "name": "markup.link.markdown",
+          "match": "(?<!\\\\)\\[\\^[^\\s\\[\\]]++\\]"
+        },
+        {
+          "name": "markup.underline.link.markdown",
+          "match": "<(?:[A-Za-z][A-Za-z0-9+.-]{1,31}:[^\\s<>]*+|[^\\s<>@]++@[^\\s<>@]++)>"
+        },
+        {
+          "name": "markup.underline.link.markdown",
+          "match": "(?<![A-Za-z0-9])https?://[^\\s<>()\\[\\]\"\\'*`|]++"
+        }
+      ]
+    },
+    "tag": {
+      "name": "entity.name.tag.markdown",
+      "match": "</?[A-Za-z][^<>]*+>"
+    },
+    "strong": {
+      "patterns": [
+        {
+          "name": "markup.bold.markdown",
+          "match": "(?<!\\\\)\\*\\*\\*(?=[^\\s*])(?>(?:[^*\\\\`]++|\\\\.|`[^`]*+`|`){0,40})(?<=\\S)\\*\\*\\*"
+        },
+        {
+          "match": "(?<!\\\\)(\\*\\*(?=[^\\s*]))((?>(?:[^*\\\\`]++|\\\\.|`[^`]*+`|`|\\*(?!\\*)){0,40}))((?<=\\S)\\*\\*)",
+          "captures": {
+            "1": {
+              "name": "markup.bold.markdown"
+            },
+            "2": {
+              "name": "markup.bold.markdown",
+              "patterns": [
+                {
+                  "include": "#escape"
+                },
+                {
+                  "include": "#code"
+                },
+                {
+                  "include": "#link"
+                },
+                {
+                  "include": "#emphasis"
+                }
+              ]
+            },
+            "3": {
+              "name": "markup.bold.markdown"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w\\\\])(__(?=[^\\s_]))((?>(?:[^_\\\\`]++|\\\\.|`[^`]*+`|`|_(?!_)){0,40}))((?<=\\S)__)(?!\\w)",
+          "captures": {
+            "1": {
+              "name": "markup.bold.markdown"
+            },
+            "2": {
+              "name": "markup.bold.markdown",
+              "patterns": [
+                {
+                  "include": "#escape"
+                },
+                {
+                  "include": "#code"
+                },
+                {
+                  "include": "#link"
+                },
+                {
+                  "include": "#emphasis"
+                }
+              ]
+            },
+            "3": {
+              "name": "markup.bold.markdown"
+            }
+          }
+        }
+      ]
+    },
+    "emphasis": {
+      "patterns": [
+        {
+          "match": "(?<![*\\\\])(\\*(?=[^\\s*]))((?>(?:[^*\\\\`]++|\\\\.|`[^`]*+`|`|\\*\\*(?=\\S)[^*]*+\\*\\*){0,40}))((?<=\\S)\\*)(?!\\*)",
+          "captures": {
+            "1": {
+              "name": "markup.italic.markdown"
+            },
+            "2": {
+              "name": "markup.italic.markdown",
+              "patterns": [
+                {
+                  "include": "#escape"
+                },
+                {
+                  "include": "#code"
+                },
+                {
+                  "include": "#link"
+                },
+                {
+                  "include": "#strong"
+                }
+              ]
+            },
+            "3": {
+              "name": "markup.italic.markdown"
+            }
+          }
+        },
+        {
+          "match": "(?<![\\w\\\\])(_(?=[^\\s_]))((?>(?:[^_\\\\`]++|\\\\.|`[^`]*+`|`|(?<=[^\\W_])_++(?=[^\\W_])|__(?=\\S)[^_]*+__){0,40}))((?<=\\S)_)(?!\\w)",
+          "captures": {
+            "1": {
+              "name": "markup.italic.markdown"
+            },
+            "2": {
+              "name": "markup.italic.markdown",
+              "patterns": [
+                {
+                  "include": "#escape"
+                },
+                {
+                  "include": "#code"
+                },
+                {
+                  "include": "#link"
+                },
+                {
+                  "include": "#strong"
+                }
+              ]
+            },
+            "3": {
+              "name": "markup.italic.markdown"
+            }
+          }
+        }
+      ]
+    },
+    "struck": {
+      "name": "markup.strikethrough.markdown",
+      "match": "(?<!\\\\)~~(?=[^\\s~])[^~]*+~~"
+    }
+  }
+}

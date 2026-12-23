@@ -79,8 +79,6 @@ import com.notebookplush.ui.readPastedPicture
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
-import io.github.rosemoe.sora.lang.EmptyLanguage
-import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.EditorSearcher
 import io.github.rosemoe.sora.widget.InsetCodeEditor
@@ -228,7 +226,7 @@ class MainActivity : ComponentActivity() {
             searchDraft = prefs.getString("searchDraft", "").orEmpty()
             replaceDraft = prefs.getString("replaceDraft", "").orEmpty()
         }
-        JsonHighlighting.initialize(applicationContext)
+        Highlighting.initialize(applicationContext)
         setContent {
             // Keep full screen at the root, across file tabs, Settings, and overlays.
             if (fullScreen) ImmersiveSystemBars(window)
@@ -322,8 +320,8 @@ class MainActivity : ComponentActivity() {
                                         isLineNumberEnabled = true
                                         applyDisplaySettings(this)
                                         setWordwrap(wordWrap)
-                                        JsonHighlighting.applyTheme(this, dark, baseColor)
-                                        setEditorLanguage(if (document.name.endsWith(".json", true)) TextMateLanguage.create("source.json", false) else EmptyLanguage())
+                                        Highlighting.applyTheme(this, dark, baseColor)
+                                        grammar = Highlighting.grammar(document)
                                         // The selection popup, with Markdown formatting for Markdown tabs.
                                         replaceComponent(EditorTextActionWindow::class.java,
                                             MarkdownActionWindow(this).apply { markdown = document.isMarkdown })
@@ -346,7 +344,7 @@ class MainActivity : ComponentActivity() {
                                 (view as? InsetCodeEditor)?.barColor = barColor
                                 applyDisplaySettings(view)
                                 view.setWordwrap(wordWrap)
-                                JsonHighlighting.applyTheme(view, dark, baseColor)
+                                Highlighting.applyTheme(view, dark, baseColor)
                                 view.post { refreshEditorState() }
                             },
                         )
@@ -969,10 +967,7 @@ class MainActivity : ComponentActivity() {
     private fun applyLanguage(id: Long) {
         val document = workspace.documents.firstOrNull { it.id == id } ?: return
         val editor = editors[id] ?: return
-        val json = document.name.endsWith(".json", true)
-        if (json != (editor.editorLanguage is TextMateLanguage)) {
-            editor.setEditorLanguage(if (json) TextMateLanguage.create("source.json", false) else EmptyLanguage())
-        }
+        (editor as? InsetCodeEditor)?.grammar = Highlighting.grammar(document)
         // A rename can make a tab a Markdown file, or stop it being one.
         (editor.getComponent(EditorTextActionWindow::class.java) as? MarkdownActionWindow)?.markdown = document.isMarkdown
     }

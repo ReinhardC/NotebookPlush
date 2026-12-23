@@ -55,8 +55,9 @@ class Palette(val base: BaseColor) {
     }
 
     /**
-     * The color of a JSON value, which says what kind of value it is and so stays as [picked],
-     * unless the keys have come to look like it: then it takes the blue the keys have left.
+     * The color of a JSON value, or of bold, italic and code in Markdown, which says what kind of text
+     * it is and so stays as [picked], unless the keys and headings have come to look like it: then it
+     * takes the blue they have left.
      */
     fun valueTone(picked: Color): Color {
         val (hue, chroma) = hueAndChroma(picked)
@@ -97,7 +98,7 @@ class Palette(val base: BaseColor) {
         const val FamilyReach = 30f
         /** Below this the keys are too grey to be taken for a colored value. */
         const val ColorfulSaturation = 15
-        val ValueScopes = listOf("string.", "constant.")
+        val ValueScopes = listOf("string.", "constant.", "markup.bold", "markup.italic", "markup.raw")
         val HexColor = Regex("#([0-9A-Fa-f]{6})")
         const val R = .213f
         const val G = .715f

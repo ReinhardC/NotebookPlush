@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.toArgb
 import com.notebookplush.model.BaseColor
+import com.notebookplush.model.Document
 import com.notebookplush.model.Palette
 import io.github.rosemoe.sora.langs.textmate.TextMateColorScheme
 import io.github.rosemoe.sora.langs.textmate.registry.FileProviderRegistry
@@ -16,8 +17,8 @@ import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 import org.eclipse.tm4e.core.registry.IThemeSource
 
-/** The grammar and themes live in assets and work entirely offline. */
-internal object JsonHighlighting {
+/** The colors of JSON and Markdown. The grammars and themes live in assets and work entirely offline. */
+internal object Highlighting {
     private var initialized = false
     private val files = mutableMapOf<Boolean, String>()
     private val themes = mutableMapOf<Pair<Boolean, BaseColor>, ThemeModel>()
@@ -33,6 +34,13 @@ internal object JsonHighlighting {
         ThemeRegistry.getInstance().setTheme(theme(false, BaseColor.Default))
         GrammarRegistry.getInstance().loadGrammars("textmate/languages.json")
         initialized = true
+    }
+
+    /** The scope of the grammar that colors [document], by the ending of its name; null for plain text. */
+    fun grammar(document: Document): String? = when {
+        document.isJson -> "source.json"
+        document.isMarkdown -> "text.html.markdown"
+        else -> null
     }
 
     /** Gives [editor] the light or the dark theme in [base]'s colors, unless it has it. */

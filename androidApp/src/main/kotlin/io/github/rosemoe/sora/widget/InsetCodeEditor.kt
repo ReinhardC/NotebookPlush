@@ -13,7 +13,9 @@ import com.notebookplush.model.DocumentEnd
 import com.notebookplush.model.SourcePane
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.graphics.TextRowParams
+import io.github.rosemoe.sora.lang.EmptyLanguage
 import io.github.rosemoe.sora.lang.styling.Spans
+import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.util.IntPair
 import io.github.rosemoe.sora.widget.component.Magnifier
 import io.github.rosemoe.sora.widget.layout.Layout
@@ -35,6 +37,14 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
     var obscuredBottom = 0
     /** The color of those bars, translucent as they are. */
     var barColor = 0
+
+    /** The scope of the grammar the text is colored by; null leaves it plain. */
+    var grammar: String? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            setEditorLanguage(if (value == null) EmptyLanguage() else TextMateLanguage.create(value, false))
+        }
 
     override fun getNonPrintablePaintingFlags(): Int = super.getNonPrintablePaintingFlags().let {
         if (drawingNativeRows) it and WhitespaceMarkers.inv() else it
