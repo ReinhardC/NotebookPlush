@@ -9,7 +9,7 @@ A cozy text editor for Android, at home with JSON and Markdown.
 **[Download the APK](https://github.com/ReinhardC/NotebookPlush/releases/latest/download/androidApp-release.apk)** (under 3 MB, Android 7 or newer) · [All releases](https://github.com/ReinhardC/NotebookPlush/releases) · [What's new](docs/whats-new.md) · [Backlog](docs/backlog.md)
 
 - **Tabs that remember.** Several files open at once, each with its own cursor and undo history. Unsaved text is kept when the app closes, and comes back with it.
-- **Markdown beside its source.** Split view with tables, pictures, and task boxes you can tick, and formatting buttons on the selection popup.
+- **Markdown beside its source.** Split view with tables, pictures, and task boxes you can tick, and formatting buttons on the selection popup. Pinch a picture, an SVG drawing, or a table to lift it out and zoom in.
 - **JSON in color.** Syntax highlighting, indent guides, and **Format JSON**, which sets a file out or takes you to the error in it.
 - **Made for fingers, a mouse, and a keyboard.** A magnifier for exact selecting, right click on tabs and buttons for what holding them does, and Ctrl+F, Ctrl+H, and Ctrl+G.
 - **Search and replace** as you type, with a small map of the whole file along the scrollbar.
@@ -30,11 +30,15 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 
 ### Editing
 
+<img src="docs/screenshots/part-magnifier.png" alt="The magnifier over the end of a selection, with a yellow dot where the cursor lands" width="410"/>
+
 - A monospace editor with line numbers, undo/redo, optional word wrap, and syntax highlighting for JSON and Markdown. Editing never reformats or validates your text; **Format JSON** in the ⋮ menu does when you ask for it, one item to a line, or goes to the error.
 - Light and dark themes follow the device setting.
 - Selecting is made for fingers. A magnifier shows the caret while you drag a handle. Put a second finger down and lift the first, and the drag carries on from the second, so you can reach a line's start or get your hand off the text. A second finger on the magnifier itself drags it out of the way, and **Aim point in the magnifier** in Settings marks the spot where the cursor lands with a yellow dot.
 
 ### Files and tabs
+
+<img src="docs/screenshots/part-tabs.png" alt="Four file tabs and the + for a new one; a dot marks the tab with unsaved changes" width="620"/>
 
 - Open files with the Android document picker, or with **Open with → NotebookPlush** from a file manager, for JSON, TXT, and Markdown files. Reopening a file selects its tab and keeps unsaved edits. Hold Open, or right-click it, for the last 10 files opened or saved, each with an eraser to forget it. Save writes back to the file; hold Save for Save as.
 - **Share** in the ⋮ menu hands a copy of the tab to another app as a file. The other way round, a text, link, or file shared to NotebookPlush opens in a new tab.
@@ -48,7 +52,8 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 - Renders GitHub-flavored Markdown: headings, emphasis, lists, task lists, tables, quotes, code blocks, links, and images. A new Markdown file starts with a reference page showing each of them, which a setting turns off.
 - Images load from the web, from the document itself (`data:` links, of any length), from files beside it, and from `content:` addresses, as PNG, JPEG, GIF, WebP, or SVG. For pictures on the device the Markdown view asks once for access to its files. A picture that cannot be loaded shows the text in its brackets.
 - Paste a picture from the clipboard into a Markdown tab and it is kept in the document itself, made smaller first if it is over 100 KB. Web images are fetched from their servers, which tells those servers the file was opened.
-- Tables always show all their columns, wrapped or drawn smaller to fit. Pinch an image or a table to lift it out and zoom it; it stays where you leave it until you close it with the **×**, a tap, or Back.
+- **Pinch to zoom:** pinch an image, an SVG drawing, or a table to lift it out of the page and zoom it. SVG drawings stay sharp however far you go. It stays where you leave it until you close it with the **×**, a tap, or Back.
+- Tables always show all their columns, wrapped or drawn smaller to fit.
 - The Markdown view scrolls to the place you are editing when that is out of view. In split view, one finger on each pane scrolls both together.
 - Tap the box of a task in the Markdown view to tick or clear it; the file's text changes with it.
 - In a Markdown tab the selection popup adds formatting above cut, copy, and paste: bold, italic, underline, strikethrough, code, link, headings, lists, tasks, and quote. Each is a toggle and one undo step.
@@ -56,12 +61,16 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 
 ### Search and replace
 
+<img src="docs/screenshots/part-search.png" alt="The search field above the replace field, each with its arrows" width="540"/>
+
 - Tap the magnifier or press **Ctrl+F** to search as you type. The field shows the match's position and the total, such as `3/12`; step with the arrows to its right, **Enter**, or **F3**. **Aa** matches case and **ab** whole words.
 - Drag the scrollbar for a small map of the whole text beside it: a box marks the part in view, and the search's matches are lit up.
 - Hold the magnifier or press **Ctrl+H** to replace: the replace field appears with arrows that replace the selected match and step on. Hold the replace-next arrow to replace all, after a confirmation, as one undoable edit.
 - Both fields keep a history of what was used, and their text survives closing search and restarting the app.
 
 ### Toolbar
+
+<img src="docs/screenshots/part-menu.png" alt="The overflow menu: Share, then the tools that are not in the toolbar" width="220"/>
 
 - **⋮** at the right end of the bottom toolbar lists every button that is not in the bar, below Share and Format JSON, which are only there. **Toolbar buttons** in Settings chooses which are: open, save, undo, redo, search, Markdown view (for Markdown tabs), word wrap, indent guides, show whitespace, go to line, text encoding, and settings. In a narrow window, those that do not fit move to the menu as well.
 - **Go to line**, or **Ctrl+G**, jumps to a line by its number.
