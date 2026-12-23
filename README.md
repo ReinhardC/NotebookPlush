@@ -176,3 +176,4 @@ Copies of those licenses are in `third-party/` and in the APK's assets.
 
 <img src="docs/screenshots/json-magnifier.png" alt="A JSON file in color, with indent guides and whitespace shown. The magnifier stands over the end of a selection being dragged, a yellow dot marking where the cursor lands" width="49%"/>
 <img src="docs/screenshots/search-light.png" alt="Light mode: a JSON file with the search and replace fields open above each other, and the matches highlighted in the text" width="49%"/>
+<img src="docs/screenshots/settings.png" alt="The Settings tab: the color of the interface, which buttons the toolbar shows, full screen, and how solid the bars are" width="49%"/>
