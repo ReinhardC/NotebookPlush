@@ -4,6 +4,8 @@
 
 A cozy text editor for Android tablets, phones, and Samsung DeX, at home with JSON and Markdown.
 
+**Vibecoded:** AI writes the code, a person decides what the app should do and tries it out.
+
 **[Download the APK](https://github.com/ReinhardC/NotebookPlush/releases/latest/download/androidApp-release.apk)** (under 3 MB, Android 7 or newer) · [All releases](https://github.com/ReinhardC/NotebookPlush/releases) · [What's new](docs/whats-new.md) · [Backlog](docs/backlog.md)
 
 - **Tabs that remember.** Several files open at once, each with its own cursor and undo history. Unsaved text is kept when the app closes, and comes back with it.
@@ -83,7 +85,7 @@ GitHub CI builds, signs, and publishes a release after checks pass on each push 
 
 ## Built with
 
-Kotlin and Compose Multiplatform, and these libraries. The app is vibecoded: AI writes the code, a person decides what it should do and tries it out.
+Kotlin and Compose Multiplatform, and these libraries:
 
 - [Sora Editor](https://github.com/Rosemoe/sora-editor/tree/0.24.6) 0.24.6 (LGPL 2.1 or later; upstream marks this release as prerelease), hosted in Compose with `AndroidView`.
 - Highlighting by Sora's TextMate engine, with the [VS Code JSON grammar](https://github.com/microsoft/vscode/blob/main/extensions/json/syntaxes/JSON.tmLanguage.json) and a small Markdown grammar of the app's own, bundled with custom light and dark themes for offline use.
