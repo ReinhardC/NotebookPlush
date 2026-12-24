@@ -12,6 +12,14 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 - Anywhere on an item's line will do, in the indent or behind the comma too. On a line with only a closing bracket, it is the path of what the bracket closes. At the outermost brackets there is no path, and the item is grey.
 - The JSON need not be right: a mistake after the cursor does not matter, and one before it, or a comment, is passed over as well as can be.
 
+### Search by regular expression
+
+- **.\*** in the search field, beside **Aa** and **ab**, takes the query for a regular expression: `\d+` finds numbers, `^\s+` indents, `colou?r` both spellings. Case and whole words still apply, and the choice is remembered. A narrow window has no room for the switch and shows it only while it is on; turn the device to landscape, or widen the window, to switch it on.
+- **In the replacement**, `$1` to `$9` stand for what the brackets of the pattern found, `$0` for the whole match, `\n` for a line break, and `\t` for a tab. `$$` is a dollar sign, `\\` a backslash.
+- A match stays within its line, so `[^,]*` does not run on through the file. A pattern with `\n` or `[\s\S]` in it goes across lines. Every kind of line break is a `\n`, and new ones are of the kind the file has.
+- While a pattern is not an expression, or not yet, the field shows a red **?**. **Enter** or an arrow says what is wrong with it. **…** means that it is still searching, which some patterns can make very long.
+- **Ctrl+F** with a selection finds just that text, whatever signs are in it.
+
 ### Tables for CSV and TSV
 
 - A tab whose name ends in `.csv` or `.tsv` has the **view** button that Markdown tabs have, with the same choices: source only, split, and view only. It shows the file as a table. The choice is one for all tabs, so a CSV file opens in split view if that is how you left Markdown.

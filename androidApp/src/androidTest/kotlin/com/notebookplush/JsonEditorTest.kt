@@ -319,6 +319,49 @@ class JsonEditorTest {
     }
 
     @Test
+    fun regularExpressionsFindAndReplaceAsOneUndoStep() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(sample)
+        fun awaitMatches(count: Int) {
+            val deadline = System.currentTimeMillis() + 8000
+            var found = -2
+            while (found != count && System.currentTimeMillis() < deadline) {
+                Thread.sleep(50)
+                scenario!!.onActivity { activity ->
+                    findEditor(activity.window.decorView)!!.searcher.let { found = if (it.hasQuery()) it.matchedPositionCount else -1 }
+                }
+            }
+            assertEquals(count, found)
+        }
+        scenario!!.onActivity { activity ->
+            activity.setSearchOptions(caseSensitive = false, wholeWords = false, regularExpression = true)
+            activity.openReplace()
+            activity.setSearchQuery("\"(\\w+)\": ")
+        }
+        awaitMatches(4)
+        // An expression that is not finished finds nothing, and does no harm.
+        scenario!!.onActivity { it.setSearchQuery("(") }
+        awaitMatches(-1)
+        // Nor does one that matches nothing, at every letter.
+        scenario!!.onActivity { it.setSearchQuery("z*") }
+        awaitMatches(0)
+        scenario!!.onActivity { it.setSearchQuery("\"(\\w+)\": ") }
+        awaitMatches(4)
+        scenario!!.onActivity { activity ->
+            activity.changeReplaceText("$1=")
+            activity.replaceAll()
+        }
+        awaitEditor(sample.replace(Regex("\"(\\w+)\": "), "$1="))
+        awaitMatches(0)
+        scenario!!.onActivity { activity ->
+            val editor = findEditor(activity.window.decorView)!!
+            editor.undo()
+            assertEquals(sample, editor.text.toString())
+        }
+        awaitMatches(4)
+    }
+
+    @Test
     fun theShortcutCopiesTheCaretsPathInJson() {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         awaitEditor(sample)

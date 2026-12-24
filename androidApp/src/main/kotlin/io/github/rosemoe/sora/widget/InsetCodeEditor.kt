@@ -295,6 +295,9 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
         return first until end
     }
 
+    /** For searching by regular expression, in place of the [searcher]'s own way to. */
+    val regexSearcher = RegexSearcher(this)
+
     /**
      * Selects the first match from the selection's start on, or from the top of the part in view when the
      * selection is outside it: a search begins where the reader is, not at a caret left somewhere else.

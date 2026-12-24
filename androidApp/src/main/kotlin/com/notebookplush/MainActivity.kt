@@ -91,6 +91,7 @@ import io.github.rosemoe.sora.widget.subscribeAlways
 import kotlin.math.roundToInt
 import java.io.File
 import java.nio.charset.CharacterCodingException
+import java.util.regex.PatternSyntaxException
 
 class MainActivity : ComponentActivity() {
     private val handler = Handler(Looper.getMainLooper())
@@ -153,6 +154,10 @@ class MainActivity : ComponentActivity() {
     private var pendingReplaceStep: Pair<CodeEditor, Boolean>? = null
     private var matchCase by mutableStateOf(false)
     private var wholeWord by mutableStateOf(false)
+    private var byRegex by mutableStateOf(false)
+    /** The query as a regular expression, or else what is wrong with it as one. Both are null for a plain search. */
+    private var regex: RegexSearch? = null
+    private var regexProblem: String? = null
     /** Newest first, for each field's history popup. */
     private var findHistory by mutableStateOf(emptyList<String>())
     private var replaceHistory by mutableStateOf(emptyList<String>())
@@ -224,6 +229,8 @@ class MainActivity : ComponentActivity() {
             imagesDeclined = prefs.getBoolean("imagesDeclined", false)
             matchCase = prefs.getBoolean("matchCase", false)
             wholeWord = prefs.getBoolean("wholeWord", false)
+            byRegex = prefs.getBoolean("searchRegex", false)
+            readRegex()
             findHistory = SearchHistory.decode(prefs.getString("findHistory", null))
             recentFiles = RecentFilesCodec.decode(prefs.getString("recentFiles", null))
             replaceHistory = SearchHistory.decode(prefs.getString("replaceHistory", null))
@@ -299,8 +306,9 @@ class MainActivity : ComponentActivity() {
                 onReplaceNext = { replaceMatch(forward = true, focusEditor = it) },
                 onReplacePrevious = { replaceMatch(forward = false, focusEditor = it) },
                 matchCount = matchCount, onReplaceAll = { replaceAll() },
-                matchCase = matchCase, onMatchCaseChanged = { setSearchOptions(it, wholeWord) },
-                wholeWord = wholeWord, onWholeWordChanged = { setSearchOptions(matchCase, it) },
+                matchCase = matchCase, onMatchCaseChanged = { setSearchOptions(it, wholeWord, byRegex) },
+                wholeWord = wholeWord, onWholeWordChanged = { setSearchOptions(matchCase, it, byRegex) },
+                byRegex = byRegex, onByRegexChanged = { setSearchOptions(matchCase, wholeWord, it) },
                 findHistory = findHistory, replaceHistory = replaceHistory,
                 onDeleteFindHistory = { value -> findHistory = SearchHistory.remove(findHistory, value); saveHistories() },
                 onDeleteReplaceHistory = { value -> replaceHistory = SearchHistory.remove(replaceHistory, value); saveHistories() },
@@ -451,13 +459,14 @@ class MainActivity : ComponentActivity() {
         else if (searchQuery == null) setSearchQuery("")
     }
 
-    /** The active editor's selection if it is worth searching for: one line, not blank, short. */
+    /** The query for the active editor's selection if it is worth searching for: one line, not blank, short. */
     private fun searchableSelection(): String? {
         val editor = activeEditor() ?: return null
         val cursor = editor.cursor
         if (!cursor.isSelected || cursor.leftLine != cursor.rightLine) return null
         if (cursor.right - cursor.left > MAX_SEED_LENGTH) return null
         return editor.text.subSequence(cursor.left, cursor.right).toString().takeIf { it.isNotBlank() }
+            ?.let { if (byRegex) RegexSearch.patternFor(it) else it }
     }
 
     /** The bottom toolbar, plus the find row above it while replacing. */
@@ -717,14 +726,20 @@ class MainActivity : ComponentActivity() {
         lineCount = editor?.text?.lineCount ?: 1
         val searcher = editor?.searcher
         matchCount = if (searcher == null || !searcher.hasQuery()) 0 else searcher.matchedPositionCount
-        searchStatus = if (searcher == null || !searcher.hasQuery()) "" else {
-            val count = searcher.matchedPositionCount
-            val index = searcher.currentMatchedPositionIndex
-            when {
-                // The field also turns the query red, so a bare count says it in little space.
-                count == 0 -> "0"
-                index >= 0 -> "${index + 1}/$count"
-                else -> "$count"
+        searchStatus = when {
+            // Enter and the arrows say more.
+            regexTrouble(editor) != null -> "?"
+            searcher == null || !searcher.hasQuery() -> ""
+            (editor as? InsetCodeEditor)?.regexSearcher?.running == true -> StillSearching
+            else -> {
+                val count = searcher.matchedPositionCount
+                val index = searcher.currentMatchedPositionIndex
+                when {
+                    // The field also turns the query red, so a bare count says it in little space.
+                    count == 0 -> "0"
+                    index >= 0 -> "${index + 1}/$count"
+                    else -> "$count"
+                }
             }
         }
     }
@@ -745,6 +760,7 @@ class MainActivity : ComponentActivity() {
             query = searchDraft.ifEmpty { searchableSelection().orEmpty() }
         }
         searchQuery = query
+        readRegex()
         jumpToMatch = !query.isNullOrEmpty()
         stayInPlace = opening
         editors.values.forEach { applySearch(it) }
@@ -752,16 +768,19 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Closing the replace row (null) keeps its text for next time, as closing search does. */
-    private fun changeReplaceText(value: String?) {
+    internal fun changeReplaceText(value: String?) {
         if (value == null) replaceText?.let { replaceDraft = it; recordReplace() }
         replaceText = value
     }
 
-    internal fun setSearchOptions(caseSensitive: Boolean, wholeWords: Boolean) {
+    internal fun setSearchOptions(caseSensitive: Boolean, wholeWords: Boolean, regularExpression: Boolean) {
         matchCase = caseSensitive
         wholeWord = wholeWords
+        byRegex = regularExpression
         getSharedPreferences("notebook", MODE_PRIVATE).edit()
-            .putBoolean("matchCase", caseSensitive).putBoolean("wholeWord", wholeWords).apply()
+            .putBoolean("matchCase", caseSensitive).putBoolean("wholeWord", wholeWords)
+            .putBoolean("searchRegex", regularExpression).apply()
+        readRegex()
         // The selected match may no longer be one; settle on the nearest under the new rules.
         jumpToMatch = !searchQuery.isNullOrEmpty()
         stayInPlace = false
@@ -769,9 +788,33 @@ class MainActivity : ComponentActivity() {
         refreshEditorState()
     }
 
+    /** Takes the query for a regular expression, if it is to be one. */
+    private fun readRegex() {
+        regex = null
+        regexProblem = null
+        val query = searchQuery
+        if (!byRegex || query.isNullOrEmpty()) return
+        try {
+            regex = RegexSearch(query, matchCase, wholeWord)
+        } catch (e: PatternSyntaxException) {
+            regexProblem = "Not a regular expression: ${e.description.orEmpty().replaceFirstChar { it.lowercase() }}"
+        }
+    }
+
+    /** Why the regular expression cannot be searched for in [editor], or null when it can. */
+    private fun regexTrouble(editor: CodeEditor?): String? = regexProblem
+        ?: if ((editor as? InsetCodeEditor)?.regexSearcher?.failed == true) "This file is too much for the regular expression" else null
+
     private fun applySearch(editor: CodeEditor) {
         val query = searchQuery
-        if (query.isNullOrEmpty()) {
+        val regex = regex
+        val regexSearcher = (editor as? InsetCodeEditor)?.regexSearcher
+        if (regex != null) {
+            regexSearcher?.start(regex)
+            return
+        }
+        regexSearcher?.leave()
+        if (query.isNullOrEmpty() || regexProblem != null) {
             if (editor.searcher.hasQuery()) editor.searcher.stopSearch()
         } else {
             val type = if (wholeWord) EditorSearcher.SearchOptions.TYPE_WHOLE_WORD else EditorSearcher.SearchOptions.TYPE_NORMAL
@@ -831,6 +874,7 @@ class MainActivity : ComponentActivity() {
     internal fun findMatch(forward: Boolean, focusEditor: Boolean = false) {
         val editor = activeEditor() ?: return
         val searcher = editor.searcher
+        regexTrouble(editor)?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show(); return }
         if (!searcher.hasQuery()) return
         jumpToMatch = false
         recordFind()
@@ -854,6 +898,7 @@ class MainActivity : ComponentActivity() {
         val editor = activeEditor() ?: return
         val searcher = editor.searcher
         val replacement = replaceText ?: return
+        regexTrouble(editor)?.let { Toast.makeText(this, it, Toast.LENGTH_LONG).show(); return }
         // Results are stale until the search after the last replacement finishes.
         if (!searcher.hasQuery() || pendingReplaceStep != null) return
         jumpToMatch = false
@@ -863,7 +908,9 @@ class MainActivity : ComponentActivity() {
             if (searcher.isMatchedPositionSelected) {
                 val start = editor.cursor.left()
                 pendingReplaceStep = editor to forward
-                searcher.replaceCurrentMatch(replacement)
+                if (regex == null) searcher.replaceCurrentMatch(replacement)
+                // Without an edit there is no new search to wait for.
+                else if ((editor as? InsetCodeEditor)?.regexSearcher?.replaceSelected(replacement) != true) pendingReplaceStep = null
                 // Search back from the replacement's start, so it can't match itself.
                 if (!forward) editor.setSelection(start.line, start.column)
             } else (editor as? InsetCodeEditor)?.stepToMatch(forward)
@@ -887,7 +934,11 @@ class MainActivity : ComponentActivity() {
         jumpToMatch = false
         recordFind()
         recordReplace()
-        editor.searcher.replaceAll(replacement) { refreshEditorState() }
+        if (regex == null) editor.searcher.replaceAll(replacement) { refreshEditorState() }
+        else (editor as? InsetCodeEditor)?.regexSearcher?.replaceAll(replacement) { replaced ->
+            if (!replaced) Toast.makeText(this, "Nothing was replaced. Try again.", Toast.LENGTH_LONG).show()
+            refreshEditorState()
+        }
     }
 
     /**

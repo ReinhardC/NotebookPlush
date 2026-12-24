@@ -164,6 +164,10 @@ private val SearchArrowsWidth = ToolWidth * 2 + 4.dp
 private val SearchGap = 16.dp
 /** Buttons right of the search field make way for it below this width. */
 private val SearchFieldRoom = 140.dp
+/** A narrower search field has no room for the switch for regular expressions, and only shows it while it is on. */
+private val RegexToggleRoom = 180.dp
+/** The search status while there is no result yet. */
+const val StillSearching = "\u2026"
 /** The bar's texts show only where they have this much: the save status, and with it the caret's position. */
 private val StatusRoom = 72.dp
 private val PositionRoom = 196.dp
@@ -273,6 +277,9 @@ fun App(
     onMatchCaseChanged: (Boolean) -> Unit,
     wholeWord: Boolean,
     onWholeWordChanged: (Boolean) -> Unit,
+    /** Whether the query is a regular expression. */
+    byRegex: Boolean,
+    onByRegexChanged: (Boolean) -> Unit,
     /** Newest first; each field's popup lists the entries containing what is typed. */
     findHistory: List<String>,
     replaceHistory: List<String>,
@@ -458,7 +465,7 @@ fun App(
                     val showPosition = textRoom >= PositionRoom && !editorHidden && !searching
                     // Field + prev + next; the field fills what is left beside the buttons after it.
                     val afterField = ToolWidth * (trailing.size + 1)
-                    val searchFieldWidth = (barWidth - SearchArrowsWidth - SearchGap - afterField).coerceIn(96.dp, 240.dp)
+                    val searchFieldWidth = (barWidth - SearchArrowsWidth - SearchGap - afterField).coerceIn(96.dp, 264.dp)
                     val searchGroupWidth = searchFieldWidth + SearchArrowsWidth
                     // Open search may cover buttons to its left, the leftmost first; the menu has those as well.
                     val uncovered = if (!searching) leading.size
@@ -478,10 +485,11 @@ fun App(
                             { pendingFocus = null }, searchQuery.orEmpty(), searchStatus, { onSearchChanged(it) },
                             { onSearchNext(false) }, { onSearchPrevious(false) }, onClose = closeSearch,
                             ImeAction.Search, findHistory, onDeleteFindHistory, Modifier.width(searchFieldWidth),
-                            // A status means a query is set; a zero count with one means nothing matched.
-                            noMatches = searchStatus.isNotEmpty() && matchCount == 0) {
+                            // A status means a query is set; a zero count with one means nothing matched, once there is a result.
+                            noMatches = searchStatus.isNotEmpty() && searchStatus != StillSearching && matchCount == 0) {
                             SearchToggle("Aa", "Match case", matchCase, onMatchCaseChanged)
                             SearchToggle("ab", "Whole word", wholeWord, onWholeWordChanged, bracketed = true)
+                            if (byRegex || searchFieldWidth >= RegexToggleRoom) SearchToggle(".*", "Regular expression", byRegex, onByRegexChanged)
                         }
                         // The stepping buttons follow the field, on the side of the hand that holds the tools.
                         Spacer(Modifier.width(4.dp))
@@ -639,7 +647,8 @@ fun App(
                 title = { Text("Replace all?") },
                 text = {
                     val matches = if (matchCount == 1) "the 1 match" else "all $matchCount matches"
-                    val how = listOfNotNull(if (matchCase) null else "any case", if (wholeWord) "whole words" else null)
+                    val how = listOfNotNull(if (matchCase) null else "any case", if (wholeWord) "whole words" else null,
+                        if (byRegex) "regular expression" else null)
                         .joinToString(", ").let { if (it.isEmpty()) "" else " ($it)" }
                     Text(if (replacement.isEmpty()) "Delete $matches of \u201c$query\u201d$how? Undo restores them in one step."
                         else "Replace $matches of \u201c$query\u201d$how with \u201c$replacement\u201d? Undo restores them in one step.")

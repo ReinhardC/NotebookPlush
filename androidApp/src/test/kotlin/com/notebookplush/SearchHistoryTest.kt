@@ -22,6 +22,13 @@ class SearchHistoryTest {
         assertEquals("v${SearchHistory.Limit - 1}", history.last())
     }
 
+    @Test fun regularExpressionsInAnotherCaseAreOthers() {
+        val history = SearchHistory.record(listOf("\\d+", "id"), "\\D+")
+        assertEquals(listOf("\\D+", "\\d+", "id"), history)
+        assertEquals(listOf("\\d+", "id"), SearchHistory.remove(history, "\\D+"))
+        assertEquals(history, SearchHistory.decode(SearchHistory.encode(history)))
+    }
+
     @Test fun removalIgnoresCase() {
         assertEquals(listOf("b"), SearchHistory.remove(listOf("A", "b"), "a"))
     }
