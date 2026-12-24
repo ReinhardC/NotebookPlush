@@ -219,6 +219,9 @@ fun App(
     onGoToLine: (Int) -> Unit,
     /** Sets out the active file's JSON, one item to a line. */
     onFormatJson: () -> Unit,
+    /** Where the caret is in the active file's JSON, or null where there is no path to tell. */
+    jsonPath: () -> String?,
+    onCopyJsonPath: () -> Unit,
     /** Bumped by Ctrl+G: leave Settings and ask for the line. */
     goToLineRequest: Int,
     /** Changes what a tab is saved in from now on, its text staying as it is. */
@@ -536,9 +539,10 @@ fun App(
                             }, active = showingSettings)
                         }
                     }
-                    // What is only ever in the menu. Share comes last, so that it keeps its place when Format JSON comes and goes.
+                    // What is only ever in the menu. Share comes last, so that it keeps its place when those for JSON come and go.
                     val menuOnly = listOfNotNull(
                         if (workspace.active.isJson) ToolAction(EditorIcons.FormatJson, "Format JSON", onFormatJson, !editorHidden) else null,
+                        if (workspace.active.isJson) ToolAction(EditorIcons.CopyPath, "Copy path", onCopyJsonPath, !editorHidden, noteInMenu = jsonPath) else null,
                         ToolAction(EditorIcons.Share, "Share", onShare, !showingSettings))
                     Column(Modifier.fillMaxWidth()) {
                         // Replace lifts find into a tab that rises out of the toolbar over the replace group,
@@ -1142,6 +1146,8 @@ private class ToolAction(val icon: ImageVector, val label: String, val onClick: 
     val onLongClick: (() -> Unit)? = null, val onLongClickLabel: String? = null,
     /** What it is set to, which the menu has room to say. */
     val note: String? = null,
+    /** Works out the [note] when the menu opens, for one that takes a while. Without one there is nothing to do. */
+    val noteInMenu: (() -> String?)? = null,
     /** What a screen reader says for it in the bar, when its icon shows more than [label] tells. */
     val description: String = label)
 
@@ -1202,22 +1208,26 @@ private fun toolbarMenuGap(): Int =
 @Composable
 private fun ToolMenuItem(action: ToolAction, onDone: () -> Unit) {
     val colors = MaterialTheme.colors
+    val note = action.note ?: if (action.enabled) remember { action.noteInMenu?.invoke() } else null
+    val enabled = action.enabled && (action.noteInMenu == null || note != null)
     val tint = when {
-        !action.enabled || action.dimmed -> colors.onSurface.copy(alpha = .38f)
+        !enabled || action.dimmed -> colors.onSurface.copy(alpha = .38f)
         action.active -> colors.primary
         else -> colors.onSurface
     }
     Row(Modifier.fillMaxWidth().height(ToolMenuRowHeight).semantics { selected = action.active }
         .then(action.onLongClick?.let { held -> Modifier.onRightClick { onDone(); held() } } ?: Modifier)
-        .combinedClickable(enabled = action.enabled, role = Role.Button, onClick = { onDone(); action.onClick() },
+        .combinedClickable(enabled = enabled, role = Role.Button, onClick = { onDone(); action.onClick() },
             onLongClick = action.onLongClick?.let { held -> { onDone(); held() } }, onLongClickLabel = action.onLongClickLabel)
         .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(action.icon, null, Modifier.size(18.dp), tint = tint)
         Spacer(Modifier.width(12.dp))
         Text(action.label, color = tint, fontSize = 14.sp)
-        if (action.note != null) {
+        if (note != null) {
             Spacer(Modifier.widthIn(min = 24.dp).weight(1f))
-            Text(action.note, color = colors.onSurface.copy(alpha = .6f), fontSize = 12.sp)
+            // Of a long path the end tells the most.
+            Text(note, Modifier.widthIn(max = 200.dp), color = colors.onSurface.copy(alpha = .6f), fontSize = 12.sp,
+                maxLines = 1, overflow = TextOverflow.StartEllipsis)
         }
     }
 }

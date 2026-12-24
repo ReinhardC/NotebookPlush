@@ -3,6 +3,7 @@ package com.notebookplush
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
@@ -51,6 +52,7 @@ import com.notebookplush.model.Workspace
 import com.notebookplush.model.decodeToolbarButtons
 import com.notebookplush.model.forgetRecent
 import com.notebookplush.model.formatJson
+import com.notebookplush.model.jsonPath
 import com.notebookplush.model.recordRecent
 import com.notebookplush.model.encodeToolbarButtons
 import com.notebookplush.model.usableOpacity
@@ -263,6 +265,7 @@ class MainActivity : ComponentActivity() {
                 toolbarButtons = toolbarButtons, onToolbarButtonsChanged = { changeToolbarButtons(it) },
                 lineCount = lineCount, onGoToLine = { goToLine(it) }, goToLineRequest = goToLineRequest,
                 onFormatJson = { formatActiveJson() },
+                jsonPath = { activeJsonPath() }, onCopyJsonPath = { copyJsonPath() },
                 onEncodingChanged = { id, encoding -> setEncoding(id, encoding) },
                 onReloadAs = { id, encoding -> reloadDocument(id, encoding) },
                 showLogo = showLogo, onShowLogoChanged = { setShowLogo(it) },
@@ -383,7 +386,7 @@ class MainActivity : ComponentActivity() {
     /**
      * Hardware keyboard shortcuts (DeX), handled before the focused view so they work from
      * both the editor and the search field: Ctrl+S save, Ctrl+Shift+S save as, Ctrl+F search, Ctrl+H replace,
-     * F3 / Shift+F3 next / previous match, Ctrl+G go to line.
+     * F3 / Shift+F3 next / previous match, Ctrl+G go to line, and in a JSON tab Ctrl+Shift+C copy path.
      */
     // androidx.core's ComponentActivity marks its override of the public Activity method @RestrictTo,
     // which lint reports for every subclass override; overriding it here is intended.
@@ -408,6 +411,10 @@ class MainActivity : ComponentActivity() {
             }
             ctrl && !event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_G -> {
                 if (event.repeatCount == 0) { showSource(); goToLineRequest++ }
+            }
+            // Elsewhere the editor takes it for Ctrl+C.
+            ctrl && event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_C && workspace.active.isJson -> {
+                if (event.repeatCount == 0) copyJsonPath()
             }
             plain && event.keyCode == KeyEvent.KEYCODE_F3 -> {
                 showSource()
@@ -653,6 +660,21 @@ class MainActivity : ComponentActivity() {
             }
         }
         refreshEditorState()
+    }
+
+    /** Where the caret is in the active tab's JSON, or null where there is no path to tell. */
+    private fun activeJsonPath(): String? = activeEditor()?.let { jsonPath(it.text.toString(), it.cursor.left) }
+
+    /** Puts the caret's place in the JSON on the clipboard. */
+    internal fun copyJsonPath() {
+        val path = activeJsonPath()
+        if (path == null) {
+            Toast.makeText(this, "No path at the cursor", Toast.LENGTH_SHORT).show()
+            return
+        }
+        getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("JSON path", path))
+        // From Android 13 on, the system itself shows what was copied.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(this, "Copied $path", Toast.LENGTH_SHORT).show()
     }
 
     internal fun setWordWrap(enabled: Boolean) {

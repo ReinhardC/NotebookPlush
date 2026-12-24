@@ -151,6 +151,11 @@ internal object EditorIcons {
         curveTo(5f, 17f, 4f, 21f, 8f, 21f)
         moveTo(11f, 6f); lineTo(21f, 6f); moveTo(14f, 12f); lineTo(21f, 12f); moveTo(11f, 18f); lineTo(21f, 18f)
     }
+    /** Two sheets, one over the other, the usual sign for copying. */
+    val CopyPath = icon("Copy path") {
+        moveTo(9f, 8f); lineTo(20f, 8f); lineTo(20f, 21f); lineTo(9f, 21f); close()
+        moveTo(5.5f, 16f); lineTo(4f, 16f); lineTo(4f, 3f); lineTo(15f, 3f); lineTo(15f, 4.5f)
+    }
     /** One dot joined to two others, Android's sign for sharing. */
     val Share = icon("Share") {
         for ((x, y) in listOf(18f to 5f, 6f to 12f, 18f to 19f)) {

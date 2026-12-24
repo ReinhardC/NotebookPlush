@@ -1,5 +1,6 @@
 package com.notebookplush
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -7,6 +8,7 @@ import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.os.Build
+import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsetsController
@@ -313,6 +315,20 @@ class JsonEditorTest {
             activity.formatActiveJson()
             assertEquals(sample.replaceFirst("{", "{,"), editor.text.toString())
             assertEquals(1, editor.cursor.leftColumn)
+        }
+    }
+
+    @Test
+    fun theShortcutCopiesTheCaretsPathInJson() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(sample)
+        scenario!!.onActivity { activity ->
+            val editor = findEditor(activity.window.decorView)!!
+            editor.setSelection(0, sample.indexOf("7"))
+            assertTrue(activity.dispatchKeyEvent(KeyEvent(0, 0, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_C, 0,
+                KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON or KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON)))
+            val clipboard = activity.getSystemService(ClipboardManager::class.java)
+            assertEquals("count", clipboard.primaryClip!!.getItemAt(0).text.toString())
         }
     }
 

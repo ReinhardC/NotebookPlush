@@ -4,6 +4,14 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ## December 2026
 
+### Copy path for JSON
+
+- **Copy path** in the **⋮** menu of a `.json` tab tells where the cursor is, as a path such as `users[3].address.city`, and copies it. The path stands at the right of the item, in gray. A long one is shortened there at its front; the copy is always the whole path.
+- **Ctrl+Shift+C** copies it without the menu. Ctrl+C copies text, as ever.
+- Places in a list count from 0. A name that cannot follow a dot, such as one with a space or a dot in it, is written as `["first name"]`.
+- Anywhere on an item's line will do, in the indent or behind the comma too. On a line with only a closing bracket, it is the path of what the bracket closes. At the outermost brackets there is no path, and the item is grey.
+- The JSON need not be right: a mistake after the cursor does not matter, and one before it, or a comment, is passed over as well as can be.
+
 ### Tables for CSV and TSV
 
 - A tab whose name ends in `.csv` or `.tsv` has the **view** button that Markdown tabs have, with the same choices: source only, split, and view only. It shows the file as a table. The choice is one for all tabs, so a CSV file opens in split view if that is how you left Markdown.
@@ -74,7 +82,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ### Toolbar buttons of your choice
 
-- **⋮ menu:** the three dots at the right end of the bottom toolbar open a menu with every button that is not in the bar, and above them, over a line, **Share** and **Format JSON**, which are only there. A button works the same in either place, held down too: hold **Save** for Save as, or **Search** to replace.
+- **⋮ menu:** the three dots at the right end of the bottom toolbar open a menu with every button that is not in the bar, and above them, over a line, **Share** and, for JSON, **Format JSON** and **Copy path**, which are only there. A button works the same in either place, held down too: hold **Save** for Save as, or **Search** to replace.
 - **Toolbar buttons** (Settings, under Interface) shows the symbols of all the buttons, in one line if the window is wide enough: open, save, undo, redo, search, Markdown view, word wrap, indent guides, show whitespace, go to line, text encoding, and settings. Tap one to show it in the bar or to grey it out, which puts it in the menu. Open, save, undo, search, and Markdown view start in the bar, the others greyed.
 - **Markdown view** is now right of Search in the bar. Only Markdown tabs, and now CSV and TSV tabs, have it, in the bar or in the menu; while Settings is open the bar shows it greyed for any tab, so you can see where it goes.
 - This takes the place of **Show redo button**; if that was on, Redo stays in the bar. While Redo is not in the bar, holding Undo still redoes.

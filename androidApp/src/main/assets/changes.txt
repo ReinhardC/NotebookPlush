@@ -1,3 +1,7 @@
+2026-12-24
+- JSON: Copy path in the ⋮ menu copies where the cursor is, such as users[3].address.city
+- JSON: Ctrl+Shift+C copies that path without the menu
+
 2026-12-23
 - JSON: Format JSON in the ⋮ menu puts each item on its own line, or takes you to the error
 - Share in the ⋮ menu sends the open file to another app, with changes you have not saved yet

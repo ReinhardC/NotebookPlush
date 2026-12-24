@@ -8,7 +8,7 @@ A cozy vibecoded text editor for Android, at home with JSON and Markdown.
 
 - **Tabs that remember.** Several files open at once, each with its own cursor and undo history. Unsaved text is kept when the app closes, and comes back with it.
 - **Markdown beside its source.** Split view with tables, pictures, and task boxes you can tick, and formatting buttons on the selection popup. Pinch a picture, an SVG drawing, or a table to lift it out and zoom in.
-- **JSON in color.** Syntax highlighting, indent guides, and **Format JSON**, which sets a file out or takes you to the error in it.
+- **JSON in color.** Syntax highlighting, indent guides, **Format JSON**, which sets a file out or takes you to the error in it, and **Copy path**, for where you are in it.
 - **Made for fingers, a mouse, and a keyboard.** A magnifier for exact selecting, right click on tabs and buttons for what holding them does, and Ctrl+F, Ctrl+H, and Ctrl+G.
 - **Search and replace** as you type, with a small map of the whole file along the scrollbar.
 - **No ads, no account, no tracking.** It goes online to look for updates, which you can turn off, and to load web pictures in the Markdown view.
@@ -30,7 +30,7 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 
 <img src="docs/screenshots/part-magnifier.png" alt="The magnifier over the end of a selection, with a yellow dot where the cursor lands" width="410"/>
 
-- A monospace editor with line numbers, undo/redo, optional word wrap, and syntax highlighting for JSON, Markdown, YAML, XML, and HTML. Editing never reformats or validates your text; **Format JSON** in the ⋮ menu does when you ask for it, one item to a line, or goes to the error.
+- A monospace editor with line numbers, undo/redo, optional word wrap, and syntax highlighting for JSON, Markdown, YAML, XML, and HTML. Editing never reformats or validates your text; **Format JSON** in the ⋮ menu does when you ask for it, one item to a line, or goes to the error. **Copy path** below it, or **Ctrl+Shift+C**, copies where the cursor is in a JSON file, such as `users[3].address.city`.
 - Light and dark themes follow the device setting.
 - Selecting is made for fingers. A magnifier shows the caret while you drag a handle. Put a second finger down and lift the first, and the drag carries on from the second, so you can reach a line's start or get your hand off the text. A second finger on the magnifier itself drags it out of the way, and **Aim point in the magnifier** in Settings marks the spot where the cursor lands with a yellow dot.
 
@@ -85,7 +85,7 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 
 <img src="docs/screenshots/part-menu.png" alt="The overflow menu: Format JSON and Share, then the tools that are not in the toolbar" width="220"/>
 
-- **⋮** at the right end of the bottom toolbar lists every button that is not in the bar, below Share and Format JSON, which are only there. **Toolbar buttons** in Settings chooses which are: open, save, undo, redo, search, view (for Markdown and table tabs), word wrap, indent guides, show whitespace, go to line, text encoding, and settings. In a narrow window, those that do not fit move to the menu as well.
+- **⋮** at the right end of the bottom toolbar lists every button that is not in the bar, below Share, Format JSON, and Copy path, which are only there. **Toolbar buttons** in Settings chooses which are: open, save, undo, redo, search, view (for Markdown and table tabs), word wrap, indent guides, show whitespace, go to line, text encoding, and settings. In a narrow window, those that do not fit move to the menu as well.
 - **Go to line**, or **Ctrl+G**, jumps to a line by its number.
 - While Redo is not in the bar, holding Undo redoes too.
 - A tap on an empty part of the tab bar goes to the top of the document, one on an empty part of the bottom toolbar to its end, in the text and the Markdown view alike.
