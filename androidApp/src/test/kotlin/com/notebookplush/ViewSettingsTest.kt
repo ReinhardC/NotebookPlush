@@ -4,6 +4,7 @@ import com.notebookplush.model.DefaultBarOpacity
 import com.notebookplush.model.EvenSplit
 import com.notebookplush.model.PreviewMode
 import com.notebookplush.model.usableOpacity
+import com.notebookplush.model.usableTextScale
 import com.notebookplush.model.draggedPast
 import com.notebookplush.model.draggedShare
 import com.notebookplush.model.paneShare
@@ -54,5 +55,12 @@ class ViewSettingsTest {
         assertEquals(0f, usableOpacity(-.2f), 0f)
         assertEquals(1f, usableOpacity(1.4f), 0f)
         assertEquals(DefaultBarOpacity, usableOpacity(Float.NaN), 0f)
+    }
+
+    @Test fun aStoredTextSizeIsKeptUnlessItCannotBeRead() {
+        // The smallest and the largest a pinch goes to, 8 and 26 of 16.
+        for (scale in listOf(.5f, 1f, 1.3f, 1.625f)) assertEquals(scale, usableTextScale(scale), 0f)
+        for (broken in listOf(0f, -1f, Float.NaN)) assertEquals(1f, usableTextScale(broken), 0f)
+        assertEquals(4f, usableTextScale(Float.POSITIVE_INFINITY), 0f)
     }
 }

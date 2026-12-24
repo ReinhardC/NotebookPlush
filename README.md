@@ -31,6 +31,7 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 <img src="docs/screenshots/part-magnifier.png" alt="The magnifier over the end of a selection, with a yellow dot where the cursor lands" width="410"/>
 
 - A monospace editor with line numbers, undo/redo, optional word wrap, and syntax highlighting for JSON, Markdown, YAML, XML, and HTML. Editing never reformats or validates your text; **Format JSON** in the ⋮ menu does when you ask for it, one item to a line, or goes to the error. **Copy path** below it, or **Ctrl+Shift+C**, copies where the cursor is in a JSON file, such as `users[3].address.city`.
+- Pinch the text to make it larger or smaller. All tabs take that size, and it is remembered.
 - Light and dark themes follow the device setting.
 - Selecting is made for fingers. A magnifier shows the caret while you drag a handle. Put a second finger down and lift the first, and the drag carries on from the second, so you can reach a line's start or get your hand off the text. A second finger on the magnifier itself drags it out of the way, and **Aim point in the magnifier** in Settings marks the spot where the cursor lands with a yellow dot.
 

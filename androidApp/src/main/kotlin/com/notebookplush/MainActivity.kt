@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.util.TypedValue
 import android.view.KeyEvent
 import android.provider.OpenableColumns
 import android.provider.Settings
@@ -56,6 +57,7 @@ import com.notebookplush.model.jsonPath
 import com.notebookplush.model.recordRecent
 import com.notebookplush.model.encodeToolbarButtons
 import com.notebookplush.model.usableOpacity
+import com.notebookplush.model.usableTextScale
 import com.notebookplush.model.paneShare
 import com.notebookplush.model.textChange
 import com.notebookplush.storage.DocumentFolder
@@ -83,6 +85,7 @@ import com.notebookplush.ui.readPastedPicture
 import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.PublishSearchResultEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
+import io.github.rosemoe.sora.event.TextSizeChangeEvent
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.EditorSearcher
 import io.github.rosemoe.sora.widget.InsetCodeEditor
@@ -129,6 +132,8 @@ class MainActivity : ComponentActivity() {
     private var aimPoint by mutableStateOf(SettingDefaults.AimPoint)
     private var fullScreen by mutableStateOf(false)
     private var tabSize by mutableStateOf(2)
+    /** How large the last pinch left the text, in any tab, as a multiple of the size it starts with. */
+    private var textScale = 1f
     /** For Markdown tabs: source only, source with the rendered preview, or the preview alone. */
     private var previewMode by mutableStateOf(PreviewMode.Split)
     /** Whether the app may read shared storage, for the preview's pictures; looked up again on every return to the app. */
@@ -223,6 +228,7 @@ class MainActivity : ComponentActivity() {
         aimPoint = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("aimPoint", SettingDefaults.AimPoint)
         fullScreen = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("fullScreen", SettingDefaults.FullScreen)
         tabSize = getSharedPreferences("notebook", MODE_PRIVATE).getInt("tabSize", SettingDefaults.TabSize).coerceIn(1, 8)
+        textScale = usableTextScale(getSharedPreferences("notebook", MODE_PRIVATE).getFloat("textScale", 1f))
         getSharedPreferences("notebook", MODE_PRIVATE).let { prefs ->
             previewMode = prefs.getString("previewMode", null)
                 ?.let { saved -> PreviewMode.entries.firstOrNull { it.name == saved } } ?: PreviewMode.Split
@@ -329,7 +335,7 @@ class MainActivity : ComponentActivity() {
                                         obscuredTop = barHeight(52)
                                         obscuredBottom = if (underToolbar) bottomBarsHeight() else 0
                                         typefaceText = Typeface.MONOSPACE
-                                        setTextSize(16f)
+                                        setTextSizePx(startingTextSize() * textScale)
                                         isLineNumberEnabled = true
                                         applyDisplaySettings(this)
                                         setWordwrap(wordWrap)
@@ -348,9 +354,10 @@ class MainActivity : ComponentActivity() {
                                         }
                                         subscribeAlways<SelectionChangeEvent> { refreshEditorState() }
                                         subscribeAlways<PublishSearchResultEvent> { onSearchResults(this) }
+                                        subscribeAlways<TextSizeChangeEvent> { textScale = it.newTextSize / startingTextSize() }
                                         applySearch(this)
                                     }
-                                }
+                                }.also { (it as? InsetCodeEditor)?.takeTextSize(startingTextSize() * textScale) }
                             },
                             update = { view ->
                                 (view as? InsetCodeEditor)?.obscuredBottom = if (underToolbar) bottomBarsHeight() else 0
@@ -471,6 +478,9 @@ class MainActivity : ComponentActivity() {
 
     /** The bottom toolbar, plus the find row above it while replacing. */
     private fun bottomBarsHeight() = barHeight(46) * if (searchQuery != null && replaceText != null) 2 else 1
+
+    /** The size of the text in pixels until it is pinched. */
+    private fun startingTextSize() = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 16f, resources.displayMetrics)
 
     /** Rounded as Compose rounds the bar itself, so that what the editor draws meets it without a gap or an overlap. */
     private fun barHeight(dp: Int) = (dp * resources.displayMetrics.density).roundToInt()
@@ -1388,6 +1398,7 @@ class MainActivity : ComponentActivity() {
         saveWorkspace()
         // Open fields' text survives the app being closed, not only the bar being shut.
         getSharedPreferences("notebook", MODE_PRIVATE).edit()
+            .putFloat("textScale", textScale)
             .putString("searchDraft", searchQuery ?: searchDraft)
             .putString("replaceDraft", replaceText ?: replaceDraft).apply()
         super.onPause()

@@ -36,3 +36,6 @@ fun draggedPast(from: Float, dragged: Float, room: Float): PreviewMode? {
 
 /** A bar opacity from the slider or from storage: anything from clear to solid. */
 fun usableOpacity(value: Float): Float = if (value.isNaN()) DefaultBarOpacity else value.coerceIn(0f, 1f)
+
+/** A text size from storage, as a multiple of the one the text starts with. A pinch stays well within these limits. */
+fun usableTextScale(value: Float): Float = if (value.isNaN() || value <= 0f) 1f else value.coerceIn(.25f, 4f)

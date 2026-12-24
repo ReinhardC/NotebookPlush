@@ -23,6 +23,7 @@ import io.github.rosemoe.sora.widget.layout.Layout
 import io.github.rosemoe.sora.widget.layout.WordwrapLayout
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
+import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -217,8 +218,28 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
         try { return super.onTouchEvent(single) } finally { single.recycle() }
     }
 
-    /** Set while the view takes a new size, which with word wrap on makes Sora wrap the text again. */
+    /** Set while the view or the text takes a new size, which with word wrap on makes Sora wrap the text again. */
     private var resizing = false
+
+    /** Takes over the [size] in pixels that a pinch gave the text of another tab. The top row in view stays where it is. */
+    fun takeTextSize(size: Float) {
+        if (abs(size - textSizePx) < .01f) return
+        val row = ((offsetY + obscuredTop - documentInset) / rowHeight).coerceIn(0, (layout.rowCount - 1).coerceAtLeast(0))
+        val top = row * rowHeight + documentInset - offsetY
+        val left = offsetX * size / textSizePx
+        if (isWordwrap) layout.getRowAt(row).let { first ->
+            // As after a pinch, Sora puts this back in its place once it has wrapped the text again.
+            eventHandler.memoryPosition = IntPair.pack(first.lineIndex, first.startColumn)
+            eventHandler.focusY = top.toFloat()
+            eventHandler.positionNotApplied = true
+        }
+        resizing = true
+        try { setTextSizePx(size) } finally { resizing = false }
+        val motion = scroller
+        motion.forceFinished(true)
+        motion.startScroll(left.roundToInt(), (row * rowHeight + documentInset - top).coerceIn(0, scrollMaxY.coerceAtLeast(0)), 0, 0, 0)
+        motion.abortAnimation()
+    }
 
     override fun onSizeChanged(w: Int, h: Int, oldWidth: Int, oldHeight: Int) {
         resizing = true

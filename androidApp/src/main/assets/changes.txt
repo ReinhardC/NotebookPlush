@@ -3,6 +3,7 @@
 - JSON: Ctrl+Shift+C copies that path without the menu
 - Search: .* in the search field finds by regular expression, such as \d+ for numbers
 - Replace: with .* on, $1 stands for what the first brackets found, and \n for a new line
+- Pinch the text to size it: every tab takes that size now, and the app remembers it
 
 2026-12-23
 - JSON: Format JSON in the ⋮ menu puts each item on its own line, or takes you to the error

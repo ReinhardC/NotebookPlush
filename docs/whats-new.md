@@ -12,6 +12,10 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 - Anywhere on an item's line will do, in the indent or behind the comma too. On a line with only a closing bracket, it is the path of what the bracket closes. At the outermost brackets there is no path, and the item is grey.
 - The JSON need not be right: a mistake after the cursor does not matter, and one before it, or a comment, is passed over as well as can be.
 
+### A text size that stays
+
+- **Pinch the text** to make it larger or smaller, as before. The size is now one for all tabs, and it is kept when the app closes. A tab that takes it over stays at its place in the text.
+
 ### Search by regular expression
 
 - **.\*** in the search field, beside **Aa** and **ab**, takes the query for a regular expression: `\d+` finds numbers, `^\s+` indents, `colou?r` both spellings. Case and whole words still apply, and the choice is remembered. A narrow window has no room for the switch and shows it only while it is on; turn the device to landscape, or widen the window, to switch it on.

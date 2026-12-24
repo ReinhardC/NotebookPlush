@@ -319,6 +319,33 @@ class JsonEditorTest {
     }
 
     @Test
+    fun aTextSizeIsForEveryTabAndIsKept() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(sample)
+        var size = 0f
+        scenario!!.onActivity { activity ->
+            val editor = findEditor(activity.window.decorView)!!
+            size = editor.textSizePx * 1.25f
+            // A pinch ends up here too.
+            editor.setTextSizePx(size)
+            activity.newDocument()
+        }
+        awaitEditor("")
+        scenario!!.onActivity { activity ->
+            val editor = findEditor(activity.window.decorView)!!
+            assertEquals(size, editor.textSizePx, .1f)
+            size *= .7f
+            editor.setTextSizePx(size)
+            activity.selectDocument(1)
+        }
+        awaitEditor(sample)
+        scenario!!.onActivity { assertEquals(size, findEditor(it.window.decorView)!!.textSizePx, .1f) }
+        scenario!!.recreate()
+        awaitEditor(sample)
+        scenario!!.onActivity { assertEquals(size, findEditor(it.window.decorView)!!.textSizePx, .1f) }
+    }
+
+    @Test
     fun regularExpressionsFindAndReplaceAsOneUndoStep() {
         scenario = ActivityScenario.launch(MainActivity::class.java)
         awaitEditor(sample)
