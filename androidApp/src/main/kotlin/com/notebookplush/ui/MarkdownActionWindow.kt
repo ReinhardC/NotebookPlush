@@ -1,5 +1,6 @@
 package com.notebookplush.ui
 
+import android.graphics.Point
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
 import android.graphics.Typeface
@@ -15,12 +16,17 @@ import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.notebookplush.R
 import com.notebookplush.model.FormatEdit
 import com.notebookplush.model.LineCommand
 import com.notebookplush.model.MarkdownFormat
 import com.notebookplush.model.editLines
 import com.notebookplush.model.formatMarkdown
+import com.notebookplush.model.popupTop
+import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.InsetCodeEditor
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
@@ -36,6 +42,8 @@ import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
  *
  * To the right of Sora's buttons are two for whole lines. They are for fingers: whoever selects with
  * a mouse has the keyboard for them.
+ *
+ * The popup keeps clear of the selection where there is room, and can be dragged where there is not.
  */
 internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : EditorTextActionWindow(codeEditor) {
     private val formats: View = view.findViewById(R.id.markdown_formats)
@@ -62,6 +70,7 @@ internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : Editor
         fill(view.findViewById(R.id.markdown_inline_formats), MarkdownFormat.entries.filter { it.inline })
         fill(view.findViewById(R.id.markdown_block_formats), MarkdownFormat.entries.filterNot { it.inline })
         buttons += lineButtons
+        followFinger()
         built = true
         tint()
     }
@@ -88,29 +97,78 @@ internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : Editor
         }
     }
 
-    /**
-     * Sora places the popup by the selection handles, which are not drawn for a mouse: there it
-     * landed at the top of the editor, and came up again at every step of a drag. With a mouse
-     * it waits for the button to come up, then sits over the start of the selection, or under
-     * its end when there is no room above, clear of the bars that cover the editor's edges.
-     */
+    /** Where the user has put the popup, in the editor's view. It stays there until something else is selected. */
+    private var putAt: Point? = null
+
+    private fun followFinger() {
+        val panel = view as DraggablePanel
+        val from = Point()
+        val popup = IntArray(2)
+        val editor = IntArray(2)
+        panel.onGrab = {
+            panel.getLocationOnScreen(popup)
+            codeEditor.getLocationOnScreen(editor)
+            from.set(popup[0] - editor[0], popup[1] - editor[1])
+        }
+        panel.onDrag = { dx, dy ->
+            putAt = inWindow(from.x + dx, from.y + dy).also { setLocationAbsolutely(it.x, it.y) }
+        }
+    }
+
+    /** The place nearest to [x] and [y] in the editor's view at which all of the popup can be seen in the app's window. */
+    private fun inWindow(x: Int, y: Int): Point {
+        val covered = ViewCompat.getRootWindowInsets(codeEditor)
+            ?.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime())
+            ?: Insets.NONE
+        val editor = IntArray(2).also(codeEditor::getLocationInWindow)
+        val window = codeEditor.rootView
+        val left = covered.left - editor[0]
+        val top = covered.top - editor[1]
+        val right = window.width - covered.right - editor[0] - width
+        val bottom = window.height - covered.bottom - editor[1] - height
+        return Point(x.coerceIn(left, right.coerceAtLeast(left)), y.coerceIn(top, bottom.coerceAtLeast(top)))
+    }
+
+    override fun onSelectionChange(event: SelectionChangeEvent) {
+        super.onSelectionChange(event)
+        if (event.cause == SelectionChangeEvent.CAUSE_LONG_PRESS || event.cause == SelectionChangeEvent.CAUSE_MOUSE_INPUT) putAt = null
+        // A format may take the selection away for a moment, while it replaces the text.
+        else codeEditor.postInLifecycle { if (!codeEditor.cursor.isSelected) putAt = null }
+    }
+
     override fun displayWindow() {
         val inset = codeEditor as? InsetCodeEditor
+        // With a mouse it waits for the button to come up, instead of showing at every step of the drag.
+        if (inset?.mouseDown == true) return
         val forLines = codeEditor.isEditable && inset?.usedByMouse != true
         lineButtons.forEach { it.visibility = if (forLines) View.VISIBLE else View.GONE }
-        if (!codeEditor.isInMouseMode) return super.displayWindow()
-        if (inset?.mouseDown == true) return
         super.displayWindow()
+    }
+
+    /**
+     * Sora has placed the popup by the selection handles, which are not drawn for a mouse, nor out of
+     * view. And with no room above the first row it went right below that row, over the rest of the
+     * selection. So here it is placed again, by the rows and clear of the bars over the editor's edges.
+     */
+    override fun show() {
+        val place = putAt?.let { inWindow(it.x, it.y) } ?: besideSelection()
+        setLocationAbsolutely(place.x, place.y)
+        super.show()
+    }
+
+    private fun besideSelection(): Point {
+        val inset = codeEditor as? InsetCodeEditor
         val cursor = codeEditor.cursor
         val row = codeEditor.rowHeight
-        val startBottom = codeEditor.layout.getCharLayoutOffset(cursor.leftLine, cursor.leftColumn)[0].toInt() - codeEditor.offsetY
-        val endBottom = codeEditor.layout.getCharLayoutOffset(cursor.rightLine, cursor.rightColumn)[0].toInt() - codeEditor.offsetY
-        val highest = inset?.obscuredTop ?: 0
-        val lowest = (codeEditor.height - (inset?.obscuredBottom ?: 0) - height).coerceAtLeast(highest)
-        val above = startBottom - row - row / 2 - height
-        val top = (if (above >= highest) above else endBottom + row / 2).coerceIn(highest, lowest)
+        fun rowBottom(line: Int, column: Int) = codeEditor.layout.getCharLayoutOffset(line, column)[0].toInt() - codeEditor.offsetY
+        val handle = if (inset?.usedByMouse == true) 0 else dp(if (cursor.isSelected) SelectionHandle else CaretHandle)
+        val top = popupTop(
+            rowsTop = rowBottom(cursor.leftLine, cursor.leftColumn) - row, rowsBottom = rowBottom(cursor.rightLine, cursor.rightColumn),
+            height = height, viewTop = inset?.obscuredTop ?: 0, viewBottom = codeEditor.height - (inset?.obscuredBottom ?: 0),
+            gapAbove = row / 2, gapBelow = row / 2 + handle,
+        )
         val middle = (codeEditor.getOffset(cursor.leftLine, cursor.leftColumn) + codeEditor.getOffset(cursor.rightLine, cursor.rightColumn)) / 2f
-        setLocationAbsolutely((middle - width / 2f).toInt(), top)
+        return Point((middle - width / 2f).toInt(), top)
     }
 
     override fun applyColorScheme() {
@@ -131,6 +189,10 @@ internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : Editor
         /** Sora's own row, and the two rows of formats with their divider, in dp. */
         const val StandardHeight = 48
         const val FormatsHeight = 34 + 34 + 1
+
+        /** How far Sora's handles hang below their row, in dp. */
+        const val SelectionHandle = 22
+        const val CaretHandle = 30
     }
 }
 

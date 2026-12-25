@@ -482,6 +482,115 @@ class JsonEditorTest {
     }
 
     @Test
+    fun theSelectionPopupLeavesTheSelectionInSightAndIsDraggedByItsButtons() {
+        val text = (1..60).joinToString("\n") { "line $it" }
+        assertTrue(preferences.edit().putString("name", "popup.md").putString("text", text).commit())
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(text)
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        scenario!!.onActivity { it.setPreviewMode(PreviewMode.Off) }
+
+        fun <T> inEditor(look: (InsetCodeEditor) -> T): T {
+            var seen: T? = null
+            scenario!!.onActivity { seen = look(findEditor(it.window.decorView) as InsetCodeEditor) }
+            return seen!!
+        }
+        fun InsetCodeEditor.popup() = getComponent(EditorTextActionWindow::class.java)
+        /** Where the popup is on the screen, once it is at rest. */
+        fun place(): Rect {
+            val deadline = System.currentTimeMillis() + 15000
+            var last: Rect? = null
+            while (System.currentTimeMillis() < deadline) {
+                val now = inEditor { editor ->
+                    val at = IntArray(2).also(editor.popup().view::getLocationOnScreen)
+                    if (editor.popup().isShowing) Rect(at[0], at[1], at[0] + editor.popup().view.width, at[1] + editor.popup().view.height) else Rect()
+                }
+                if (!now.isEmpty && now == last) return now
+                last = now
+                Thread.sleep(300)
+            }
+            throw AssertionError("The popup is not at rest: $last")
+        }
+        /** Where a button is. The accessibility tree still has it where it was before the popup moved. */
+        fun button(label: String): Rect {
+            place()
+            return inEditor { editor ->
+                val found = arrayListOf<View>()
+                editor.popup().view.findViewsWithText(found, label, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                val view = found.single { it.contentDescription == label }
+                val at = IntArray(2).also(view::getLocationOnScreen)
+                Rect(at[0], at[1], at[0] + view.width, at[1] + view.height)
+            }
+        }
+        /** The selected rows on the screen. */
+        fun rows(): IntRange = inEditor { editor ->
+            val top = IntArray(2).also(editor::getLocationOnScreen)[1] - editor.offsetY
+            val cursor = editor.cursor
+            top + editor.layout.getCharLayoutOffset(cursor.leftLine, 0)[0].toInt() - editor.rowHeight..
+                top + editor.layout.getCharLayoutOffset(cursor.rightLine, 0)[0].toInt()
+        }
+        fun select(first: Int, last: Int) = inEditor { editor ->
+            editor.requestFocus()
+            editor.setSelectionRegion(first, 0, last, 4, SelectionChangeEvent.CAUSE_LONG_PRESS)
+        }
+
+        // Several lines from the first one on: there is no room above them.
+        select(0, 4)
+        var popup = place()
+        assertTrue("$popup is below ${rows()}", popup.top >= rows().last)
+        // Further down there is.
+        select(10, 12)
+        popup = place()
+        assertTrue("$popup is above ${rows()}", popup.bottom <= rows().first)
+
+        // A finger that comes down on a button and moves on takes the popup along, and presses nothing.
+        fun drag(from: Rect, dx: Int, dy: Int) {
+            val started = SystemClock.uptimeMillis()
+            fun touch(action: Int, part: Float) {
+                val event = MotionEvent.obtain(started, SystemClock.uptimeMillis(), action,
+                    from.exactCenterX() + dx * part, from.exactCenterY() + dy * part, 0)
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                assertTrue(automation.injectInputEvent(event, true))
+                event.recycle()
+            }
+            touch(MotionEvent.ACTION_DOWN, 0f)
+            for (step in 1..20) touch(MotionEvent.ACTION_MOVE, step / 20f)
+            touch(MotionEvent.ACTION_UP, 1f)
+        }
+        drag(button("Delete line"), -60, 250)
+        val moved = place()
+        assertEquals("The text is as it was", text, inEditor { it.text.toString() })
+        assertTrue("$popup went down to $moved", moved.top - popup.top in 215..250)
+        // It stays there while the lines stay selected: when a format follows, and after scrolling.
+        val bold = button("Bold")
+        val pressed = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(pressed, SystemClock.uptimeMillis(), action, bold.exactCenterX(), bold.exactCenterY(), 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            assertTrue(automation.injectInputEvent(event, true))
+            event.recycle()
+        }
+        val deadline = System.currentTimeMillis() + 8000
+        while (System.currentTimeMillis() < deadline && inEditor { "**" !in it.text.toString() }) Thread.sleep(100)
+        inEditor { editor ->
+            assertTrue("Bold at $bold, the popup at $moved: ${editor.popup().isShowing}, ${editor.cursor.left}-${editor.cursor.right}, ${editor.text.lines().subList(9, 13)}",
+                "**line 11" in editor.text.toString())
+        }
+        assertEquals(moved, place())
+        inEditor { it.popup().dismiss(); it.popup().displayWindow() }
+        assertEquals(moved, place())
+        // Dragged too far, all of it stays in the window.
+        drag(button("Bold"), 0, 5000)
+        val window = inEditor { editor -> IntArray(2).also(editor.rootView::getLocationOnScreen)[1].let { it..it + editor.rootView.height } }
+        assertTrue("${place()} is in $window", place().bottom <= window.last && place().top > moved.top)
+        // Something else selected, and it is by the selection again.
+        select(20, 20)
+        popup = place()
+        assertTrue("$popup is by ${rows()}", popup.bottom <= rows().first && popup.bottom > rows().first - popup.height())
+    }
+
+    @Test
     fun fileAssociationsMatchJsonTxtAndMarkdownWithoutClaimingOtherFilesOrWebLinks() {
         fun matches(uri: String, mime: String?): Boolean {
             val request = Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(uri), mime)

@@ -4,6 +4,12 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ## December 2026
 
+### A long tap menu that gets out of the way
+
+- **Drag the menu** to put it somewhere else, by any part of it: a button that you move away from is not pressed. It can go anywhere in the window, over the Markdown view and the bars as well.
+- It stays where you put it while the same text is selected, also when you format it, move the selection's handles, or scroll. Select something else, and it is by the selection again.
+- **By itself it covers less.** With no room above a selection of several lines, it used to go below the first of them, over the rest. Now it goes below the last. If the selection leaves no room there either, it goes to the edge where it covers the least.
+
 ### Duplicate and delete lines
 
 - **Ctrl+D** duplicates the line the cursor is in, and **Ctrl+Shift+K** deletes it. With a selection, both take every line it touches. Ctrl+D used to repeat only the selected text.

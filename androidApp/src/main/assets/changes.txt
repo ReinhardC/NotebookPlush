@@ -2,6 +2,7 @@
 - Tabs: hold one, then move it sideways to put it elsewhere; a mouse drags it without holding
 - Markdown: in split view, hold a word in the view to select it in the source
 - Lines: Ctrl+D duplicates a line and Ctrl+Shift+K deletes it; both are in the long tap menu too
+- Long tap menu: drag it out of the way; where there is room, it no longer covers the selection
 
 2026-12-24
 - JSON: Copy path in the ⋮ menu copies where the cursor is, such as users[3].address.city

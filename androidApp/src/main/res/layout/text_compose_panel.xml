@@ -14,9 +14,11 @@
   fills in and shows for Markdown tabs only. Their rows are as wide as the popup may get (Sora
   caps it at 230dp), so all of them show without scrolling.
 
+  The root is the app's own, by which the popup is dragged.
+
   Lint cannot see that Sora inflates this by name.
 -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<com.notebookplush.ui.DraggablePanel xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/panel_root"
     tools:ignore="UnusedResources"
@@ -122,4 +124,4 @@
 
     </HorizontalScrollView>
 
-</LinearLayout>
+</com.notebookplush.ui.DraggablePanel>
