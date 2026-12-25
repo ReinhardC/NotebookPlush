@@ -47,6 +47,7 @@ import com.notebookplush.model.NewFile
 import com.notebookplush.model.PreviewMode
 import com.notebookplush.model.RecentFile
 import com.notebookplush.model.SettingDefaults
+import com.notebookplush.model.SourceWord
 import com.notebookplush.model.TextEncoding
 import com.notebookplush.model.ToolbarButton
 import com.notebookplush.model.Workspace
@@ -272,6 +273,7 @@ class MainActivity : ComponentActivity() {
                 localImages = localImages, onAllowLocalImages = { allowLocalImages() },
                 onDeclineLocalImages = { declineLocalImages() },
                 onTask = { turnTask(it) },
+                onWord = { selectWord(it) },
                 onUndo = { activeEditor()?.undo(); refreshEditorState() },
                 onRedo = { activeEditor()?.redo(); refreshEditorState() },
                 onWrapChanged = { setWordWrap(it) },
@@ -1252,6 +1254,18 @@ class MainActivity : ComponentActivity() {
             editor.text.indexer.getCharPosition(mark + 2).let { editor.setSelection(it.line, it.column) }
             refreshEditorState()
         } else change(workspace.update(workspace.activeId) { it.copy(text = text.replaceRange(mark, mark + 1, turned)) })
+    }
+
+    /** Selects the [word] held in the preview, unless the text there was edited since the preview was drawn. */
+    private fun selectWord(word: SourceWord) {
+        val editor = activeEditor() ?: return
+        if (!word.isIn(editor.text.toString())) return
+        jumpToMatch = false
+        val start = editor.text.indexer.getCharPosition(word.start)
+        val end = editor.text.indexer.getCharPosition(word.end)
+        // As if the word had been held in the source itself, which opens the selection popup.
+        editor.setSelectionRegion(start.line, start.column, end.line, end.column, SelectionChangeEvent.CAUSE_LONG_PRESS)
+        refreshEditorState()
     }
 
     /** The tab and its file agree again, or the user has said which is to stay. */

@@ -3,6 +3,7 @@ package com.notebookplush.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -21,12 +22,14 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import com.mikepenz.markdown.annotator.annotatorSettings
+import com.mikepenz.markdown.compose.LocalMarkdownAnnotator
 import com.mikepenz.markdown.compose.LocalMarkdownColors
-import com.mikepenz.markdown.compose.elements.MarkdownTableBasicText
+import com.mikepenz.markdown.compose.elements.MarkdownText
+import com.mikepenz.markdown.model.markdownAnnotator
+import com.mikepenz.markdown.model.markdownAnnotatorConfig
 import com.notebookplush.model.ColumnAlign
 import com.notebookplush.model.columnAligns
 import com.notebookplush.model.fitTable
@@ -64,9 +67,12 @@ internal fun PreviewTable(content: String, node: ASTNode, style: TextStyle, zoom
     }
     val colors = LocalMarkdownColors.current
     val settings = annotatorSettings()
+    // A picture in a cell stays in its line; elsewhere a tall one stands between the lines.
+    val annotator = LocalMarkdownAnnotator.current
+    val inCells = remember(annotator) { markdownAnnotator(markdownAnnotatorConfig(inlineImageAsBlock = false), annotator.annotate) }
     val lines = remember { mutableStateOf(TableLines(1f, emptyList())) }
     Layout(
-        content = {
+        content = { CompositionLocalProvider(LocalMarkdownAnnotator provides inCells) {
             rows.forEachIndexed { row, cells ->
                 for (column in 0 until columns) {
                     val align = aligns.getOrElse(column) { ColumnAlign.Start }
@@ -80,18 +86,18 @@ internal fun PreviewTable(content: String, node: ASTNode, style: TextStyle, zoom
                     }) {
                         // A row may have fewer cells than the header; the rest stay empty.
                         cells.getOrNull(column)?.let { cell ->
-                            MarkdownTableBasicText(content, cell, style.copy(
+                            MarkdownText(content, cell, style.copy(
                                 fontWeight = if (row == 0) FontWeight.SemiBold else style.fontWeight,
                                 textAlign = when (align) {
                                     ColumnAlign.Start -> TextAlign.Start
                                     ColumnAlign.Center -> TextAlign.Center
                                     ColumnAlign.End -> TextAlign.End
-                                }), maxLines = Int.MAX_VALUE, overflow = TextOverflow.Clip, annotatorSettings = settings)
+                                }), annotatorSettings = settings)
                         }
                     }
                 }
             }
-        },
+        } },
         // The zoom comes first, so that what it lifts includes the ground and the rules.
         modifier = zoom.drawn(detail = { 1f / lines.value.shrink })
             .drawBehind {

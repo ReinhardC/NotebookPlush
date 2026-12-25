@@ -81,6 +81,7 @@ import com.notebookplush.model.LocalImages
 import com.notebookplush.model.Palette
 import com.notebookplush.model.DocumentEnd
 import com.notebookplush.model.SourcePane
+import com.notebookplush.model.SourceWord
 import com.notebookplush.model.NewFile
 import com.notebookplush.model.PreviewMode
 import com.notebookplush.model.RecentFile
@@ -338,6 +339,8 @@ fun App(
     onAllowLocalImages: () -> Unit = {},
     onDeclineLocalImages: () -> Unit = {},
     onTask: (Int) -> Unit = {},
+    /** A word held in the Markdown preview, to be selected in the source beside it. */
+    onWord: (SourceWord) -> Unit = {},
     closing: List<Document>? = null,
     onCancelClose: () -> Unit = {},
     onConfirmClose: () -> Unit = {},
@@ -427,7 +430,7 @@ fun App(
                 else EditorWithPreview(preview, workspace.active.id, workspace.active.name, workspace.active.text,
                     if (replacing) ToolbarHeight * 2 else ToolbarHeight, dark, previewFitWidth, previewBlackOnWhite,
                     previewSplit, onPreviewSplitChanged, onPreviewModeChanged,
-                    localImages, onAllowLocalImages, onDeclineLocalImages, onTask, together, editor)
+                    localImages, onAllowLocalImages, onDeclineLocalImages, onTask, onWord, together, editor)
                 FileBar(workspace, changedFiles, unreachableFiles, onEmptyTap = { goTo(DocumentEnd.Top) },
                     onNew = { showingSettings = false; onNew(it) },
                     onSelect = { showingSettings = false; onSelect(it) }, onMove = onMove,
@@ -705,7 +708,7 @@ private enum class Pane { Editor, Preview, Divider, Handle, Grip }
 private fun EditorWithPreview(mode: PreviewMode, document: Long, name: String, text: String, bottomBars: Dp, dark: Boolean, fitWidth: Boolean,
     blackOnWhite: Boolean,
     split: Float, onSplitChanged: (Float) -> Unit, onModeChanged: (PreviewMode) -> Unit,
-    images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit, onTask: (Int) -> Unit,
+    images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit, onTask: (Int) -> Unit, onWord: (SourceWord) -> Unit,
     together: ScrollTogether,
     editor: @Composable (Modifier, Boolean, Boolean) -> Unit) {
     val focus = LocalFocusManager.current
@@ -730,7 +733,8 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, name: String, t
             val bottomInset = PageInset - ToolbarHeight + bottomBars
             if (mode != PreviewMode.Off && isTableFile(name)) TablePreview(document, name, text, topInset, bottomInset, together, Modifier.layoutId(Pane.Preview))
             else if (mode != PreviewMode.Off) MarkdownPreview(document, text, topInset, bottomInset,
-                fitWidth, blackOnWhite, images, onAllowImages, onDeclineImages, together, onTask, Modifier.layoutId(Pane.Preview))
+                fitWidth, blackOnWhite, images, onAllowImages, onDeclineImages, together, onTask,
+                onWord.takeIf { mode == PreviewMode.Split }, Modifier.layoutId(Pane.Preview))
             if (mode == PreviewMode.Split) {
                 val colors = MaterialTheme.colors
                 val dividerColor = lerp(colors.surface, colors.onSurface, .18f)

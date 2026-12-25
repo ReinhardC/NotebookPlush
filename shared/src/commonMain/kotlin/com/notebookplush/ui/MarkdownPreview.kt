@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -77,6 +78,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import com.mikepenz.markdown.compose.elements.MarkdownBulletList
+import com.mikepenz.markdown.compose.elements.MarkdownCodeBlock
+import com.mikepenz.markdown.compose.elements.MarkdownCodeFence
 import com.mikepenz.markdown.compose.elements.MarkdownOrderedList
 import com.mikepenz.markdown.compose.elements.listDepth
 import org.intellij.markdown.MarkdownElementTypes
@@ -84,6 +87,7 @@ import org.intellij.markdown.flavours.gfm.GFMTokenTypes
 import com.notebookplush.model.DevicePictures
 import com.notebookplush.model.ImageAccess
 import com.notebookplush.model.LocalImages
+import com.notebookplush.model.SourceWord
 import com.notebookplush.model.blockAt
 import com.notebookplush.model.editedAt
 import com.notebookplush.model.definitionKey
@@ -123,25 +127,29 @@ private val BlackOnWhite = lightColors(primary = Color(0xFF2B5AA3), background =
  * their columns, drawn smaller where they must be. A picture or a table can be pinched out of
  * the text to zoom it, until another [document] takes the pane. While the panes are scrolled
  * [together] it shows what the source shows. A tap on a task's box calls [onTask] with where the
- * box starts in the text.
+ * box starts in the text, and holding a word calls [onWord], if there is one, with where the text
+ * has it.
  */
 @Composable
 internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomInset: Dp, fitWidth: Boolean, blackOnWhite: Boolean,
-    images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit, together: ScrollTogether, onTask: (Int) -> Unit, modifier: Modifier = Modifier) {
+    images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit, together: ScrollTogether, onTask: (Int) -> Unit,
+    onWord: ((SourceWord) -> Unit)?, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
     val colors = if (blackOnWhite) BlackOnWhite.copy(primary = palette.tone(BlackOnWhite.primary)) else MaterialTheme.colors
     // Task-list checkboxes take Material's secondary color, which this app leaves at its default.
     MaterialTheme(colors = colors.copy(secondary = colors.primary)) {
-        PreviewPane(document, text, topInset, bottomInset, fitWidth, images, onAllowImages, onDeclineImages, together, onTask, modifier)
+        PreviewPane(document, text, topInset, bottomInset, fitWidth, images, onAllowImages, onDeclineImages, together, onTask, onWord, modifier)
     }
 }
 
 @Composable
 private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset: Dp, fitWidth: Boolean, images: LocalImages,
-    onAllowImages: () -> Unit, onDeclineImages: () -> Unit, together: ScrollTogether, onTask: (Int) -> Unit, modifier: Modifier) {
+    onAllowImages: () -> Unit, onDeclineImages: () -> Unit, together: ScrollTogether, onTask: (Int) -> Unit,
+    onWord: ((SourceWord) -> Unit)?, modifier: Modifier) {
     val colors = MaterialTheme.colors
     val list = rememberLazyListState()
     val zoom = rememberImageZoom()
+    val words = remember { PreviewWords() }
     LaunchedEffect(document) { zoom.dismiss() }
     SideEffect { together.previewBusy = { zoom.lifted != null } }
     GoToEnds(together, list)
@@ -154,7 +162,7 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
     val links = remember(parsable) { PreviewLinks(parsable.definitions) }
     val state = rememberMarkdownState(parsable.text, retainState = true, referenceLinkHandler = links)
     val turnTask by rememberUpdatedState(onTask)
-    val components = remember(zoom) {
+    val components = remember(zoom, words) {
         markdownComponents(
             paragraph = {
                 val gap = if (followsParagraphInListItem(it.node)) ListParagraphGap else 0.dp
@@ -174,6 +182,18 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
                 TaskBox(it.content, it.node.startOffset, it.typography.text) { offset -> turnTask(offset) }
             },
             table = { PreviewTable(it.content, it.node, it.typography.table, zoom) },
+            codeFence = { block ->
+                MarkdownCodeFence(block.content, block.node, block.typography.code) { code, language, style ->
+                    // The code starts on the line after the fence.
+                    val start = block.content.indexOf('\n', block.node.startOffset) + 1
+                    PreviewCode(code, TextRange(start, block.node.endOffset), language, style, words)
+                }
+            },
+            codeBlock = { block ->
+                MarkdownCodeBlock(block.content, block.node, block.typography.code) { code, language, style ->
+                    PreviewCode(code, TextRange(block.node.startOffset, block.node.endOffset), language, style, words)
+                }
+            },
         )
     }
     val described = SpanStyle(color = colors.onSurface.copy(alpha = .65f), fontStyle = FontStyle.Italic)
@@ -181,7 +201,8 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
     val body = TextStyle(color = colors.onSurface, fontSize = 15.sp, lineHeight = 22.sp)
     fun heading(size: Int) = body.copy(fontSize = size.sp, lineHeight = (size * 1.3f).sp, fontWeight = FontWeight.SemiBold)
     BoxWithConstraints(modifier.background(colors.surface).semantics { contentDescription = "Markdown view" }
-        .onGloballyPositioned { zoom.pane = it }.liftsPictures(zoom)) {
+        .onGloballyPositioned { zoom.pane = it; words.pane = it }.liftsPictures(zoom)
+        .holdsWords(words, busy = { zoom.lifted != null || together.moving || list.isScrollInProgress }, onWord)) {
         val side = if (fitWidth) SideMargin else maxOf(SideMargin, (maxWidth - ReadingWidth) / 2)
         // A zoomed picture rests where the text does: between the bars.
         val clear = with(LocalDensity.current) {
@@ -219,10 +240,12 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
                 annotator = annotator,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 padding = markdownPadding(block = 6.dp, list = 0.dp, listItemTop = ListItemGap, listItemBottom = 0.dp),
+                extendedSpans = words.spans,
                 // The default size animation would clip text to its old bounds whenever the
                 // pane is resized or a paragraph is retyped.
-                animations = markdownAnimations(animateTextSize = { this }),
+                animations = markdownAnimations(animateTextSize = { findsWords(words) }),
                 success = { parsed, components, fill ->
+                    SideEffect { words.source = parsed.content }
                     // The document's blocks, each a row, so only those in view are laid out.
                     val blocks = remember(parsed.node) { parsed.node.children }
                     val starts = remember(blocks) { blocks.map { it.startOffset } }
@@ -369,6 +392,8 @@ private fun underlineTag(content: String, node: ASTNode): Boolean? {
 /**
  * What the preview adds to the renderer's reading of a line of text.
  *
+ * Notes of where the source has each piece of it, by which a word that is held is found there.
+ *
  * Underlining, which Markdown has no marks for: text between `<u>` and `</u>` is underlined, as
  * the editor's underline button writes it. The tags are paired within their paragraph first, so
  * one without its partner changes nothing. The renderer drops every other tag, as it did these.
@@ -377,6 +402,7 @@ private fun underlineTag(content: String, node: ASTNode): Boolean? {
  * [described], as a web page would show it. The renderer leaves only the mark of a missing picture.
  */
 private fun previewAnnotator(links: ReferenceLinkHandler, pictures: PreviewImages, described: SpanStyle) = markdownAnnotator { content, child ->
+    noteSource(child)
     // Code is shown as written: the renderer would drop a tag in it too, and make a link of an address.
     if (child.parent?.type == MarkdownElementTypes.CODE_SPAN &&
         (child.type == MarkdownTokenTypes.HTML_TAG || child.type == GFMTokenTypes.GFM_AUTOLINK)) {

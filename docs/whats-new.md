@@ -4,6 +4,13 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ## December 2026
 
+### From a word in the view to its source
+
+- **Hold a word in the Markdown view**, and it is selected in the source beside it, with the usual popup to copy or format it. The source scrolls there if it has to; the view stays where it is, and the keyboard stays closed.
+- It is that very word, however often the text has it. It works in headings, lists, quotes, tables, and code as well, and on links: holding one selects its word, tapping it still opens it.
+- Of a word that is only partly bold or italic, the marks in its middle are selected too, as in `un**likely`.
+- It takes **split view**. In view only, and on pictures, holding does nothing.
+
 ### Tabs in your own order
 
 - **Hold a tab, then move it sideways** to put it in another place. Holding it opens its menu, as before; the menu closes as soon as the tab moves along. Lift the finger without moving, and the menu stays. A swipe that does not hold first still scrolls the tabs.

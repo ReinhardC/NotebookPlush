@@ -9,7 +9,9 @@ import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.graphics.RectF
 import android.os.Build
+import android.os.Bundle
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -18,7 +20,10 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsetsController
 import android.view.accessibility.AccessibilityNodeInfo
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -28,12 +33,15 @@ import androidx.core.content.FileProvider
 import androidx.lifecycle.ViewModelProvider
 import com.notebookplush.model.Workspace
 import com.notebookplush.model.Document
+import com.notebookplush.model.PreviewMode
 import com.notebookplush.storage.WorkspaceStore
 import com.notebookplush.storage.WorkspaceSession
 import com.notebookplush.storage.WorkspaceCodec
 import java.io.File
 import io.github.rosemoe.sora.lang.styling.TextStyle
 import io.github.rosemoe.sora.widget.CodeEditor
+import io.github.rosemoe.sora.widget.InsetCodeEditor
+import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.lang.EmptyLanguage
 import io.github.rosemoe.sora.langs.textmate.TextMateLanguage
 import io.github.rosemoe.sora.util.IntPair
@@ -288,6 +296,66 @@ class JsonEditorTest {
         scenario!!.recreate()
         assertTrue(awaitOnScreen("File tab: untitled.txt").left < awaitOnScreen("File tab: test.json").left)
         awaitOffScreen("Close all tabs")
+    }
+
+    @Test
+    fun aWordHeldInThePreviewIsSelectedInTheSourceBesideIt() {
+        // The preview leaves out empty lines, which put the words far down in the source here.
+        val text = "# Top\n" + "\n".repeat(120) + "tea and tea, un**likely** or [alink](https://example.org)\n\n" +
+            "![shown](gone.png) after\n\n| a | b |\n|---|---|\n| c | inside |\n"
+        assertTrue(preferences.edit().putString("name", "words.md").putString("text", text).commit())
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(text)
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        fun touch(started: Long, action: Int, place: Rect) {
+            val event = MotionEvent.obtain(started, SystemClock.uptimeMillis(), action, place.exactCenterX(), place.exactCenterY(), 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            assertTrue(automation.injectInputEvent(event, true))
+            event.recycle()
+        }
+        // Holds the word in the preview until the source has it selected.
+        fun hold(word: String, inSource: String, nth: Int = 1) {
+            var start = -1
+            repeat(nth) { start = text.indexOf(inSource, start + 1) }
+            val place = awaitInPreview(word, nth)
+            val started = SystemClock.uptimeMillis()
+            touch(started, MotionEvent.ACTION_DOWN, place)
+            var selected = ""
+            val deadline = System.currentTimeMillis() + 8000
+            while (System.currentTimeMillis() < deadline && selected != "$start-${start + inSource.length} in view, popup, no keyboard") {
+                Thread.sleep(100)
+                scenario!!.onActivity { activity ->
+                    val editor = findEditor(activity.window.decorView) as InsetCodeEditor
+                    val row = editor.layout.getCharLayoutOffset(editor.cursor.rightLine, editor.cursor.rightColumn)[0] - editor.offsetY
+                    val keyboard = ViewCompat.getRootWindowInsets(editor)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+                    selected = "${editor.cursor.left}-${editor.cursor.right}" +
+                        (if (row - editor.rowHeight >= editor.obscuredTop && row <= editor.height - editor.obscuredBottom) " in view" else " out of view") +
+                        (if (editor.getComponent(EditorTextActionWindow::class.java).isShowing) ", popup" else ", no popup") +
+                        if (keyboard) ", keyboard" else ", no keyboard"
+                }
+            }
+            touch(started, MotionEvent.ACTION_UP, place)
+            assertEquals(word, "$start-${start + inSource.length} in view, popup, no keyboard", selected)
+        }
+        hold("tea", "tea", nth = 2)
+        hold("unlikely", "un**likely")
+        hold("after", "after")
+        hold("inside", "inside")
+        hold("alink", "alink")
+        // Letting go of the link did not open it.
+        Thread.sleep(500)
+        assertEquals(Lifecycle.State.RESUMED, scenario!!.state)
+
+        // View only has no source to select in, and stays as it is.
+        scenario!!.onActivity { it.setPreviewMode(PreviewMode.Full) }
+        val place = awaitInPreview("tea", 1)
+        val started = SystemClock.uptimeMillis()
+        touch(started, MotionEvent.ACTION_DOWN, place)
+        Thread.sleep(1500)
+        touch(started, MotionEvent.ACTION_UP, place)
+        scenario!!.onActivity { assertNull(findEditor(it.window.decorView)) }
+        assertTrue(preferences.getString("previewMode", null) == PreviewMode.Full.name)
     }
 
     @Test
@@ -847,6 +915,40 @@ class JsonEditorTest {
             Thread.sleep(50)
         }
         throw AssertionError("Not on the screen: $label")
+    }
+
+    /** Where the preview draws the [nth] such [word] of one of its texts, once it is at rest there. */
+    private fun awaitInPreview(word: String, nth: Int): Rect {
+        fun all(node: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> =
+            if (node == null) emptyList() else listOf(node) + (0 until node.childCount).flatMap { all(node.getChild(it)) }
+        fun find(): Rect? {
+            val windows = InstrumentationRegistry.getInstrumentation().uiAutomation.windows
+            val preview = windows.flatMap { all(it.root) }.firstOrNull { it.contentDescription?.toString() == "Markdown view" }
+            for (node in all(preview)) {
+                val text = node.text?.toString() ?: continue
+                var start = -1
+                repeat(nth) { start = if (it > 0 && start < 0) -1 else text.indexOf(word, start + 1) }
+                if (start < 0) continue
+                val key = AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_KEY
+                node.refreshWithExtraData(key, Bundle().apply {
+                    putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_START_INDEX, start)
+                    putInt(AccessibilityNodeInfo.EXTRA_DATA_TEXT_CHARACTER_LOCATION_ARG_LENGTH, word.length)
+                })
+                @Suppress("DEPRECATION")
+                val places = node.extras.getParcelableArray(key)?.filterIsInstance<RectF>()?.takeIf { it.size == word.length } ?: continue
+                return Rect().also { places.reduce { whole, next -> RectF(whole).apply { union(next) } }.round(it) }
+            }
+            return null
+        }
+        val deadline = System.currentTimeMillis() + 8000
+        var last: Rect? = null
+        while (System.currentTimeMillis() < deadline) {
+            val now = find()
+            if (now != null && now == last) return now
+            last = now
+            Thread.sleep(300)
+        }
+        throw AssertionError("Not in the preview: $word")
     }
 
     private fun awaitOffScreen(label: String) {
