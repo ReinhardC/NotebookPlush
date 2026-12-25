@@ -300,9 +300,8 @@ class JsonEditorTest {
 
     @Test
     fun aWordHeldInThePreviewIsSelectedInTheSourceBesideIt() {
-        // The preview leaves out empty lines, which put the words far down in the source here.
-        val text = "# Top\n" + "\n".repeat(120) + "tea and tea, un**likely** or [alink](https://example.org)\n\n" +
-            "![shown](gone.png) after\n\n| a | b |\n|---|---|\n| c | inside |\n"
+        val text = "tea and tea, un**likely** or [alink](https://example.org)\n\n" +
+            "![shown](data:image/png;base64,AAAA) after\n\n| a | b |\n|---|---|\n| c | inside |\n" + "\nmore".repeat(120)
         assertTrue(preferences.edit().putString("name", "words.md").putString("text", text).commit())
         scenario = ActivityScenario.launch(MainActivity::class.java)
         awaitEditor(text)
@@ -338,6 +337,8 @@ class JsonEditorTest {
             touch(started, MotionEvent.ACTION_UP, place)
             assertEquals(word, "$start-${start + inSource.length} in view, popup, no keyboard", selected)
         }
+        // The source is at its end, and has to scroll to what the preview shows.
+        scenario!!.onActivity { findEditor(it.window.decorView)!!.run { setSelection(this.text.lineCount - 1, 0) } }
         hold("tea", "tea", nth = 2)
         hold("unlikely", "un**likely")
         hold("after", "after")
