@@ -4,6 +4,14 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ## December 2026
 
+### Duplicate and delete lines
+
+- **Ctrl+D** duplicates the line the cursor is in, and **Ctrl+Shift+K** deletes it. With a selection, both take every line it touches. Ctrl+D used to repeat only the selected text.
+- **In the long tap menu** the two are to the right of Paste, for the whole line even when only a word is selected. With a mouse they are left out, as the keyboard is at hand.
+- A duplicate goes below, and the cursor or selection moves along to the same place in it, so doing it again adds another. After deleting, the cursor stays in its column in the line that moves up.
+- Each is one step for Undo. Deleting leaves the clipboard alone, which **Cut** does not.
+- The buttons of the menu are a little narrower, so that all of them show without scrolling.
+
 ### From a word in the view to its source
 
 - **Hold a word in the Markdown view**, and it is selected in the source beside it, with the usual popup to copy or format it. The source scrolls there if it has to; the view stays where it is, and the keyboard stays closed.

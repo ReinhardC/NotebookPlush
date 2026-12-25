@@ -42,6 +42,7 @@ import com.notebookplush.model.Document
 import com.notebookplush.model.EvenSplit
 import com.notebookplush.model.ImageAccess
 import com.notebookplush.model.JsonFormat
+import com.notebookplush.model.LineCommand
 import com.notebookplush.model.LocalImages
 import com.notebookplush.model.NewFile
 import com.notebookplush.model.PreviewMode
@@ -80,6 +81,7 @@ import com.notebookplush.update.UpdatesDialog
 import com.notebookplush.update.UpdatesViewModel
 import com.notebookplush.ui.ImmersiveSystemBars
 import com.notebookplush.ui.MarkdownActionWindow
+import com.notebookplush.ui.applyLineCommand
 import com.notebookplush.ui.clipboardPicture
 import com.notebookplush.ui.insertPicture
 import com.notebookplush.ui.readPastedPicture
@@ -405,6 +407,7 @@ class MainActivity : ComponentActivity() {
      * Hardware keyboard shortcuts (DeX), handled before the focused view so they work from
      * both the editor and the search field: Ctrl+S save, Ctrl+Shift+S save as, Ctrl+F search, Ctrl+H replace,
      * F3 / Shift+F3 next / previous match, Ctrl+G go to line, and in a JSON tab Ctrl+Shift+C copy path.
+     * In the editor alone: Ctrl+D duplicate line, Ctrl+Shift+K delete line.
      */
     // androidx.core's ComponentActivity marks its override of the public Activity method @RestrictTo,
     // which lint reports for every subclass override; overriding it here is intended.
@@ -434,6 +437,11 @@ class MainActivity : ComponentActivity() {
             ctrl && event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_C && workspace.active.isJson -> {
                 if (event.repeatCount == 0) copyJsonPath()
             }
+            // Sora's own Ctrl+D duplicates only what is selected. Held down, these go on.
+            ctrl && event.keyCode == KeyEvent.KEYCODE_D && activeEditor()?.hasFocus() == true ->
+                activeEditor()?.applyLineCommand(LineCommand.Duplicate)
+            ctrl && event.isShiftPressed && event.keyCode == KeyEvent.KEYCODE_K && activeEditor()?.hasFocus() == true ->
+                activeEditor()?.applyLineCommand(LineCommand.Delete)
             plain && event.keyCode == KeyEvent.KEYCODE_F3 -> {
                 showSource()
                 if (searchQuery.isNullOrEmpty()) openSearch() else findMatch(forward = !event.isShiftPressed)

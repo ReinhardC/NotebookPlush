@@ -9,7 +9,7 @@ enum class MarkdownFormat(val label: String) {
 }
 
 /**
- * One formatting step as a single replacement, so that it is a single undo: put [replacement]
+ * One step of an edit as a single replacement, so that it is a single undo: put [replacement]
  * in place of the text from [start] to [end], then select from [selectionStart] to
  * [selectionEnd] of the text as it then is.
  */

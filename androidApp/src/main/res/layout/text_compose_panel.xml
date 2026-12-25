@@ -6,7 +6,9 @@
 
   It puts the selection popup's buttons in the usual order: select all, then cut, copy, paste.
   Sora's own layout has copy, paste, and cut last. Sora shows and hides each button itself: cut
-  and copy only with a selection, the long-select handle only without one.
+  and copy only with a selection, the long-select handle only without one. After paste come
+  the app's own two for whole lines, which MarkdownActionWindow looks after. The buttons are narrower
+  than Sora's 45dp, so that the six there are with a selection show without scrolling.
 
   Above them it leaves room for the Markdown formatting buttons, which MarkdownActionWindow
   fills in and shows for Markdown tabs only. Their rows are as wide as the popup may get (Sora
@@ -62,7 +64,7 @@
 
             <ImageButton
                 android:id="@+id/panel_btn_select_all"
-                android:layout_width="45dp"
+                android:layout_width="37dp"
                 android:layout_height="45dp"
                 android:background="?android:attr/selectableItemBackground"
                 android:contentDescription="@android:string/selectAll"
@@ -70,7 +72,7 @@
 
             <ImageButton
                 android:id="@+id/panel_btn_cut"
-                android:layout_width="45dp"
+                android:layout_width="37dp"
                 android:layout_height="45dp"
                 android:background="?android:attr/selectableItemBackground"
                 android:contentDescription="@android:string/cut"
@@ -78,7 +80,7 @@
 
             <ImageButton
                 android:id="@+id/panel_btn_copy"
-                android:layout_width="45dp"
+                android:layout_width="37dp"
                 android:layout_height="45dp"
                 android:background="?android:attr/selectableItemBackground"
                 android:contentDescription="@android:string/copy"
@@ -86,15 +88,31 @@
 
             <ImageButton
                 android:id="@+id/panel_btn_paste"
-                android:layout_width="45dp"
+                android:layout_width="37dp"
                 android:layout_height="45dp"
                 android:background="?android:attr/selectableItemBackground"
                 android:contentDescription="@android:string/paste"
                 android:src="@drawable/round_content_paste_20" />
 
             <ImageButton
+                android:id="@+id/panel_btn_duplicate_line"
+                android:layout_width="37dp"
+                android:layout_height="45dp"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@string/duplicate_line"
+                android:src="@drawable/ic_duplicate_line" />
+
+            <ImageButton
+                android:id="@+id/panel_btn_delete_line"
+                android:layout_width="37dp"
+                android:layout_height="45dp"
+                android:background="?android:attr/selectableItemBackground"
+                android:contentDescription="@string/delete_line"
+                android:src="@drawable/ic_delete_line" />
+
+            <ImageButton
                 android:id="@+id/panel_btn_long_select"
-                android:layout_width="45dp"
+                android:layout_width="37dp"
                 android:layout_height="45dp"
                 android:background="?android:attr/selectableItemBackground"
                 android:contentDescription="@string/sora_editor_long_select"

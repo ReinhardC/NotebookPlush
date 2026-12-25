@@ -38,6 +38,7 @@ import com.notebookplush.storage.WorkspaceStore
 import com.notebookplush.storage.WorkspaceSession
 import com.notebookplush.storage.WorkspaceCodec
 import java.io.File
+import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.lang.styling.TextStyle
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.InsetCodeEditor
@@ -357,6 +358,127 @@ class JsonEditorTest {
         touch(started, MotionEvent.ACTION_UP, place)
         scenario!!.onActivity { assertNull(findEditor(it.window.decorView)) }
         assertTrue(preferences.getString("previewMode", null) == PreviewMode.Full.name)
+    }
+
+    @Test
+    fun linesAreDuplicatedAndDeletedByKeysAndFromTheSelectionPopupEachAsOneUndo() {
+        val text = "one\ntwo words\nthree"
+        assertTrue(preferences.edit().putString("name", "lines.txt").putString("text", text).commit())
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(text)
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        fun press(activity: MainActivity, key: Int, shift: Boolean = false) {
+            val meta = KeyEvent.META_CTRL_ON or KeyEvent.META_CTRL_LEFT_ON or
+                if (shift) KeyEvent.META_SHIFT_ON or KeyEvent.META_SHIFT_LEFT_ON else 0
+            for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) {
+                val now = SystemClock.uptimeMillis()
+                activity.dispatchKeyEvent(KeyEvent(now, now, action, key, 0, meta))
+            }
+        }
+        scenario!!.onActivity { activity ->
+            val editor = findEditor(activity.window.decorView)!!
+            fun check(expected: String, line: Int, column: Int) {
+                assertEquals(expected, editor.text.toString())
+                assertEquals("$line:$column", "${editor.cursor.leftLine}:${editor.cursor.leftColumn}")
+            }
+            editor.requestFocus()
+            editor.setSelection(1, 9)
+            press(activity, KeyEvent.KEYCODE_D)
+            check("one\ntwo words\ntwo words\nthree", 2, 9)
+            press(activity, KeyEvent.KEYCODE_D)
+            check("one\ntwo words\ntwo words\ntwo words\nthree", 3, 9)
+            // What is typed right behind a duplicate is an undo of its own, and so is each duplicate.
+            editor.commitText("!")
+            editor.undo()
+            assertEquals("one\ntwo words\ntwo words\ntwo words\nthree", editor.text.toString())
+            editor.undo()
+            assertEquals("one\ntwo words\ntwo words\nthree", editor.text.toString())
+            editor.undo()
+            assertEquals(text, editor.text.toString())
+            editor.setSelection(2, 4)
+            press(activity, KeyEvent.KEYCODE_K, shift = true)
+            check("one\ntwo words", 1, 4)
+            press(activity, KeyEvent.KEYCODE_K, shift = true)
+            check("one", 0, 3)
+            editor.undo()
+            assertEquals("one\ntwo words", editor.text.toString())
+            editor.undo()
+            assertEquals(text, editor.text.toString())
+            activity.openSearch()
+        }
+        // In the search field the keys leave the text alone.
+        val deadline = System.currentTimeMillis() + 8000
+        var searching = false
+        while (System.currentTimeMillis() < deadline && !searching) {
+            Thread.sleep(50)
+            scenario!!.onActivity { searching = !findEditor(it.window.decorView)!!.hasFocus() }
+        }
+        assertTrue("The search field has the focus", searching)
+        scenario!!.onActivity { activity ->
+            press(activity, KeyEvent.KEYCODE_D)
+            press(activity, KeyEvent.KEYCODE_K, shift = true)
+            val editor = findEditor(activity.window.decorView)!!
+            assertEquals(text, editor.text.toString())
+            // A word held in the text, which is where the popup comes from.
+            editor.requestFocus()
+            editor.setSelectionRegion(1, 4, 1, 9, SelectionChangeEvent.CAUSE_LONG_PRESS)
+        }
+
+        fun tap(label: String) {
+            val place = awaitOnScreen(label)
+            val started = SystemClock.uptimeMillis()
+            for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+                val event = MotionEvent.obtain(started, SystemClock.uptimeMillis(), action, place.exactCenterX(), place.exactCenterY(), 0)
+                event.source = InputDevice.SOURCE_TOUCHSCREEN
+                assertTrue(automation.injectInputEvent(event, true))
+                event.recycle()
+            }
+        }
+        // All the buttons show, side by side.
+        val buttons = listOf(android.R.string.selectAll, android.R.string.cut, android.R.string.copy, android.R.string.paste)
+            .map(context::getString) + listOf("Duplicate line", "Delete line")
+        val places = buttons.map(::awaitOnScreen)
+        assertEquals("Buttons of one width: $places", 1, places.map { it.width() }.distinct().size)
+        places.zipWithNext { left, right -> assertEquals("$places", left.right, right.left) }
+        tap("Duplicate line")
+        awaitEditor("one\ntwo words\ntwo words\nthree")
+        scenario!!.onActivity { activity ->
+            val cursor = findEditor(activity.window.decorView)!!.cursor
+            assertEquals("The word is selected in the duplicate", "2:4-2:9",
+                "${cursor.leftLine}:${cursor.leftColumn}-${cursor.rightLine}:${cursor.rightColumn}")
+        }
+        Thread.sleep(500)
+        // The popup has moved along, and leaves the duplicate in sight.
+        val popup = awaitOnScreen("Delete line")
+        scenario!!.onActivity { activity ->
+            val editor = findEditor(activity.window.decorView)!!
+            val bottom = IntArray(2).also(editor::getLocationOnScreen)[1] + editor.layout.getCharLayoutOffset(2, 0)[0] - editor.offsetY
+            assertTrue("$popup is over the row that ends at $bottom", popup.top >= bottom || popup.bottom <= bottom - editor.rowHeight)
+        }
+        tap("Delete line")
+        awaitEditor(text)
+        awaitOffScreen("Delete line")
+
+        // Selected with the mouse, the popup has no such buttons.
+        scenario!!.onActivity { activity ->
+            val editor = findEditor(activity.window.decorView)!!
+            val y = editor.layout.getCharLayoutOffset(1, 0)[0] - editor.rowHeight / 2f - editor.offsetY
+            val started = SystemClock.uptimeMillis()
+            for ((step, action) in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_MOVE, MotionEvent.ACTION_UP).withIndex()) {
+                val x = editor.getOffset(1, 0) + editor.dpUnit * 25 * step
+                val mouse = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE }
+                val place = MotionEvent.PointerCoords().apply { this.x = x; this.y = y; pressure = 1f; size = 1f }
+                val event = MotionEvent.obtain(started, started + step * 20, action, 1, arrayOf(mouse), arrayOf(place), 0,
+                    if (action == MotionEvent.ACTION_UP) 0 else MotionEvent.BUTTON_PRIMARY, 1f, 1f, 0, 0, InputDevice.SOURCE_MOUSE, 0)
+                editor.dispatchTouchEvent(event)
+                event.recycle()
+            }
+            assertTrue("The mouse has selected something", editor.cursor.isSelected)
+        }
+        awaitOnScreen(context.getString(android.R.string.copy))
+        assertNull(onScreen("Duplicate line"))
+        assertNull(onScreen("Delete line"))
     }
 
     @Test

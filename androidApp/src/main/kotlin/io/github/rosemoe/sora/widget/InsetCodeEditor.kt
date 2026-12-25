@@ -107,6 +107,10 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
     var mouseDown = false
         private set
 
+    /** Whether it was a mouse, and not a finger, that last pressed on the editor. */
+    var usedByMouse = false
+        private set
+
     /**
      * Sora's mouse path asks its touch path whether a press landed on a scrollbar, and the touch
      * path also takes hold of a selection handle under the press. The mouse path never lets it go
@@ -149,6 +153,7 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
         scrollbar.onTouch(event)
+        usedByMouse = event.isFromSource(InputDevice.SOURCE_MOUSE)
         if (event.isFromSource(InputDevice.SOURCE_MOUSE)) return onMouse(event)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) {
             relayDriver = event.getPointerId(0)

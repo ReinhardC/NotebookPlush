@@ -16,7 +16,10 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import com.notebookplush.R
+import com.notebookplush.model.FormatEdit
+import com.notebookplush.model.LineCommand
 import com.notebookplush.model.MarkdownFormat
+import com.notebookplush.model.editLines
 import com.notebookplush.model.formatMarkdown
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.InsetCodeEditor
@@ -30,11 +33,19 @@ import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
  *
  * A formatting button leaves the popup up and the words selected, so one format can follow
  * another; Sora's own buttons close it as they always did.
+ *
+ * To the right of Sora's buttons are two for whole lines. They are for fingers: whoever selects with
+ * a mouse has the keyboard for them.
  */
 internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : EditorTextActionWindow(codeEditor) {
     private val formats: View = view.findViewById(R.id.markdown_formats)
     private val divider: View = view.findViewById(R.id.markdown_formats_divider)
     private val buttons = mutableListOf<View>()
+    private val lineButtons = mapOf(LineCommand.Duplicate to R.id.panel_btn_duplicate_line, LineCommand.Delete to R.id.panel_btn_delete_line)
+        .map { (command, id) -> view.findViewById<View>(id).apply {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) tooltipText = contentDescription
+            setOnClickListener { codeEditor.applyLineCommand(command) }
+        } }
     /** False while Sora's constructor runs, which calls [applyColorScheme] before the fields above are set. */
     private var built = false
 
@@ -50,6 +61,7 @@ internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : Editor
     init {
         fill(view.findViewById(R.id.markdown_inline_formats), MarkdownFormat.entries.filter { it.inline })
         fill(view.findViewById(R.id.markdown_block_formats), MarkdownFormat.entries.filterNot { it.inline })
+        buttons += lineButtons
         built = true
         tint()
     }
@@ -83,8 +95,10 @@ internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : Editor
      * its end when there is no room above, clear of the bars that cover the editor's edges.
      */
     override fun displayWindow() {
-        if (!codeEditor.isInMouseMode) return super.displayWindow()
         val inset = codeEditor as? InsetCodeEditor
+        val forLines = codeEditor.isEditable && inset?.usedByMouse != true
+        lineButtons.forEach { it.visibility = if (forLines) View.VISIBLE else View.GONE }
+        if (!codeEditor.isInMouseMode) return super.displayWindow()
         if (inset?.mouseDown == true) return
         super.displayWindow()
         val cursor = codeEditor.cursor
@@ -165,10 +179,22 @@ private fun heading(button: TextView, text: String) {
  * selection put where the format leaves it.
  */
 internal fun CodeEditor.applyMarkdownFormat(format: MarkdownFormat) {
+    if (isEditable) make(formatMarkdown(text.toString(), cursor.left, cursor.right, format))
+}
+
+/** [command] on the lines of the editor's caret or selection. */
+internal fun CodeEditor.applyLineCommand(command: LineCommand) {
     if (!isEditable) return
+    val edit = editLines(text.toString(), cursor.left, cursor.right, command) ?: return
+    // Of edits that meet and soon follow each other Sora makes one undo, unless they are batches.
+    text.beginBatchEdit()
+    try { make(edit) } finally { text.endBatchEdit() }
+}
+
+private fun CodeEditor.make(edit: FormatEdit) {
     val content = text
-    val edit = formatMarkdown(content.toString(), cursor.left, cursor.right, format)
-    if (edit.start != edit.end || edit.replacement.isNotEmpty()) content.replace(edit.start, edit.end, edit.replacement)
+    if (edit.replacement.isNotEmpty()) content.replace(edit.start, edit.end, edit.replacement)
+    else if (edit.start != edit.end) content.delete(edit.start, edit.end)
     val from = content.indexer.getCharPosition(edit.selectionStart)
     if (edit.selectionStart == edit.selectionEnd) setSelection(from.line, from.column)
     else content.indexer.getCharPosition(edit.selectionEnd).let { setSelectionRegion(from.line, from.column, it.line, it.column) }
