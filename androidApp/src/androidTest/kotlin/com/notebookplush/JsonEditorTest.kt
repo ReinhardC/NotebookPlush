@@ -1063,7 +1063,8 @@ class JsonEditorTest {
             }
             return null
         }
-        val deadline = System.currentTimeMillis() + 8000
+        // On a slow emulator the first look alone can take 10 s: the preview is only just being drawn.
+        val deadline = System.currentTimeMillis() + 30000
         var last: Rect? = null
         while (System.currentTimeMillis() < deadline) {
             val now = find()
