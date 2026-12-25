@@ -296,6 +296,7 @@ class MainActivity : ComponentActivity() {
                 onSaveAs = { saveDocumentAs() },
                 onShare = { shareDocument() },
                 onNew = { newDocument(it) }, onSelect = { selectDocument(it); askAboutChange(it) },
+                onMove = { id, place -> change(workspace.move(id, place)) },
                 changedFiles = changedFiles, unreachableFiles = unreachableFiles,
                 onCloseTabs = { ids, keepId, onClosed -> requestCloseTabs(ids, keepId, onClosed) },
                 onRename = { id, name -> renameDocument(id, name) },

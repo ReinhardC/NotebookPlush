@@ -33,12 +33,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -113,12 +115,14 @@ import com.notebookplush.ui.CloseOtherTabsIcon
 import com.notebookplush.ui.EraserButton
 import com.notebookplush.ui.LocalPalette
 import com.notebookplush.ui.MarkdownPreview
+import com.notebookplush.ui.TabDrag
 import com.notebookplush.ui.TablePreview
 import com.notebookplush.ui.ResetButton
 import com.notebookplush.ui.ScrollTogether
 import com.notebookplush.ui.TouchedPane
 import com.notebookplush.ui.icon
 import com.notebookplush.ui.scrollsTogether
+import com.notebookplush.ui.tabDrag
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -132,6 +136,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
@@ -147,6 +152,8 @@ private val HandleLength = 48.dp
 /** The place around the handle that takes hold of it, from the divider on: the editor's edge is its scrollbar's. */
 private val GripDepth = 32.dp
 private val GripLength = 72.dp
+/** Space between the tabs of the file bar. */
+private val TabGap = 4.dp
 /** Space inside the find tab either side of its buttons and field. */
 private val TabInset = 6.dp
 /** Width of the concave curves that join the find tab's sides to the toolbar. */
@@ -244,6 +251,8 @@ fun App(
     /** The + tab: plain text on a tap, the kind chosen from its long-press menu otherwise. */
     onNew: (NewFile) -> Unit,
     onSelect: (Long) -> Unit,
+    /** Puts a tab at a place among the others, counted from 0, as it is dragged there. */
+    onMove: (Long, Int) -> Unit,
     /** Tabs to mark: another app changed their file while they have text of their own. */
     changedFiles: Set<Long>,
     /** Tabs whose file cannot be read, which count as unsaved. */
@@ -421,7 +430,7 @@ fun App(
                     localImages, onAllowLocalImages, onDeclineLocalImages, onTask, together, editor)
                 FileBar(workspace, changedFiles, unreachableFiles, onEmptyTap = { goTo(DocumentEnd.Top) },
                     onNew = { showingSettings = false; onNew(it) },
-                    onSelect = { showingSettings = false; onSelect(it) },
+                    onSelect = { showingSettings = false; onSelect(it) }, onMove = onMove,
                     onClose = { id -> onCloseTabs(setOf(id), null) { lastDocumentId = it } },
                     onCloseAll = {
                         onCloseTabs(workspace.documents.map { it.id }.toSet(), null) {
@@ -876,6 +885,7 @@ private fun FileBar(
     onEmptyTap: () -> Unit,
     onNew: (NewFile) -> Unit,
     onSelect: (Long) -> Unit,
+    onMove: (Long, Int) -> Unit,
     onClose: (Long) -> Unit,
     onCloseAll: () -> Unit,
     onCloseOthers: (Long) -> Unit,
@@ -891,17 +901,25 @@ private fun FileBar(
 ) {
     val colors = MaterialTheme.colors
     val newTabReveal = remember { BringIntoViewRequester() }
+    val density = LocalDensity.current
+    val scroll = rememberScrollState()
+    val order by rememberUpdatedState(workspace.documents.map { it.id })
+    val moved by rememberUpdatedState(onMove)
+    val drag = remember(density) { TabDrag(scroll, density, TabGap, { order }, { id, place -> moved(id, place) }) }
+    LaunchedEffect(drag, drag.taken) { drag.run() }
+    val starts = if (drag.lifted != null) drag.starts() else null
     // The mark deliberately overflows this slim strip onto the text below it.
     Box(Modifier.fillMaxWidth().height(FileBarHeight).background(toolbarColor(barOpacity)).onEmptyTap(onEmptyTap)) {
         BoxWithConstraints(Modifier.fillMaxSize().padding(start = if (showLogo) 90.dp else 4.dp, end = 4.dp)) {
             // The row takes the taps that just miss a tab, between two or above one, so that they do not
             // count as on the empty bar.
-            Row(Modifier.fillMaxSize().horizontalScroll(rememberScrollState()).widthIn(min = maxWidth)
+            Row(Modifier.fillMaxSize().horizontalScroll(scroll).widthIn(min = maxWidth)
                 .wrapContentWidth(Alignment.End).onEmptyTap {},
-                verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                workspace.documents.forEach { document ->
+                verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(TabGap)) {
+                workspace.documents.forEachIndexed { index, document ->
                     key(document.id) {
                         val active = !showingSettings && document.id == workspace.activeId
+                        val start = starts?.get(index)
                         val reveal = remember { BringIntoViewRequester() }
                         LaunchedEffect(workspace.activeId, workspace.documents.size, showingSettings) {
                             if (active) {
@@ -915,7 +933,10 @@ private fun FileBar(
                             { onCloseOthers(document.id) }, workspace.documents.size > 1 || settingsOpen,
                             { onRename(document.id) },
                             document.sourceUri?.let { { onReload(document.id) } },
-                            Modifier.bringIntoViewRequester(reveal))
+                            Modifier.zIndex(if (drag.lifted == document.id) 1f else 0f)
+                                .offset { IntOffset(if (start == null) 0 else drag.offset(document.id, start), 0) }
+                                .onSizeChanged { drag.measured(document.id, it.width) }
+                                .bringIntoViewRequester(reveal), drag, document.id)
                     }
                 }
                 if (settingsOpen) {
@@ -1007,15 +1028,18 @@ private fun NewFileTab(onNew: (NewFile) -> Unit, modifier: Modifier) {
 private fun FileTab(name: String, modified: Boolean, changedOutside: Boolean, icon: ImageVector, active: Boolean,
     onClick: () -> Unit, onClose: () -> Unit, onCloseAll: () -> Unit,
     onCloseOthers: () -> Unit, hasOtherTabs: Boolean, onRename: (() -> Unit)?, onReload: (() -> Unit)?,
-    modifier: Modifier) {
+    modifier: Modifier, drag: TabDrag? = null, id: Long? = null) {
     val colors = MaterialTheme.colors
     var menu by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(topStart = 11.dp, topEnd = 11.dp)
-    val face = tabFace(active)
+    val lifted = id != null && drag?.lifted == id
+    // Over the other tabs a lifted one has to hide them, as thin as the tabs behind the active one are.
+    val face = if (lifted) tabFace(active).compositeOver(toolbarColor(1f)) else tabFace(active)
     val ink = if (active) colors.primary else tabBehindInk()
     Box(modifier) {
-        Row(Modifier.height(46.dp).widthIn(min = 88.dp, max = 168.dp).shadow(if (active) 6.dp else 2.dp, shape)
+        Row(Modifier.height(46.dp).widthIn(min = 88.dp, max = 168.dp).shadow(if (lifted) 10.dp else if (active) 6.dp else 2.dp, shape)
             .background(face, shape).clip(shape).onRightClick { menu = true }
+            .then(if (drag == null || id == null) Modifier else Modifier.tabDrag(drag, id, { menu }, { menu = false }))
             .combinedClickable(role = Role.Tab, onClick = onClick,
                 onLongClick = { menu = true }, onLongClickLabel = "Tab options")
             .semantics { selected = active; contentDescription = when {

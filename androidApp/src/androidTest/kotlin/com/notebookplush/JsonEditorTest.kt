@@ -1,5 +1,6 @@
 package com.notebookplush
 
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -7,11 +8,16 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Rect
 import android.os.Build
+import android.os.SystemClock
+import android.view.InputDevice
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsetsController
+import android.view.accessibility.AccessibilityNodeInfo
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -246,6 +252,42 @@ class JsonEditorTest {
         scenario!!.recreate()
         awaitEditor("")
         awaitWorkspace { it.documents.size == 1 && it.activeId == 3L && it.active.text.isEmpty() }
+    }
+
+    @Test
+    fun aHeldTabMovedSidewaysClosesItsMenuAndTakesAnotherPlace() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(sample)
+        scenario!!.onActivity { it.newDocument() }
+        awaitEditor("")
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        val held = awaitOnScreen("File tab: test.json")
+        val other = awaitOnScreen("File tab: untitled.txt")
+        assertTrue("A new file is right of the others", held.left < other.left)
+        val started = SystemClock.uptimeMillis()
+        fun touch(action: Int, x: Int) {
+            val event = MotionEvent.obtain(started, SystemClock.uptimeMillis(), action, x.toFloat(), held.centerY().toFloat(), 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            assertTrue(automation.injectInputEvent(event, true))
+            event.recycle()
+        }
+        // Held only, the tab opens its menu, and stays where it is.
+        touch(MotionEvent.ACTION_DOWN, held.centerX())
+        awaitOnScreen("Close all tabs")
+        // The same finger moves on: the menu makes way, and the tab comes along.
+        for (step in 1..20) {
+            touch(MotionEvent.ACTION_MOVE, held.centerX() + (other.right - held.centerX()) * step / 20)
+            Thread.sleep(16)
+        }
+        awaitOffScreen("Close all tabs")
+        touch(MotionEvent.ACTION_UP, other.right)
+        awaitWorkspace { workspace -> workspace.documents.map { it.id } == listOf(2L, 1L) && workspace.activeId == 2L }
+        awaitEditor("")
+        // The order is there again at the next start, and the menu is not.
+        scenario!!.recreate()
+        assertTrue(awaitOnScreen("File tab: untitled.txt").left < awaitOnScreen("File tab: test.json").left)
+        awaitOffScreen("Close all tabs")
     }
 
     @Test
@@ -785,6 +827,35 @@ class JsonEditorTest {
                 checkTouch(99)
             }
         }
+    }
+
+    /** Where something with this text or description is, in any window of the app, menus included. */
+    private fun onScreen(label: String): Rect? {
+        fun find(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+            if (node == null || node.text?.toString() == label || node.contentDescription?.toString() == label) return node
+            for (index in 0 until node.childCount) find(node.getChild(index))?.let { return it }
+            return null
+        }
+        return InstrumentationRegistry.getInstrumentation().uiAutomation.windows
+            .firstNotNullOfOrNull { find(it.root) }?.let { node -> Rect().also(node::getBoundsInScreen) }
+    }
+
+    private fun awaitOnScreen(label: String): Rect {
+        val deadline = System.currentTimeMillis() + 8000
+        while (System.currentTimeMillis() < deadline) {
+            onScreen(label)?.let { return it }
+            Thread.sleep(50)
+        }
+        throw AssertionError("Not on the screen: $label")
+    }
+
+    private fun awaitOffScreen(label: String) {
+        val deadline = System.currentTimeMillis() + 8000
+        while (System.currentTimeMillis() < deadline) {
+            if (onScreen(label) == null) return
+            Thread.sleep(50)
+        }
+        fail("Still on the screen: $label")
     }
 
     private fun clearWorkspace() {

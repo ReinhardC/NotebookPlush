@@ -4,6 +4,13 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ## December 2026
 
+### Tabs in your own order
+
+- **Hold a tab, then move it sideways** to put it in another place. Holding it opens its menu, as before; the menu closes as soon as the tab moves along. Lift the finger without moving, and the menu stays. A swipe that does not hold first still scrolls the tabs.
+- **With a mouse**, drag the tab right away. A click still selects it, and a right click opens its menu.
+- The other tabs make room as you go. Near an end of the tab bar the tabs scroll, faster the closer you get, so a tab can go to a place that is not in view.
+- Dragging a tab does not select it. The order is kept when the app closes. **Settings** and **+** stay at the end.
+
 ### Copy path for JSON
 
 - **Copy path** in the **⋮** menu of a `.json` tab tells where the cursor is, as a path such as `users[3].address.city`, and copies it. The path stands at the right of the item, in gray. A long one is shortened there at its front; the copy is always the whole path.

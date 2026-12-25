@@ -69,6 +69,12 @@ data class Workspace(
         copy(documents = documents.map { if (it.id == id) change(it) else it })
     fun select(id: Long): Workspace = if (documents.any { it.id == id }) copy(activeId = id) else this
     fun add(document: Document): Workspace = copy(documents = documents + document, activeId = document.id)
+    /** Puts [id] at [place] in the order of the tabs, counted from 0. */
+    fun move(id: Long, place: Int): Workspace {
+        val moved = documents.firstOrNull { it.id == id } ?: return this
+        val others = documents.filterNot { it.id == id }
+        return copy(documents = others.toMutableList().apply { add(place.coerceIn(0, others.size), moved) })
+    }
     fun close(id: Long): Workspace = close(setOf(id))
     fun close(ids: Set<Long>, keepId: Long? = null): Workspace {
         val remaining = documents.filterNot { it.id in ids }
