@@ -65,7 +65,7 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 - Tap the box of a task in the Markdown view to tick or clear it; the file's text changes with it.
 - In split view, hold a word in the Markdown view to select it in the source.
 - In a Markdown tab the selection popup adds formatting above cut, copy, and paste: bold, italic, underline, strikethrough, code, link, headings, lists, tasks, and quote. Each format is a toggle; the eraser clears formatting while keeping the words, and takes a bullet, heading, or quote mark off only where the whole line is selected. Each edit is one undo step. **Markdown popup toolbar buttons** in Settings chooses which icons appear.<br/>
-  <img src="docs/screenshots/part-selection.png" alt="The popup over a selected word: bold, italic, underline, strikethrough, code, and link, then headings, lists, task, and quote, then select all, cut, copy, and paste" width="520"/>
+  <img src="docs/screenshots/part-selection.png" alt="The popup over selected words, the text showing through it: bold, italic, code, link, and two headings, then lists, task, quote, and the eraser, then select all, cut, copy, paste, duplicate line, and delete line" width="520"/>
 - In Settings, **Markdown reference in new files** fills a new Markdown file with the reference page, **Fit Markdown view to width** lets it use a wide pane instead of a centered column, and **Black on white Markdown view** draws it as black text on a white page, in dark mode too.
 
 ### Tables
