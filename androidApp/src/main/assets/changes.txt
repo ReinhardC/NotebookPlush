@@ -1,6 +1,7 @@
 2026-12-26
 - Markdown and tables: switching between the source and the view keeps your place
 - Markdown: holding a word selects symbols such as ● and ○ too, and works in a zoomed table
+- Markdown: a word held in the view is no longer under the long tap menu when the source scrolls
 
 2026-12-25
 - Tabs: hold one, then move it sideways to put it elsewhere; a mouse drags it without holding

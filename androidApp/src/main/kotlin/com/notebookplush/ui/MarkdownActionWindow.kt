@@ -160,14 +160,19 @@ internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : Editor
         val inset = codeEditor as? InsetCodeEditor
         val cursor = codeEditor.cursor
         val row = codeEditor.rowHeight
-        fun rowBottom(line: Int, column: Int) = codeEditor.layout.getCharLayoutOffset(line, column)[0].toInt() - codeEditor.offsetY
+        // Words out of view, such as one held in the preview, are still being scrolled to. It goes beside the place where they come to rest.
+        val scroller = codeEditor.scroller
+        val scrollX = if (scroller.isFinished) codeEditor.offsetX else scroller.finalX
+        val scrollY = if (scroller.isFinished) codeEditor.offsetY else scroller.finalY
+        fun rowBottom(line: Int, column: Int) = codeEditor.layout.getCharLayoutOffset(line, column)[0].toInt() - scrollY
         val handle = if (inset?.usedByMouse == true) 0 else dp(if (cursor.isSelected) SelectionHandle else CaretHandle)
         val top = popupTop(
             rowsTop = rowBottom(cursor.leftLine, cursor.leftColumn) - row, rowsBottom = rowBottom(cursor.rightLine, cursor.rightColumn),
             height = height, viewTop = inset?.obscuredTop ?: 0, viewBottom = codeEditor.height - (inset?.obscuredBottom ?: 0),
             gapAbove = row / 2, gapBelow = row / 2 + handle,
         )
-        val middle = (codeEditor.getOffset(cursor.leftLine, cursor.leftColumn) + codeEditor.getOffset(cursor.rightLine, cursor.rightColumn)) / 2f
+        val middle = (codeEditor.getOffset(cursor.leftLine, cursor.leftColumn) + codeEditor.getOffset(cursor.rightLine, cursor.rightColumn)) / 2f +
+            codeEditor.offsetX - scrollX
         return Point((middle - width / 2f).toInt(), top)
     }
 

@@ -340,6 +340,11 @@ class JsonEditorTest {
             }
             touch(started, MotionEvent.ACTION_UP, place)
             assertEquals(word, "$start-${start + inSource.length} in view, popup, no keyboard", selected)
+            val popup = awaitPopup()
+            val rows = selectedRows()
+            assertTrue("$word: $popup is off $rows", popup.bottom <= rows.first || popup.top >= rows.last)
+            // In a small window it reaches over the preview, where the next word may be.
+            inEditor { it.popup().dismiss() }
         }
         // The preview opens where the source is. Then the source goes to its end, and has to scroll to what the preview shows.
         awaitInPreview("tea", 1)
@@ -497,13 +502,7 @@ class JsonEditorTest {
         automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         scenario!!.onActivity { it.setPreviewMode(PreviewMode.Off) }
 
-        /** The selected rows on the screen. */
-        fun rows(): IntRange = inEditor { editor ->
-            val top = IntArray(2).also(editor::getLocationOnScreen)[1] - editor.offsetY
-            val cursor = editor.cursor
-            top + editor.layout.getCharLayoutOffset(cursor.leftLine, 0)[0].toInt() - editor.rowHeight..
-                top + editor.layout.getCharLayoutOffset(cursor.rightLine, 0)[0].toInt()
-        }
+        fun rows() = selectedRows()
         fun select(first: Int, last: Int) = inEditor { editor ->
             editor.requestFocus()
             editor.setSelectionRegion(first, 0, last, 4, SelectionChangeEvent.CAUSE_LONG_PRESS)
@@ -562,6 +561,41 @@ class JsonEditorTest {
         select(20, 20)
         popup = awaitPopup()
         assertTrue("$popup is by ${rows()}", popup.bottom <= rows().first && popup.bottom > rows().first - popup.height())
+    }
+
+    @Test
+    fun theSelectionPopupIsBesideWordsTheSourceHasToScrollTo() {
+        val text = (1..300).joinToString("\n") { "line $it " + "goes on ".repeat(60) + "end" }
+        assertTrue(preferences.edit().putString("name", "far.md").putString("text", text).putBoolean("wrap", false).commit())
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(text)
+
+        /** Selects from the column [from] to [to], and returns the popup with where the words are. */
+        fun select(line: Int, from: Int, to: Int): Triple<Rect, IntRange, Int> {
+            val before = inEditor { editor ->
+                val before = editor.offsetX to editor.offsetY
+                editor.requestFocus()
+                editor.setSelectionRegion(line, from, line, to, SelectionChangeEvent.CAUSE_LONG_PRESS)
+                before
+            }
+            val popup = awaitPopup()
+            val middle = inEditor { editor ->
+                assertTrue("The source scrolled to line $line", editor.offsetX to editor.offsetY != before)
+                assertTrue(editor.scroller.isFinished)
+                IntArray(2).also(editor::getLocationOnScreen)[0] + ((editor.getOffset(line, from) + editor.getOffset(line, to)) / 2).toInt()
+            }
+            return Triple(popup, selectedRows(), middle)
+        }
+
+        // Further down, the words come to rest at the lower edge, and further up at the upper one.
+        select(250, 0, 4).let { (popup, rows) -> assertTrue("$popup is above $rows", popup.bottom <= rows.first) }
+        select(20, 0, 4).let { (popup, rows) -> assertTrue("$popup is below $rows", popup.top >= rows.last) }
+        // At the far end of a line as well.
+        val end = text.lines()[200].length
+        select(200, end - 3, end).let { (popup, rows, middle) ->
+            assertTrue("$popup is above $rows", popup.bottom <= rows.first)
+            assertTrue("$popup is over $middle", middle in popup.left..popup.right)
+        }
     }
 
     @Test
@@ -1250,6 +1284,14 @@ class JsonEditorTest {
     }
 
     private fun View.onScreen() = IntArray(2).also(::getLocationOnScreen).let { Rect(it[0], it[1], it[0] + width, it[1] + height) }
+
+    /** The rows of the selection on the screen. */
+    private fun selectedRows(): IntRange = inEditor { editor ->
+        val top = IntArray(2).also(editor::getLocationOnScreen)[1] - editor.offsetY
+        val cursor = editor.cursor
+        top + editor.layout.getCharLayoutOffset(cursor.leftLine, cursor.leftColumn)[0].toInt() - editor.rowHeight..
+            top + editor.layout.getCharLayoutOffset(cursor.rightLine, cursor.rightColumn)[0].toInt()
+    }
 
     /** Where the selection popup is on the screen, once it is at rest. */
     private fun awaitPopup(): Rect {
