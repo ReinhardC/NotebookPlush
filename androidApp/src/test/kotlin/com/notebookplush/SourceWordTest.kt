@@ -4,6 +4,7 @@ import com.notebookplush.model.SourceMark
 import com.notebookplush.model.SourceWord
 import com.notebookplush.model.codeMarks
 import com.notebookplush.model.sourceWord
+import com.notebookplush.model.symbolsAt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -80,5 +81,15 @@ class SourceWordTest {
         assertFalse(word.isIn("a new word"))
         assertFalse(word.isIn("the wor"))
         assertFalse(word.isIn(""))
+    }
+
+    @Test fun aSymbolIsTakenWithTheOnesNextToIt() {
+        assertEquals(0..0, symbolsAt("●", 0))
+        assertEquals(2..2, symbolsAt("x ○ y", 2))
+        for (index in 0..4) assertEquals(0..4, symbolsAt("●●●○○", index))
+        // A letter ends them, and an emoji of several characters stays in one piece.
+        assertEquals(3..3, symbolsAt("tea●2", 3))
+        assertEquals(1..4, symbolsAt("a\uD83D\uDC4D\uD83C\uDFFDb", 2))
+        for (index in listOf(-1, 0, 2, 3, 9)) assertNull(symbolsAt("a● 1", index))
     }
 }

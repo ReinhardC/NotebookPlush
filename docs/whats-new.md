@@ -4,6 +4,12 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ## December 2026
 
+### Holding symbols, and words in a zoomed table
+
+- **Holding a word in the Markdown view** to select it in the source works for symbols as well, such as ● and ○ in a table. Symbols without a gap between them, such as ●●○, are selected together.
+- It also works in a **table that you pinched larger**: the table stays up while the word is selected in the source beside it.
+- In a table that is drawn small to fit, a finger may now be as far beside a word as elsewhere.
+
 ### The same place in the source and the view
 
 - **Switching between the source and the view keeps your place**, for Markdown and for tables. The view opens at the part the source is showing; it used to open at the top. Going back, the source starts with the paragraph or the row that the view started with.

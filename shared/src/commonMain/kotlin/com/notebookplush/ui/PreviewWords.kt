@@ -51,11 +51,12 @@ import com.notebookplush.model.SourceMark
 import com.notebookplush.model.SourceWord
 import com.notebookplush.model.codeMarks
 import com.notebookplush.model.sourceWord
+import com.notebookplush.model.symbolsAt
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.ast.ASTNode
 
 /** How far beside a word a finger may be and still hold it. */
-private val WordReach = 12.dp
+internal val WordReach = 12.dp
 
 /** The tag of the notes in a text that say where in the source the next piece of it is. */
 private const val SourceTag = "source"
@@ -102,12 +103,26 @@ internal class PreviewWords {
     fun at(point: Offset, reach: Float): SourceWord? {
         val pane = pane?.takeIf { it.isAttached } ?: return null
         // What is scrolled out of sight has no bounds here.
+        return at(point, pane, reach, clipped = true)
+    }
+
+    /** The word held in what [zoom] shows larger, at [point] of the pane. */
+    fun at(point: Offset, zoom: ImageZoom, reach: Float): SourceWord? {
+        val under = zoom.inText(point) ?: return null
+        // All of it can be moved into view there, whatever the text around it is scrolled to.
+        return at(under.point, under.place, reach / under.enlarged, clipped = false)
+    }
+
+    private fun at(point: Offset, area: LayoutCoordinates, reach: Float, clipped: Boolean): SourceWord? {
         val text = texts.filter { it.isAttached && it.layout != null }
-            .map { it to pane.localBoundingBoxOf(it.requireLayoutCoordinates()) }
+            .map { it to area.localBoundingBoxOf(it.requireLayoutCoordinates(), clipped) }
             .filter { (_, bounds) -> point.y >= bounds.top && point.y < bounds.bottom && bounds.beside(point.x) <= reach }
             .minByOrNull { (_, bounds) -> bounds.beside(point.x) }?.first ?: return null
         val layout = text.layout ?: return null
-        val word = layout.wordAt(text.requireLayoutCoordinates().localPositionOf(pane, point), reach) ?: return null
+        val place = text.requireLayoutCoordinates().localPositionOf(area, point)
+        // A table can be drawn smaller than its texts were laid out.
+        val besides = text.requireLayoutCoordinates().localPositionOf(area, point + Offset(reach, 0f)).x - place.x
+        val word = layout.wordAt(place, besides) ?: return null
         val shown = layout.layoutInput.text
         val marks = text.code?.let { codeMarks(source, it.start, it.end, shown.text) }
             ?: shown.getStringAnnotations(SourceTag, 0, shown.length).map { SourceMark(it.start, it.item.toInt()) }
@@ -120,13 +135,16 @@ private fun Rect.beside(x: Float): Float = maxOf(left - x, x - right, 0f)
 
 private fun TextLayoutResult.wordAt(place: Offset, reach: Float): TextRange? {
     val text = layoutInput.text
-    // The nearest gap between two characters is on either side of the one under the finger.
+    // The nearest gap between two characters is on either side of the one under the finger. Blanks are
+    // passed over: the text of a table's cell ends with one.
     val gap = getOffsetForPosition(place)
-    val held = listOf(gap - 1, gap).filter { it in text.indices && !text[it].isWhitespace() }
+    val held = listOfNotNull((gap - 1 downTo 0).firstOrNull { !text[it].isWhitespace() }, (gap until text.length).firstOrNull { !text[it].isWhitespace() })
         .map { it to getBoundingBox(it) }
         .filter { (_, box) -> place.y >= box.top && place.y < box.bottom && box.beside(place.x) <= reach }
         .minByOrNull { (_, box) -> box.beside(place.x) }?.first ?: return null
+    // Android takes only letters and digits for words, and a symbol such as ● for none.
     return getWordBoundary(held).takeIf { held in it.start until it.end }
+        ?: symbolsAt(text.text, held)?.let { TextRange(it.first, it.last + 1) }
 }
 
 private class LayoutTaker(private val words: PreviewWords) : ExtendedSpanPainter() {

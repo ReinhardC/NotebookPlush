@@ -24,6 +24,20 @@ fun sourceWord(source: String, shown: String, marks: List<SourceMark>, start: In
     return if (last < first) null else SourceWord(first, source.substring(first, last + 1))
 }
 
+/**
+ * The symbols without a gap between them that the character at [index] of [text] is one of, such as ●●○. Null
+ * for a blank, a letter, or a digit.
+ */
+fun symbolsAt(text: String, index: Int): IntRange? {
+    fun isSymbol(at: Int) = at in text.indices && !text[at].isWhitespace() && !text[at].isLetterOrDigit()
+    if (!isSymbol(index)) return null
+    var first = index
+    var last = index
+    while (isSymbol(first - 1)) first--
+    while (isSymbol(last + 1)) last++
+    return first..last
+}
+
 /** Where [source] has the character at [index] of [shown]. */
 private fun sourcePlace(source: String, shown: String, marks: List<SourceMark>, index: Int): Int? {
     // Of several marks at one place the last in the source counts: the others are of what is not shown.

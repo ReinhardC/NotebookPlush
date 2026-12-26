@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,6 +91,9 @@ internal fun rememberImageZoom(): ImageZoom {
     val flick = with(LocalDensity.current) { Flick.toPx() }
     return remember(scope, decay, flick) { ImageZoom(scope, decay, flick) }
 }
+
+/** A [point] of what has its [place] in the text, and how much it is [enlarged]. */
+internal class PlaceInText(val place: LayoutCoordinates, val point: Offset, val enlarged: Float)
 
 /**
  * Pinch-zoom for the preview's pictures and tables. A pinch that begins on one lifts it out of
@@ -288,6 +292,14 @@ internal class ImageZoom(private val scope: CoroutineScope, private val decay: D
         if (velocity.getDistance() > flick) motion = scope.launch { coast(velocity) }
     }
 
+    /** Where in the text the lifted picture is at [point], or null if it is not there. */
+    fun inText(point: Offset): PlaceInText? {
+        val place = lifted?.place?.takeIf { it.isAttached && it.size.width > 0 } ?: return null
+        if (closing || !covers(point)) return null
+        val enlarged = home.width * scale / place.size.width
+        return PlaceInText(place, (point - corner) / enlarged, enlarged)
+    }
+
     private fun covers(point: Offset) = Rect(corner, home.size * scale).contains(point)
 
     /** Returns the picture to its place in the text, or lets it fade if that place is gone. */
@@ -402,10 +414,10 @@ internal fun Modifier.liftsPictures(zoom: ImageZoom): Modifier = pointerInput(zo
 
 /**
  * The lifted picture's own gestures: pinch, drag with a coasting release, and a tap to put it
- * back. A finger that rests on it and lifts again is not a tap.
+ * back. A finger that rests on it and lifts again is not a tap, and [onHold] is told where it rests.
  */
-private fun Modifier.zoomGestures(zoom: ImageZoom): Modifier = pointerInput(zoom) {
-    detectTapGestures(onLongPress = {}, onTap = zoom::tap)
+private fun Modifier.zoomGestures(zoom: ImageZoom, onHold: (Offset) -> Unit): Modifier = pointerInput(zoom) {
+    detectTapGestures(onLongPress = onHold, onTap = zoom::tap)
 }.pointerInput(zoom) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
@@ -449,14 +461,16 @@ private fun Modifier.zoomGestures(zoom: ImageZoom): Modifier = pointerInput(zoom
 /**
  * The lifted picture, drawn over the whole pane it is placed in, with a button to put it back
  * in the corner, [top] below the pane's edge to clear the bar there. Nothing while no picture is up.
+ * [onHold] is told where a finger is held on it.
  */
 @Composable
-internal fun ZoomedImage(zoom: ImageZoom, top: Dp, modifier: Modifier = Modifier) {
+internal fun ZoomedImage(zoom: ImageZoom, top: Dp, onHold: (Offset) -> Unit, modifier: Modifier = Modifier) {
     if (zoom.lifted == null) return
+    val hold by rememberUpdatedState(onHold)
     val colors = MaterialTheme.colors
     NavigationBackHandler(rememberNavigationEventState(NavigationEventInfo.None)) { zoom.close() }
     Box(modifier.fillMaxSize().clipToBounds()) {
-        Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Zoomed view" }.zoomGestures(zoom)) {
+        Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Zoomed view" }.zoomGestures(zoom) { hold(it) }) {
             val source = zoom.lifted ?: return@Canvas
             drawRect(colors.surface, alpha = zoom.veil)
             translate(zoom.corner.x, zoom.corner.y) { source.draw(this, zoom.home.size * zoom.scale) }

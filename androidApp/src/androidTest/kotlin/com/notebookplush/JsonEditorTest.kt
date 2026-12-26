@@ -305,7 +305,7 @@ class JsonEditorTest {
     @Test
     fun aWordHeldInThePreviewIsSelectedInTheSourceBesideIt() {
         val text = "tea and tea, un**likely** or [alink](https://example.org)\n\n" +
-            "![shown](data:image/png;base64,AAAA) after\n\n| a | b |\n|---|---|\n| c | inside |\n" + "\nmore".repeat(120)
+            "![shown](data:image/png;base64,AAAA) after\n\n| a | b |\n|---|---|\n| c | inside |\n| ● | ○○ |\n" + "\nmore".repeat(120)
         assertTrue(preferences.edit().putString("name", "words.md").putString("text", text).commit())
         scenario = ActivityScenario.launch(MainActivity::class.java)
         awaitEditor(text)
@@ -348,6 +348,9 @@ class JsonEditorTest {
         hold("unlikely", "un**likely")
         hold("after", "after")
         hold("inside", "inside")
+        // Symbols are no words to Android.
+        hold("●", "●")
+        hold("○", "○○")
         hold("alink", "alink")
         // Letting go of the link did not open it.
         Thread.sleep(500)
