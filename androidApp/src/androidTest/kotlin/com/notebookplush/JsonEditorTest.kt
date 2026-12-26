@@ -424,7 +424,7 @@ class JsonEditorTest {
         awaitEditor(sample)
         inEditor { editor ->
             fun colors() = listOf(EditorColorScheme.SELECTION_HANDLE, EditorColorScheme.BLOCK_LINE,
-                EditorColorScheme.TEXT_ACTION_WINDOW_BACKGROUND, EditorColorScheme.TEXT_ACTION_WINDOW_ICON_COLOR).map(editor.colorScheme::getColor)
+                EditorColorScheme.TEXT_ACTION_WINDOW_ICON_COLOR).map(editor.colorScheme::getColor)
             val before = colors()
             Highlighting.applyTheme(InsetCodeEditor(editor.context), editor.colorScheme.isDark, SettingDefaults.UiColor)
             assertEquals(before, colors())

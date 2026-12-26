@@ -11,7 +11,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 - **Markdown popup toolbar buttons** in the Markdown settings chooses the upper formatting actions, including a new **eraser**. It clears formatting while preserving text, code contents, and images. A bullet, number, task box, heading, or quote mark goes only where the whole line is selected, so clearing one bold word in a list leaves the list as it is. Underline, strikethrough, and H3 start hidden; the other Markdown actions start enabled.
 - **Indent** leaves blank lines between others blank. **Find selection** keeps your search options; if only part of a word is selected, whole word is off until you close that search.
 - Both pickers use the same icons as the popup, remember choices, and have the usual reset arrows. All buttons can be turned off. Chosen buttons wrap into rows of up to six, with the same choices for touch and mouse.
-- **A new look:** the popup is a rounded card in the color chosen in Settings, with the formatting on a tint above the text actions. It is about as large as it was before. Opening another tab no longer takes the chosen color from the selection handles and the pressed scrollbar of the tabs already open.
+- **A new look:** the popup is a rounded card in the toolbar's color and as see-through as **Bar opacity** in Settings makes the bars, with the formatting on a lighter part above the text actions. It is about as large as it was before. Opening another tab no longer takes the chosen color from the selection handles and the pressed scrollbar of the tabs already open.
 
 ### Holding symbols, and words in a zoomed table
 

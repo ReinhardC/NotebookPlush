@@ -1761,7 +1761,7 @@ private fun TabSizeSetting(tabSize: Int, onChanged: (Int) -> Unit, reset: Settin
 
 @Composable
 private fun BarOpacitySetting(opacity: Float, onChanged: (Float) -> Unit, reset: SettingReset) {
-    SettingRow("Bar opacity", "How solid the tab bar and the toolbar are over the text", reset, footer = {
+    SettingRow("Bar opacity", "How solid the tab bar, the toolbar, and the selection popup are over the text", reset, footer = {
         Slider(opacity, onChanged, Modifier.fillMaxWidth().semantics { contentDescription = "Bar opacity" })
     }) {
         Text(opacityLabel(opacity), color = MaterialTheme.colors.onSurface, fontSize = 15.sp)

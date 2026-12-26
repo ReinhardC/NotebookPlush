@@ -80,8 +80,7 @@ internal object Highlighting {
             val guide = lerp(Color(getColor(EditorColorScheme.WHOLE_BACKGROUND)), Color(getColor(EditorColorScheme.TEXT_NORMAL)), .5f)
             setColor(EditorColorScheme.BLOCK_LINE, guide.copy(alpha = .53f).toArgb())
             setColor(EditorColorScheme.BLOCK_LINE_CURRENT, guide.toArgb())
-            // The selection popup is in the app's colors, on dark a little lighter than the page it is over.
-            setColor(EditorColorScheme.TEXT_ACTION_WINDOW_BACKGROUND, (if (dark) palette.tone(Color(0xFF2A384B)) else Color(0xFFFFFDF8)).toArgb())
+            // The selection popup's icons; the popup itself has the color of the bars.
             setColor(EditorColorScheme.TEXT_ACTION_WINDOW_ICON_COLOR, (if (dark) Color(0xFFEDEDED) else palette.tone(Color(0xFF293B52))).toArgb())
         }
     }

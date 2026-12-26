@@ -100,7 +100,7 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 **Settings** in the ⋮ menu opens a Settings tab. Its settings apply to every file and survive restarts, and are grouped by subject. Every setting has a reset arrow at the end of its row, greyed while the setting is at its default, and every group has one for all of its settings.
 
 - **Editor:** word wrap, indent guides for nested JSON, show whitespace, tab size from 1 to 8 spaces, and aim point in the magnifier (Android 10 or later).
-- **Interface:** toolbar buttons, selection popup buttons, full screen, bar opacity for how solid the tab bar and toolbar are over the text behind them, and show app icon.
+- **Interface:** toolbar buttons, selection popup buttons, full screen, bar opacity for how solid the tab bar, toolbar, and selection popup are over the text behind them, and show app icon.
 - **Markdown:** Markdown popup toolbar buttons, Markdown reference in new files, fit Markdown view to width, and black on white Markdown view. The popup starts with bold, italic, code, link, H1/H2, bullets, numbered lists, tasks, quote, and clear formatting; underline, strikethrough, and H3 can be enabled too.
 - **Updates:** auto check for updates, with **Check now**.
 

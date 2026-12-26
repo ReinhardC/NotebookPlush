@@ -48,7 +48,8 @@ internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : Editor
     private val textActions: LinearLayout = view.findViewById(R.id.text_actions)
     /** False while Sora's constructor runs, which already asks for the colors. */
     private var built = false
-    private var tinted = false
+    /** The bars' color it was last drawn in; null when it is to be drawn anew. */
+    private var tintedLike: Int? = null
     var markdown = false
     var json = false
     var selectionButtons: Set<SelectionPopupButton> = SettingDefaults.SelectionPopupButtons
@@ -78,6 +79,8 @@ internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : Editor
     init {
         followFinger()
         popup.animationStyle = R.style.SelectionPopupAnimation
+        // It would show through the popup.
+        popup.elevation = 0f
         dp(Edge).let { view.setPadding(it, it, it, it) }
         built = true
     }
@@ -214,7 +217,7 @@ internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : Editor
         val inset = codeEditor as? InsetCodeEditor
         // With a mouse it waits for the button to come up, instead of showing at every step of the drag.
         if (inset?.mouseDown == true) return
-        if (!tinted) tint()
+        if (tintedLike != barColor) tint()
         if (arrange()) show() else dismiss()
     }
 
@@ -252,24 +255,31 @@ internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : Editor
     override fun applyColorScheme() {
         if (!built) return super.applyColorScheme()
         // A new theme comes here once for each of its colors. The popup takes them all together, when it shows.
-        tinted = false
-        if (isShowing) codeEditor.postInLifecycle { if (!tinted) tint() }
+        tintedLike = null
+        if (isShowing) codeEditor.postInLifecycle { if (tintedLike != barColor) tint() }
     }
 
-    /** A rounded card. The formats are on a tint of the selection handles' color, which follows the color chosen in Settings. */
+    /** The toolbar's color, as translucent as the bars are set to be. */
+    private val barColor: Int
+        get() = (codeEditor as? InsetCodeEditor)?.barColor ?: codeEditor.colorScheme.getColor(EditorColorScheme.TEXT_ACTION_WINDOW_BACKGROUND)
+
+    /**
+     * A rounded card that looks like the toolbar, the text showing through as it does there. The formats are on
+     * a lighter part of it, in the selection handles' color, which follows the color chosen in Settings.
+     */
     private fun tint() {
         val scheme = codeEditor.colorScheme
         val accent = scheme.getColor(EditorColorScheme.SELECTION_HANDLE).let {
             if (scheme.isDark) ColorUtils.blendARGB(it, Color.WHITE, .5f) else ColorUtils.blendARGB(it, Color.BLACK, .15f)
         }
-        view.background = rounded(CardCorner, scheme.getColor(EditorColorScheme.TEXT_ACTION_WINDOW_BACKGROUND)).apply {
+        view.background = rounded(CardCorner, barColor).apply {
             setStroke(dp(1).coerceAtLeast(1), ColorUtils.setAlphaComponent(accent, 0x50))
         }
-        formats.background = rounded(CardCorner - Edge, ColorUtils.setAlphaComponent(accent, 0x1C))
+        formats.background = rounded(CardCorner - Edge, if (scheme.isDark) ColorUtils.setAlphaComponent(accent, 0x3A) else 0x8CFFFDF8.toInt())
         val plain = scheme.getColor(EditorColorScheme.TEXT_ACTION_WINDOW_ICON_COLOR)
         textButtons.values.forEach { dress(it, plain, accent) }
         formatButtons.values.forEach { dress(it, accent, accent) }
-        tinted = true
+        tintedLike = barColor
     }
 
     private fun rounded(corner: Int, color: Int) = GradientDrawable().apply {
