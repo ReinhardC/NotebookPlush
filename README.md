@@ -207,7 +207,7 @@ Copies of those licenses are in `third-party/` and in the APK's assets.
     <td align="center"><img src="docs/screenshots/search-light.png" alt="Light mode: a JSON file with the search and replace fields open above each other, and the matches highlighted in the text" width="400"/><br/>Search and replace, in light mode</td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/screenshots/settings.png" alt="The Settings tab: the color of the interface, which buttons the toolbar shows, full screen, and how solid the bars are" width="400"/><br/>Settings</td>
+    <td align="center"><img src="docs/screenshots/settings.png" alt="The Settings tab: the color of the interface, which buttons the toolbar and the selection popup show, and full screen" width="400"/><br/>Settings</td>
     <td align="center"><img src="docs/screenshots/markdown-light.png" alt="Light mode: the Markdown view on its own, with a picture, a drawing, and tables" width="400"/><br/>The Markdown view on its own</td>
   </tr>
 </table>
