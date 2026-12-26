@@ -46,20 +46,13 @@ private const val ResetAtDefaultAlpha = .22f
  * nothing to reset. [tooltip] says what the reset would put back before it is tapped: on a long
  * press by touch and on a mouse's hover, on a greyed arrow too.
  */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ResetButton(contentDescription: String, tooltip: String, enabled: Boolean, onClick: () -> Unit,
     height: Dp, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) .86f else 1f, label = "resetPress")
-    val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
-    BasicTooltipBox(remember(gap) { CentredAbove(gap) }, tooltip = {
-        Surface(shape = RoundedCornerShape(6.dp), color = colors.onSurface, elevation = 4.dp) {
-            Text(tooltip, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = colors.surface, fontSize = 12.sp)
-        }
-    }, state = rememberBasicTooltipState(isPersistent = false), modifier = modifier) {
+    IconHint(tooltip, modifier) {
         Box(Modifier.width(ResetButtonWidth).height(height)
             .clickable(interaction, indication = null, enabled = enabled, role = Role.Button,
                 onClickLabel = contentDescription, onClick = onClick),
@@ -68,6 +61,19 @@ internal fun ResetButton(contentDescription: String, tooltip: String, enabled: B
                 tint = eraserTint().let { if (enabled) it else it.copy(alpha = it.alpha * ResetAtDefaultAlpha) })
         }
     }
+}
+
+/** Identify an icon on a long press or mouse hover without changing its setting. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun IconHint(label: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colors
+    val gap = with(LocalDensity.current) { 4.dp.roundToPx() }
+    BasicTooltipBox(remember(gap) { CentredAbove(gap) }, tooltip = {
+        Surface(shape = RoundedCornerShape(6.dp), color = colors.onSurface, elevation = 4.dp) {
+            Text(label, Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = colors.surface, fontSize = 12.sp)
+        }
+    }, state = rememberBasicTooltipState(isPersistent = false), modifier = modifier, content = content)
 }
 
 /** Centred over the anchor and [gap] above it, kept inside the window; below it when there is no room above. */

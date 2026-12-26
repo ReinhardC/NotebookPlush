@@ -1,5 +1,3 @@
 <resources>
     <string name="app_name">NotebookPlush</string>
-    <string name="duplicate_line">Duplicate line</string>
-    <string name="delete_line">Delete line</string>
 </resources>

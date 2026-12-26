@@ -64,7 +64,7 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 - Switching between the source and the view keeps your place, in tables too. The Markdown view scrolls to the place you are editing when that is out of view. In split view, one finger on each pane scrolls both together.
 - Tap the box of a task in the Markdown view to tick or clear it; the file's text changes with it.
 - In split view, hold a word in the Markdown view to select it in the source.
-- In a Markdown tab the selection popup adds formatting above cut, copy, and paste: bold, italic, underline, strikethrough, code, link, headings, lists, tasks, and quote. Each is a toggle and one undo step.<br/>
+- In a Markdown tab the selection popup adds formatting above cut, copy, and paste: bold, italic, underline, strikethrough, code, link, headings, lists, tasks, and quote. Each format is a toggle; the eraser clears formatting while keeping the words, and takes a bullet, heading, or quote mark off only where the whole line is selected. Each edit is one undo step. **Markdown popup toolbar buttons** in Settings chooses which icons appear.<br/>
   <img src="docs/screenshots/part-selection.png" alt="The popup over a selected word: bold, italic, underline, strikethrough, code, and link, then headings, lists, task, and quote, then select all, cut, copy, and paste" width="520"/>
 - In Settings, **Markdown reference in new files** fills a new Markdown file with the reference page, **Fit Markdown view to width** lets it use a wide pane instead of a centered column, and **Black on white Markdown view** draws it as black text on a white page, in dark mode too.
 
@@ -89,7 +89,8 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 
 - **⋮** at the right end of the bottom toolbar lists every button that is not in the bar, below Share, Format JSON, and Copy path, which are only there. **Toolbar buttons** in Settings chooses which are: open, save, undo, redo, search, view (for Markdown and table tabs), word wrap, indent guides, show whitespace, go to line, text encoding, and settings. In a narrow window, those that do not fit move to the menu as well.
 - **Go to line**, or **Ctrl+G**, jumps to a line by its number.
-- **Ctrl+D** duplicates the line, or all selected lines, and **Ctrl+Shift+K** deletes them. Both are in the long tap menu as well.
+- **Ctrl+D** duplicates the line, or all selected lines, and **Ctrl+Shift+K** deletes them. Both can also be enabled in the selection popup.
+- **Selection popup buttons**, directly below **Toolbar buttons** in Settings, chooses the lower part of the popup. It starts with Select all, Cut, Copy, and Paste. Optional buttons duplicate or delete lines, indent or outdent by the tab size, move lines up or down, find the selection, change case, select whole lines, copy a JSON path, or start a selection at the caret. Copy JSON path appears only in JSON tabs. Chosen buttons wrap into rows and work with touch and mouse alike.
 - **The long tap menu** keeps clear of the selection where there is room. Drag it, by any part of it, to put it elsewhere.
 - While Redo is not in the bar, holding Undo redoes too.
 - A tap on an empty part of the tab bar goes to the top of the document, one on an empty part of the bottom toolbar to its end, in the text and the Markdown view alike.
@@ -99,8 +100,8 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 **Settings** in the ⋮ menu opens a Settings tab. Its settings apply to every file and survive restarts, and are grouped by subject. Every setting has a reset arrow at the end of its row, greyed while the setting is at its default, and every group has one for all of its settings.
 
 - **Editor:** word wrap, indent guides for nested JSON, show whitespace, tab size from 1 to 8 spaces, and aim point in the magnifier (Android 10 or later).
-- **Interface:** toolbar buttons, full screen, bar opacity for how solid the tab bar and toolbar are over the text behind them, and show app icon.
-- **Markdown:** Markdown reference in new files, fit Markdown view to width, and black on white Markdown view.
+- **Interface:** toolbar buttons, selection popup buttons, full screen, bar opacity for how solid the tab bar and toolbar are over the text behind them, and show app icon.
+- **Markdown:** Markdown popup toolbar buttons, Markdown reference in new files, fit Markdown view to width, and black on white Markdown view. The popup starts with bold, italic, code, link, H1/H2, bullets, numbered lists, tasks, quote, and clear formatting; underline, strikethrough, and H3 can be enabled too.
 - **Updates:** auto check for updates, with **Check now**.
 
 ### Updates

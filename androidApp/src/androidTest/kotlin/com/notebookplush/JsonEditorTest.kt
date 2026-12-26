@@ -2,6 +2,9 @@ package com.notebookplush
 
 import kotlin.math.roundToInt
 import com.notebookplush.model.LinePlace
+import com.notebookplush.model.SelectionPopupButton
+import com.notebookplush.model.MarkdownFormat
+import com.notebookplush.model.SettingDefaults
 import android.content.pm.ActivityInfo
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ClipboardManager
@@ -373,9 +376,233 @@ class JsonEditorTest {
     }
 
     @Test
+    fun popupChoicesPersistApplyToExistingEditorsAndFollowTheFileType() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(sample)
+        fun labels(editor: InsetCodeEditor): List<String> {
+            fun collect(view: View): List<String> = if (view is ViewGroup)
+                (0 until view.childCount).flatMap { collect(view.getChildAt(it)) }
+            else listOfNotNull(view.contentDescription?.toString())
+            editor.requestFocus()
+            editor.setSelectionRegion(0, 0, 0, 4)
+            editor.popup().displayWindow()
+            return collect(editor.popup().view)
+        }
+        scenario!!.onActivity { activity ->
+            val editor = findEditor(activity.window.decorView) as InsetCodeEditor
+            assertEquals(4, labels(editor).size)
+            activity.changeSelectionPopupButtons(SelectionPopupButton.entries.toSet())
+            assertTrue("JSON action is offered in JSON", "Copy JSON path" in labels(editor))
+            activity.renameDocument(ViewModelProvider(activity)[WorkspaceSession::class.java].workspace.activeId, "popup.md")
+            val markdown = labels(editor)
+            assertFalse("Copy JSON path" in markdown)
+            assertTrue("Clear formatting" in markdown)
+            assertFalse("Underline starts hidden", "Underline" in markdown)
+            activity.changeMarkdownPopupButtons(MarkdownFormat.entries.toSet())
+            assertTrue("Underline" in labels(editor))
+            activity.changeSelectionPopupButtons(emptySet())
+            activity.changeMarkdownPopupButtons(emptySet())
+            assertTrue(labels(editor).isEmpty())
+            assertFalse("An empty popup stays closed", editor.popup().isShowing)
+            activity.changeSelectionPopupButtons(setOf(SelectionPopupButton.Indent, SelectionPopupButton.SelectLines))
+            activity.changeMarkdownPopupButtons(setOf(MarkdownFormat.Clear))
+        }
+        scenario!!.recreate()
+        awaitEditor(sample)
+        assertEquals(setOf("Indent", "Select whole lines", "Clear formatting"), inEditor { labels(it).toSet() })
+        scenario!!.onActivity { activity ->
+            activity.changeSelectionPopupButtons(SettingDefaults.SelectionPopupButtons)
+            activity.changeMarkdownPopupButtons(SettingDefaults.MarkdownPopupButtons)
+            activity.renameDocument(ViewModelProvider(activity)[WorkspaceSession::class.java].workspace.activeId, "popup.txt")
+            assertEquals(4, labels(findEditor(activity.window.decorView) as InsetCodeEditor).size)
+        }
+    }
+
+    @Test
+    fun anotherTabLeavesTheAppsColorsInThisOne() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(sample)
+        inEditor { editor ->
+            fun colors() = listOf(EditorColorScheme.SELECTION_HANDLE, EditorColorScheme.BLOCK_LINE,
+                EditorColorScheme.TEXT_ACTION_WINDOW_BACKGROUND, EditorColorScheme.TEXT_ACTION_WINDOW_ICON_COLOR).map(editor.colorScheme::getColor)
+            val before = colors()
+            Highlighting.applyTheme(InsetCodeEditor(editor.context), editor.colorScheme.isDark, SettingDefaults.UiColor)
+            assertEquals(before, colors())
+        }
+    }
+
+    @Test
+    fun newPopupActionsKeepTheirSelectionAndEachHaveOneUndo() {
+        val text = "one\ntwo words\nthree"
+        assertTrue(preferences.edit().putString("name", "actions.txt").putString("text", text).commit())
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(text)
+        scenario!!.onActivity { activity ->
+            activity.changeSelectionPopupButtons(SelectionPopupButton.entries.toSet())
+            val editor = findEditor(activity.window.decorView) as InsetCodeEditor
+            fun tap(label: String) {
+                editor.requestFocus()
+                editor.popup().displayWindow()
+                val found = arrayListOf<View>()
+                editor.popup().view.findViewsWithText(found, label, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+                assertEquals(label, 1, found.size)
+                assertTrue(found.single().performClick())
+            }
+            fun selected() = editor.text.subSequence(editor.cursor.left, editor.cursor.right).toString()
+            editor.setSelectionRegion(1, 4, 1, 9)
+            tap("Indent")
+            assertEquals("one\n  two words\nthree", editor.text.toString())
+            assertEquals("words", selected())
+            tap("Outdent")
+            assertEquals(text, editor.text.toString())
+            editor.undo()
+            assertEquals("one\n  two words\nthree", editor.text.toString())
+            editor.undo()
+            assertEquals(text, editor.text.toString())
+            editor.setSelectionRegion(1, 4, 1, 9)
+            tap("Move lines down")
+            assertEquals("one\nthree\ntwo words", editor.text.toString())
+            assertEquals("words", selected())
+            tap("Move lines up")
+            assertEquals(text, editor.text.toString())
+            tap("Select whole lines")
+            assertEquals("two words\n", selected())
+            activity.setSearchOptions(false, true, true)
+            tap("Find selection")
+            assertTrue(editor.searcher.hasQuery())
+            assertTrue("The search options stay", preferences.getBoolean("searchRegex", false))
+            assertTrue("The search options stay", preferences.getBoolean("wholeWord", false))
+        }
+    }
+
+    @Test
+    fun popupCaseDialogJsonPathAndEraserWorkThroughTheirButtons() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(sample)
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        fun tap(editor: InsetCodeEditor, label: String) {
+            editor.requestFocus()
+            editor.popup().displayWindow()
+            val found = arrayListOf<View>()
+            editor.popup().view.findViewsWithText(found, label, View.FIND_VIEWS_WITH_CONTENT_DESCRIPTION)
+            assertTrue(found.single().performClick())
+        }
+        scenario!!.onActivity { activity ->
+            activity.changeSelectionPopupButtons(SelectionPopupButton.entries.toSet())
+            val editor = findEditor(activity.window.decorView) as InsetCodeEditor
+            editor.setSelection(0, sample.indexOf("Plush"))
+            tap(editor, "Copy JSON path")
+            assertEquals("name", context.getSystemService(ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString())
+            activity.renameDocument(ViewModelProvider(activity)[WorkspaceSession::class.java].workspace.activeId, "actions.md")
+            editor.setText("**mixed Case**")
+        }
+        awaitEditor("**mixed Case**")
+        scenario!!.onActivity { activity ->
+            val editor = findEditor(activity.window.decorView) as InsetCodeEditor
+            editor.setSelectionRegion(0, 2, 0, 12)
+            tap(editor, "Clear formatting")
+            assertEquals("mixed Case", editor.text.toString())
+            editor.undo()
+            assertEquals("**mixed Case**", editor.text.toString())
+            editor.setSelectionRegion(0, 2, 0, 12)
+            tap(editor, "Change case")
+        }
+        val choice = awaitOnScreen("UPPERCASE")
+        val started = SystemClock.uptimeMillis()
+        for (action in listOf(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP)) {
+            val event = MotionEvent.obtain(started, SystemClock.uptimeMillis(), action, choice.exactCenterX(), choice.exactCenterY(), 0)
+            event.source = InputDevice.SOURCE_TOUCHSCREEN
+            assertTrue(automation.injectInputEvent(event, true))
+            event.recycle()
+        }
+        awaitEditor("**MIXED CASE**")
+        inEditor { editor ->
+            assertEquals("MIXED CASE", editor.text.subSequence(editor.cursor.left, editor.cursor.right).toString())
+            editor.undo()
+            assertEquals("**mixed Case**", editor.text.toString())
+        }
+    }
+
+    @Test
+    fun popupButtonSettingsCanBeToggledAndResetInBothGroups() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(sample)
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        fun node(label: String) = automation.windows.firstNotNullOfOrNull { window ->
+            window.root?.takeIf { it.packageName?.toString() == context.packageName }?.let {
+                all(it).firstOrNull { child -> child.text?.toString() == label || child.contentDescription?.toString() == label }
+            }
+        }
+        fun click(label: String) {
+            val found = node(label) ?: throw AssertionError("Missing $label")
+            val control = generateSequence(found) { it.parent }.first { it.isClickable }
+            assertTrue("Click $label", control.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        }
+        fun reveal(label: String) {
+            repeat(12) {
+                val found = node(label)
+                if (found != null && found.isVisibleToUser) return
+                val scroll = automation.windows.firstNotNullOfOrNull { window -> window.root?.takeIf { it.packageName?.toString() == context.packageName }?.let { all(it).firstOrNull { n -> n.isScrollable } } }
+                    ?: throw AssertionError("No Settings scroll container")
+                // A page-sized accessibility scroll can skip a heading hidden by the overlay bars.
+                val bounds = Rect().also(scroll::getBoundsInScreen)
+                val started = SystemClock.uptimeMillis()
+                val from = bounds.bottom - bounds.height() * .2f
+                val to = bounds.top + bounds.height() * .45f
+                for (step in 0..15) {
+                    val event = MotionEvent.obtain(started, SystemClock.uptimeMillis(),
+                        if (step == 0) MotionEvent.ACTION_DOWN else MotionEvent.ACTION_MOVE,
+                        bounds.exactCenterX(), from + (to - from) * step / 15f, 0)
+                    event.source = InputDevice.SOURCE_TOUCHSCREEN
+                    assertTrue(automation.injectInputEvent(event, true))
+                    event.recycle()
+                    Thread.sleep(20)
+                }
+                Thread.sleep(80)
+                val up = MotionEvent.obtain(started, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, bounds.exactCenterX(), to, 0)
+                up.source = InputDevice.SOURCE_TOUCHSCREEN
+                assertTrue(automation.injectInputEvent(up, true))
+                up.recycle()
+                Thread.sleep(200)
+            }
+            val visible = automation.windows.mapNotNull { it.root?.takeIf { root -> root.packageName?.toString() == context.packageName } }
+                .flatMap(::all).filter { it.isVisibleToUser }.mapNotNull { it.text?.toString() }
+            throw AssertionError("Cannot reveal $label; visible: $visible")
+        }
+        awaitOnScreen("More tools")
+        click("More tools")
+        awaitOnScreen("Settings")
+        click("Settings")
+        awaitOnScreen("Close settings")
+        reveal("Selection popup buttons")
+        reveal("Indent")
+        assertFalse(generateSequence(node("Indent")) { it.parent }.first { it.isCheckable }.isChecked)
+        click("Indent")
+        assertTrue(preferences.getString("selectionPopupButtons", "")!!.contains("+Indent"))
+        // A row's reset and the group reset both use the same stored defaults.
+        val reset = automation.windows.firstNotNullOfOrNull { window -> window.root?.takeIf { it.packageName?.toString() == context.packageName }?.let {
+            all(it).firstOrNull { n -> n.contentDescription?.toString()?.startsWith("Reset Selection popup buttons to default") == true }
+        } }!!
+        assertTrue(generateSequence(reset) { it.parent }.first { it.isClickable }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        assertEquals("", preferences.getString("selectionPopupButtons", null))
+        reveal("Markdown popup toolbar buttons")
+        reveal("Underline")
+        assertFalse(generateSequence(node("Underline")) { it.parent }.first { it.isCheckable }.isChecked)
+        click("Underline")
+        assertTrue(preferences.getString("markdownPopupButtons", "")!!.contains("+Underline"))
+        click("Reset all Markdown settings to their defaults")
+        assertEquals("", preferences.getString("markdownPopupButtons", null))
+    }
+
+    @Test
     fun linesAreDuplicatedAndDeletedByKeysAndFromTheSelectionPopupEachAsOneUndo() {
         val text = "one\ntwo words\nthree"
-        assertTrue(preferences.edit().putString("name", "lines.txt").putString("text", text).commit())
+        assertTrue(preferences.edit().putString("name", "lines.txt").putString("text", text)
+            .putString("selectionPopupButtons", "+DuplicateLine,+DeleteLine").commit())
         scenario = ActivityScenario.launch(MainActivity::class.java)
         awaitEditor(text)
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -450,7 +677,7 @@ class JsonEditorTest {
         // All the buttons show, side by side.
         val buttons = listOf(android.R.string.selectAll, android.R.string.cut, android.R.string.copy, android.R.string.paste)
             .map(context::getString) + listOf("Duplicate line", "Delete line")
-        val places = buttons.map(::awaitOnScreen)
+        val places = buttons.map(::popupButton)
         assertEquals("Buttons of one width: $places", 1, places.map { it.width() }.distinct().size)
         places.zipWithNext { left, right -> assertEquals("$places", left.right, right.left) }
         tap("Duplicate line")
@@ -471,7 +698,7 @@ class JsonEditorTest {
         awaitEditor(text)
         awaitOffScreen("Delete line")
 
-        // Selected with the mouse, the popup has no such buttons.
+        // Chosen buttons are also available when selecting with the mouse.
         scenario!!.onActivity { activity ->
             val editor = findEditor(activity.window.decorView)!!
             val y = editor.layout.getCharLayoutOffset(1, 0)[0] - editor.rowHeight / 2f - editor.offsetY
@@ -488,14 +715,15 @@ class JsonEditorTest {
             assertTrue("The mouse has selected something", editor.cursor.isSelected)
         }
         awaitOnScreen(context.getString(android.R.string.copy))
-        assertNull(onScreen("Duplicate line"))
-        assertNull(onScreen("Delete line"))
+        awaitOnScreen("Duplicate line")
+        awaitOnScreen("Delete line")
     }
 
     @Test
     fun theSelectionPopupLeavesTheSelectionInSightAndIsDraggedByItsButtons() {
         val text = (1..60).joinToString("\n") { "line $it" }
-        assertTrue(preferences.edit().putString("name", "popup.md").putString("text", text).commit())
+        assertTrue(preferences.edit().putString("name", "popup.md").putString("text", text)
+            .putString("selectionPopupButtons", "+DeleteLine").commit())
         scenario = ActivityScenario.launch(MainActivity::class.java)
         awaitEditor(text)
         val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
@@ -1323,7 +1551,8 @@ class JsonEditorTest {
             return null
         }
         return InstrumentationRegistry.getInstrumentation().uiAutomation.windows
-            .firstNotNullOfOrNull { find(it.root) }?.let { node -> Rect().also(node::getBoundsInScreen) }
+            .firstNotNullOfOrNull { window -> find(window.root?.takeIf { it.packageName?.toString() == context.packageName }) }
+            ?.let { node -> Rect().also(node::getBoundsInScreen) }
     }
 
     private fun awaitOnScreen(label: String): Rect {

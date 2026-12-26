@@ -2,6 +2,12 @@
 - Markdown and tables: switching between the source and the view keeps your place
 - Markdown: holding a word selects symbols such as ● and ○ too, and works in a zoomed table
 - Markdown: a word held in the view is no longer under the long tap menu when the source scrolls
+- Long tap menu: choose its buttons in Settings, such as indent, move lines, and change case
+- Long tap menu: a new look in the color you picked in Settings, at about the size it had
+- Long tap menu: Duplicate line and Delete line are now off until you turn them on in Settings
+- Markdown: an eraser in the long tap menu takes formatting off and keeps the words
+- Markdown: choose the formatting buttons in Settings; underline, strikethrough, and H3 start off
+- Tabs: opening another tab no longer changes the color of the selection handles in the others
 
 2026-12-25
 - Tabs: hold one, then move it sideways to put it elsewhere; a mouse drags it without holding

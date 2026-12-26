@@ -91,6 +91,8 @@ import com.notebookplush.model.SettingDefaults
 import com.notebookplush.model.SettingReset
 import com.notebookplush.model.TextEncoding
 import com.notebookplush.model.ToolbarButton
+import com.notebookplush.model.SelectionPopupButton
+import com.notebookplush.model.MarkdownFormat
 import com.notebookplush.model.Workspace
 import com.notebookplush.model.baseColorLabel
 import com.notebookplush.model.draggedPast
@@ -122,9 +124,11 @@ import com.notebookplush.ui.PreviewLink
 import com.notebookplush.ui.TabDrag
 import com.notebookplush.ui.TablePreview
 import com.notebookplush.ui.ResetButton
+import com.notebookplush.ui.IconHint
 import com.notebookplush.ui.ScrollTogether
 import com.notebookplush.ui.TouchedPane
 import com.notebookplush.ui.icon
+import com.notebookplush.ui.popupIcon
 import com.notebookplush.ui.scrollsTogether
 import com.notebookplush.ui.tabDrag
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -228,6 +232,10 @@ fun App(
     /** The buttons chosen for the bottom toolbar; the others are in its overflow menu. */
     toolbarButtons: Set<ToolbarButton>,
     onToolbarButtonsChanged: (Set<ToolbarButton>) -> Unit,
+    selectionPopupButtons: Set<SelectionPopupButton>,
+    onSelectionPopupButtonsChanged: (Set<SelectionPopupButton>) -> Unit,
+    markdownPopupButtons: Set<MarkdownFormat>,
+    onMarkdownPopupButtonsChanged: (Set<MarkdownFormat>) -> Unit,
     /** Lines in the active file, for the Go to line dialog. */
     lineCount: Int,
     /** Puts the caret at the start of a line, counted from 1. */
@@ -427,6 +435,7 @@ fun App(
             Box(Modifier.fillMaxSize().windowInsetsPadding(chromeInsets).windowInsetsPadding(keyboardInsets)) {
                 // Draw chrome over the full editor viewport so text scrolls beneath both bars.
                 if (showingSettings) EditorSettings(wordWrap, onWrapChanged, toolbarButtons, onToolbarButtonsChanged,
+                    selectionPopupButtons, onSelectionPopupButtonsChanged, markdownPopupButtons, onMarkdownPopupButtonsChanged,
                     showIndentGuides, showWhitespace,
                     onIndentGuidesChanged, onWhitespaceChanged, fullScreen, onFullScreenChanged,
                     tabSize, onTabSizeChanged, aimPoint, onAimPointChanged, automaticUpdates, onAutomaticUpdatesChanged,
@@ -1584,6 +1593,8 @@ fun toolbarColor(opacity: Float): Color {
 @Composable
 private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Unit,
     toolbarButtons: Set<ToolbarButton>, onToolbarButtonsChanged: (Set<ToolbarButton>) -> Unit,
+    selectionPopupButtons: Set<SelectionPopupButton>, onSelectionPopupButtonsChanged: (Set<SelectionPopupButton>) -> Unit,
+    markdownPopupButtons: Set<MarkdownFormat>, onMarkdownPopupButtonsChanged: (Set<MarkdownFormat>) -> Unit,
     indentGuides: Boolean, whitespace: Boolean,
     onIndentGuidesChanged: (Boolean) -> Unit, onWhitespaceChanged: (Boolean) -> Unit,
     fullScreen: Boolean, onFullScreenChanged: (Boolean) -> Unit,
@@ -1604,6 +1615,10 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     val aim = aimPoint?.let { resetTo(it, SettingDefaults.AimPoint, onAimPointChanged) }
     val tools = resetTo(toolbarButtons, SettingDefaults.ToolbarButtons,
         ToolbarButton.entries.filter { it in SettingDefaults.ToolbarButtons }.joinToString { it.label }, onToolbarButtonsChanged)
+    val selectionTools = resetTo(selectionPopupButtons, SettingDefaults.SelectionPopupButtons,
+        SettingDefaults.SelectionPopupButtons.joinToString { it.label }, onSelectionPopupButtonsChanged)
+    val markdownTools = resetTo(markdownPopupButtons, SettingDefaults.MarkdownPopupButtons,
+        SettingDefaults.MarkdownPopupButtons.joinToString { it.label }, onMarkdownPopupButtonsChanged)
     val full = resetTo(fullScreen, SettingDefaults.FullScreen, onFullScreenChanged)
     val color = resetTo(baseColor, SettingDefaults.UiColor, baseColorLabel(SettingDefaults.UiColor), onBaseColorChanged)
     val bars = resetTo(barOpacity, SettingDefaults.BarOpacity, opacityLabel(SettingDefaults.BarOpacity), onBarOpacityChanged)
@@ -1629,15 +1644,21 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
             TabSizeSetting(tabSize, onTabSizeChanged, tabs)
             if (aimPoint != null && aim != null) SettingToggle("Aim point in the magnifier",
                 "A yellow dot where the cursor lands as you drag", aimPoint, onAimPointChanged, aim)
-            SettingsGroup("Interface", listOf(color, tools, full, bars, logo))
+            SettingsGroup("Interface", listOf(color, tools, selectionTools, full, bars, logo))
             SettingRow("Color", "What the bars, buttons, and pages are tinted with", color, footer = {
                 BaseColorPicker(baseColor, onBaseColorChanged)
             }) { Text(baseColorLabel(baseColor), color = MaterialTheme.colors.onSurface, fontSize = 15.sp) }
             ToolbarButtonsSetting(toolbarButtons, onToolbarButtonsChanged, tools)
+            ButtonsSetting("Selection popup buttons", "Tap to show or hide buttons in the lower part of the selection popup",
+                selectionPopupButtons, onSelectionPopupButtonsChanged, selectionTools, SelectionPopupButton.entries,
+                { it.label }, { it.popupIcon.vector })
             SettingToggle("Full screen", "Hide system bars; swipe from an edge to show them briefly", fullScreen, onFullScreenChanged, full)
             BarOpacitySetting(barOpacity, onBarOpacityChanged, bars)
             SettingToggle("Show app icon", "The plush notebook beside the tabs", showLogo, onShowLogoChanged, logo)
-            SettingsGroup("Markdown", listOf(reference, fit, paper))
+            SettingsGroup("Markdown", listOf(markdownTools, reference, fit, paper))
+            ButtonsSetting("Markdown popup toolbar buttons", "Tap to show or hide formatting buttons above the text actions in Markdown tabs",
+                markdownPopupButtons, onMarkdownPopupButtonsChanged, markdownTools, MarkdownFormat.entries,
+                { it.label }, { it.popupIcon.vector })
             SettingToggle("Markdown reference in new files", "A new Markdown file starts with examples of what Markdown can do",
                 markdownReference, onMarkdownReferenceChanged, reference)
             SettingToggle("Fit Markdown view to width", "It fills a wide window instead of a centered column",
@@ -1683,28 +1704,37 @@ private fun SettingToggle(title: String, description: String, checked: Boolean, 
     }
 }
 
-/** Every toolbar button's symbol, in the bar's order: in full color when it is in the bar, greyed when it is in the menu. */
-@OptIn(ExperimentalLayoutApi::class)
+/** The same icon picker and reset behavior for the bottom toolbar and both popup groups. */
 @Composable
 private fun ToolbarButtonsSetting(shown: Set<ToolbarButton>, onChanged: (Set<ToolbarButton>) -> Unit, reset: SettingReset) {
+    ButtonsSetting("Toolbar buttons", "Tap to show or grey out; the greyed ones are in the toolbar's \u22ee menu",
+        shown, onChanged, reset, ToolbarButton.entries, { it.label }, { it.icon })
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun <T> ButtonsSetting(title: String, description: String, shown: Set<T>, onChanged: (Set<T>) -> Unit,
+    reset: SettingReset, entries: List<T>, label: (T) -> String, icon: (T) -> ImageVector) {
     val colors = MaterialTheme.colors
-    SettingRow("Toolbar buttons", "Tap to show or grey out; the greyed ones are in the toolbar's \u22ee menu", reset, footer = {
+    SettingRow(title, description, reset, footer = {
         BoxWithConstraints(Modifier.fillMaxWidth()) {
             // All in one line, unless that would leave them too small to tap, as on a phone.
             val gap = 4.dp
-            val count = ToolbarButton.entries.size
+            val count = entries.size
             val fitting = with(LocalDensity.current) { ((constraints.maxWidth - gap.roundToPx() * (count - 1)) / count).toDp() }
             val size = if (fitting >= 32.dp) minOf(fitting, 40.dp) else ToolWidth
             FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap),
                 verticalArrangement = Arrangement.spacedBy(gap)) {
-                ToolbarButton.entries.forEach { button ->
+                entries.forEach { button ->
                     val on = button in shown
                     val tint = colors.onSurface.copy(alpha = if (on) .9f else .35f)
-                    Box(Modifier.size(size).clip(RoundedCornerShape(10.dp))
-                        .background(if (on) colors.primary.copy(alpha = .16f) else colors.onSurface.copy(alpha = .04f))
-                        .toggleable(on, role = Role.Switch) { onChanged(if (on) shown - button else shown + button) },
-                        contentAlignment = Alignment.Center) {
-                        Icon(button.icon, button.label, Modifier.size(20.dp), tint = tint)
+                    IconHint(label(button)) {
+                        Box(Modifier.size(size).clip(RoundedCornerShape(10.dp))
+                            .background(if (on) colors.primary.copy(alpha = .16f) else colors.onSurface.copy(alpha = .04f))
+                            .toggleable(on, role = Role.Switch) { onChanged(if (on) shown - button else shown + button) },
+                            contentAlignment = Alignment.Center) {
+                            Icon(icon(button), label(button), Modifier.size(20.dp), tint = tint)
+                        }
                     }
                 }
             }

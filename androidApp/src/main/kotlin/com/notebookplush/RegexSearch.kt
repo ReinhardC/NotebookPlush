@@ -154,8 +154,17 @@ internal class RegexSearch(val pattern: String, matchCase: Boolean = false, whol
         private val AsksForLineBreaks = Regex("""\\[nrR]|\\s\\S|\\S\\s|\(\?\w*s""")
         private const val Special = "\\^$.|?*+()[]{}"
 
-        /** The pattern that finds just this [text]. */
+        private val AnyLineBreak = Regex("\r\n|\r|\n")
+
+        /** The pattern that finds just this [text], its line breaks included. */
         fun patternFor(text: String): String = buildString { for (char in text) { if (char in Special) append('\\'); append(char) } }
+            .replace(AnyLineBreak) { "\\n" }
+
+        /** Whether a search for whole words finds the part of [text] from [start] to [end]: words begin or end at both of its ends. */
+        fun isWholeWords(text: CharSequence, start: Int, end: Int): Boolean {
+            fun inWord(at: Int) = at in text.indices && (text[at].isLetterOrDigit() || text[at] == '_')
+            return listOf(start, end).all { inWord(it - 1) != inWord(it) }
+        }
 
         private fun lineEnd(text: String, start: Int): Int {
             var at = start

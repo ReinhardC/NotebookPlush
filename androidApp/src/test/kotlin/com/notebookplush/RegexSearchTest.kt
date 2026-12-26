@@ -31,6 +31,24 @@ class RegexSearchTest {
         assertEquals(listOf("b", "d"), RegexSearch("\\w$").found("a b\r\nc d"))
     }
 
+    @Test fun aSelectionBecomesThePatternThatFindsIt() {
+        for (selected in listOf("a.b", "f(x)[0]", "one\ntwo.", "\n", "\\n")) {
+            assertEquals(listOf(selected), RegexSearch(RegexSearch.patternFor(selected)).found("- $selected -"))
+        }
+        assertEquals(listOf("one\r\ntwo"), RegexSearch(RegexSearch.patternFor("one\r\ntwo")).found("one\r\ntwo"))
+    }
+
+    @Test fun wholeWordsAreToldFromPartsOfThem() {
+        fun whole(text: String, part: String) = text.indexOf(part).let { RegexSearch.isWholeWords(text, it, it + part.length) }
+        assertTrue(whole("a cat sat", "cat"))
+        assertTrue(whole("a cat sat", "cat sat"))
+        assertTrue(whole("one\ntwo\nthree", "two\n"))
+        assertTrue(!whole("a cat sat", "ca"))
+        assertTrue(!whole("a cat sat", "at"))
+        assertTrue(!whole("f(x) y", "f(x)"))
+        assertTrue(!whole("snake_case", "snake"))
+    }
+
     @Test fun aMatchStaysWithinItsLine() {
         assertEquals(listOf(" 1", " 2"), RegexSearch("(?<=:)[^,]*").found("\"a\": 1,\n\"b\": 2\n"))
         assertEquals(listOf("  ", " "), RegexSearch("\\s+").found("a  \n b"))

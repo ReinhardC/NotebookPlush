@@ -4,19 +4,8 @@
 
   Overrides Sora Editor's text_compose_panel by resource name, keeping its view ids.
 
-  It puts the selection popup's buttons in the usual order: select all, then cut, copy, paste.
-  Sora's own layout has copy, paste, and cut last. Sora shows and hides each button itself: cut
-  and copy only with a selection, the long-select handle only without one. After paste come
-  the app's own two for whole lines, which MarkdownActionWindow looks after. The buttons are narrower
-  than Sora's 45dp, so that the six there are with a selection show without scrolling.
-
-  Above them it leaves room for the Markdown formatting buttons, which MarkdownActionWindow
-  fills in and shows for Markdown tabs only. Their rows are as wide as the popup may get (Sora
-  caps it at 230dp), so all of them show without scrolling.
-
-  The root is the app's own, by which the popup is dragged.
-
-  Lint cannot see that Sora inflates this by name.
+  MarkdownActionWindow arranges the chosen buttons in rows. The five native buttons
+  remain here because Sora binds their clipboard and selection listeners on inflation.
 -->
 <com.notebookplush.ui.DraggablePanel xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
@@ -29,99 +18,48 @@
 
     <LinearLayout
         android:id="@+id/markdown_formats"
-        android:layout_width="224dp"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:visibility="gone">
-
-        <LinearLayout
-            android:id="@+id/markdown_inline_formats"
-            android:layout_width="match_parent"
-            android:layout_height="34dp"
-            android:orientation="horizontal" />
-
-        <LinearLayout
-            android:id="@+id/markdown_block_formats"
-            android:layout_width="match_parent"
-            android:layout_height="34dp"
-            android:orientation="horizontal" />
-
-        <View
-            android:id="@+id/markdown_formats_divider"
-            android:layout_width="match_parent"
-            android:layout_height="1dp" />
-
-    </LinearLayout>
-
-    <HorizontalScrollView
-        android:id="@+id/panel_hv"
         android:layout_width="wrap_content"
-        android:layout_height="48dp">
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
-
-            <ImageButton
-                android:id="@+id/panel_btn_select_all"
-                android:layout_width="37dp"
-                android:layout_height="45dp"
-                android:background="?android:attr/selectableItemBackground"
-                android:contentDescription="@android:string/selectAll"
-                android:src="@drawable/round_select_all_20" />
-
-            <ImageButton
-                android:id="@+id/panel_btn_cut"
-                android:layout_width="37dp"
-                android:layout_height="45dp"
-                android:background="?android:attr/selectableItemBackground"
-                android:contentDescription="@android:string/cut"
-                android:src="@drawable/round_content_cut_20" />
-
-            <ImageButton
-                android:id="@+id/panel_btn_copy"
-                android:layout_width="37dp"
-                android:layout_height="45dp"
-                android:background="?android:attr/selectableItemBackground"
-                android:contentDescription="@android:string/copy"
-                android:src="@drawable/round_content_copy_20" />
-
-            <ImageButton
-                android:id="@+id/panel_btn_paste"
-                android:layout_width="37dp"
-                android:layout_height="45dp"
-                android:background="?android:attr/selectableItemBackground"
-                android:contentDescription="@android:string/paste"
-                android:src="@drawable/round_content_paste_20" />
-
-            <ImageButton
-                android:id="@+id/panel_btn_duplicate_line"
-                android:layout_width="37dp"
-                android:layout_height="45dp"
-                android:background="?android:attr/selectableItemBackground"
-                android:contentDescription="@string/duplicate_line"
-                android:src="@drawable/ic_duplicate_line" />
-
-            <ImageButton
-                android:id="@+id/panel_btn_delete_line"
-                android:layout_width="37dp"
-                android:layout_height="45dp"
-                android:background="?android:attr/selectableItemBackground"
-                android:contentDescription="@string/delete_line"
-                android:src="@drawable/ic_delete_line" />
-
-            <ImageButton
-                android:id="@+id/panel_btn_long_select"
-                android:layout_width="37dp"
-                android:layout_height="45dp"
-                android:background="?android:attr/selectableItemBackground"
-                android:contentDescription="@string/sora_editor_long_select"
-                android:src="@drawable/editor_text_select_start" />
-
-        </LinearLayout>
-
-    </HorizontalScrollView>
-
+        android:layout_height="wrap_content"
+        android:orientation="vertical" />
+    <LinearLayout
+        android:id="@+id/text_actions"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <ImageButton
+            android:id="@+id/panel_btn_select_all"
+            android:layout_width="36dp"
+            android:layout_height="38dp"
+            android:padding="0dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:contentDescription="@android:string/selectAll" />
+        <ImageButton
+            android:id="@+id/panel_btn_cut"
+            android:layout_width="36dp"
+            android:layout_height="38dp"
+            android:padding="0dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:contentDescription="@android:string/cut" />
+        <ImageButton
+            android:id="@+id/panel_btn_copy"
+            android:layout_width="36dp"
+            android:layout_height="38dp"
+            android:padding="0dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:contentDescription="@android:string/copy" />
+        <ImageButton
+            android:id="@+id/panel_btn_paste"
+            android:layout_width="36dp"
+            android:layout_height="38dp"
+            android:padding="0dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:contentDescription="@android:string/paste" />
+        <ImageButton
+            android:id="@+id/panel_btn_long_select"
+            android:layout_width="36dp"
+            android:layout_height="38dp"
+            android:padding="0dp"
+            android:background="?android:attr/selectableItemBackground"
+            android:contentDescription="@string/sora_editor_long_select" />
+    </LinearLayout>
 </com.notebookplush.ui.DraggablePanel>

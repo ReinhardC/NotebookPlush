@@ -1,21 +1,26 @@
 package com.notebookplush.ui
 
+import android.app.AlertDialog
+import android.content.res.ColorStateList
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.PixelFormat
 import android.graphics.Point
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffColorFilter
-import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.StrikethroughSpan
-import android.text.style.UnderlineSpan
-import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
+import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.TextView
+import androidx.core.graphics.PathParser
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -26,75 +31,144 @@ import com.notebookplush.model.MarkdownFormat
 import com.notebookplush.model.editLines
 import com.notebookplush.model.formatMarkdown
 import com.notebookplush.model.popupTop
+import com.notebookplush.model.SelectionPopupButton
+import com.notebookplush.model.SettingDefaults
+import com.notebookplush.model.TextCase
+import com.notebookplush.model.changeTextCase
+import com.notebookplush.model.selectWholeLines
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.widget.CodeEditor
 import io.github.rosemoe.sora.widget.InsetCodeEditor
 import io.github.rosemoe.sora.widget.component.EditorTextActionWindow
 import io.github.rosemoe.sora.widget.schemes.EditorColorScheme
 
-/**
- * Sora's selection popup with two rows of Markdown formatting above its own buttons, shown
- * while [markdown] is set: the inline formats over the block ones, all of them in view at once.
- * The rows are declared empty in the app's override of Sora's text_compose_panel layout.
- *
- * A formatting button leaves the popup up and the words selected, so one format can follow
- * another; Sora's own buttons close it as they always did.
- *
- * To the right of Sora's buttons are two for whole lines. They are for fingers: whoever selects with
- * a mouse has the keyboard for them.
- *
- * The popup keeps clear of the selection where there is room, and can be dragged where there is not.
- */
+/** Configurable formatting and text actions, with Sora's selection events and clipboard actions. */
 internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : EditorTextActionWindow(codeEditor) {
-    private val formats: View = view.findViewById(R.id.markdown_formats)
-    private val divider: View = view.findViewById(R.id.markdown_formats_divider)
-    private val buttons = mutableListOf<View>()
-    private val lineButtons = mapOf(LineCommand.Duplicate to R.id.panel_btn_duplicate_line, LineCommand.Delete to R.id.panel_btn_delete_line)
-        .map { (command, id) -> view.findViewById<View>(id).apply {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) tooltipText = contentDescription
-            setOnClickListener { codeEditor.applyLineCommand(command) }
-        } }
-    /** False while Sora's constructor runs, which calls [applyColorScheme] before the fields above are set. */
+    private val formats: LinearLayout = view.findViewById(R.id.markdown_formats)
+    private val textActions: LinearLayout = view.findViewById(R.id.text_actions)
+    /** False while Sora's constructor runs, which already asks for the colors. */
     private var built = false
+    private var tinted = false
+    var markdown = false
+    var json = false
+    var selectionButtons: Set<SelectionPopupButton> = SettingDefaults.SelectionPopupButtons
+    var markdownButtons: Set<MarkdownFormat> = SettingDefaults.MarkdownPopupButtons
+    var onFindSelection: (String) -> Unit = {}
+    var onCopyJsonPath: () -> Unit = {}
 
-    /** Whether the tab is a Markdown file, which is what the formatting rows are for. */
-    var markdown: Boolean = false
-        set(value) {
-            field = value
-            formats.visibility = if (value) View.VISIBLE else View.GONE
-            // Sora keeps whatever height it was last given, and takes the width from the layout.
-            setSize(width, dp(if (value) StandardHeight + FormatsHeight else StandardHeight))
-        }
+    private val nativeIds = mapOf(
+        SelectionPopupButton.SelectAll to R.id.panel_btn_select_all,
+        SelectionPopupButton.Cut to R.id.panel_btn_cut,
+        SelectionPopupButton.Copy to R.id.panel_btn_copy,
+        SelectionPopupButton.Paste to R.id.panel_btn_paste,
+        SelectionPopupButton.StartSelection to R.id.panel_btn_long_select,
+    )
+    private val textButtons = SelectionPopupButton.entries.associateWith { action ->
+        val button = nativeIds[action]?.let { view.findViewById<ImageButton>(it) }
+            ?: newButton(action.label, action.popupIcon).apply { setOnClickListener { perform(action) } }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) button.tooltipText = button.contentDescription
+        // The settings and popup use the same drawing, including the native clipboard actions.
+        button.setImageDrawable(PopupDrawable(action.popupIcon, codeEditor.dpUnit))
+        button
+    }
+    private val formatButtons = MarkdownFormat.entries.associateWith { format ->
+        newButton(format.label, format.popupIcon).apply { setOnClickListener { codeEditor.applyMarkdownFormat(format) } }
+    }
 
     init {
-        fill(view.findViewById(R.id.markdown_inline_formats), MarkdownFormat.entries.filter { it.inline })
-        fill(view.findViewById(R.id.markdown_block_formats), MarkdownFormat.entries.filterNot { it.inline })
-        buttons += lineButtons
         followFinger()
+        popup.animationStyle = R.style.SelectionPopupAnimation
+        dp(Edge).let { view.setPadding(it, it, it, it) }
         built = true
-        tint()
     }
 
     private fun dp(value: Int) = (value * codeEditor.dpUnit).toInt()
 
-    private fun fill(row: LinearLayout, formats: List<MarkdownFormat>) {
-        val ripple = TypedValue().also { codeEditor.context.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }
-        for (format in formats) {
-            val button = format.icon?.let { icon ->
-                ImageView(codeEditor.context).apply { setImageResource(icon); scaleType = ImageView.ScaleType.CENTER }
-            } ?: TextView(codeEditor.context).apply {
-                gravity = Gravity.CENTER
-                includeFontPadding = false
-                format.write(this)
+    private fun newButton(label: String, icon: PopupIcon) = ImageButton(codeEditor.context).apply {
+        setImageDrawable(PopupDrawable(icon, codeEditor.dpUnit))
+        contentDescription = label
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) tooltipText = label
+    }
+
+    private fun perform(action: SelectionPopupButton) {
+        action.command?.let { codeEditor.applyLineCommand(it); return }
+        val cursor = codeEditor.cursor
+        when (action) {
+            SelectionPopupButton.FindSelection -> if (cursor.isSelected) {
+                val selected = codeEditor.text.subSequence(cursor.left, cursor.right).toString()
+                dismiss()
+                onFindSelection(selected)
             }
-            button.contentDescription = format.label
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) button.tooltipText = format.label
-            button.setBackgroundResource(ripple.resourceId)
-            button.isClickable = true
-            button.setOnClickListener { codeEditor.applyMarkdownFormat(format) }
-            row.addView(button, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f))
-            buttons += button
+            SelectionPopupButton.SelectLines -> {
+                val (start, end) = selectWholeLines(codeEditor.text.toString(), cursor.left, cursor.right)
+                codeEditor.selectOffsets(start, end)
+            }
+            SelectionPopupButton.CopyJsonPath -> { onCopyJsonPath(); dismiss() }
+            SelectionPopupButton.ChangeCase -> {
+                val original = codeEditor.text.toString()
+                val start = cursor.left
+                val end = cursor.right
+                dismiss()
+                AlertDialog.Builder(codeEditor.context).setTitle(action.label)
+                    .setItems(TextCase.entries.map { it.label }.toTypedArray()) { _, which ->
+                        if (codeEditor.isEditable && codeEditor.text.toString() == original) {
+                            changeTextCase(original, start, end, TextCase.entries[which])?.let { codeEditor.applyEdit(it) }
+                        }
+                    }.show()
+            }
+            else -> Unit // Clipboard actions keep Sora's listeners.
         }
+    }
+
+    /** Every chosen action in view, in rows of up to six: a panel that is dragged cannot be scrolled too. */
+    private fun arrange(): Boolean {
+        val cursor = codeEditor.cursor
+        val editable = codeEditor.isEditable
+        val selected = cursor.isSelected
+        val shownText = textButtons.filter { (action, _) -> action in selectionButtons && when (action) {
+            SelectionPopupButton.Copy -> selected
+            SelectionPopupButton.Cut, SelectionPopupButton.ChangeCase -> selected && editable
+            SelectionPopupButton.FindSelection -> selected
+            SelectionPopupButton.Paste -> editable
+            SelectionPopupButton.StartSelection -> !selected && editable
+            SelectionPopupButton.CopyJsonPath -> json
+            else -> action.command == null || editable
+        } }.values.toList()
+        val shownFormats = if (markdown && editable) formatButtons.filterKeys { it in markdownButtons }.values.toList() else emptyList()
+        textButtons.getValue(SelectionPopupButton.Paste).isEnabled = codeEditor.hasClip()
+        textButtons.getValue(SelectionPopupButton.MoveUp).isEnabled = cursor.leftLine > 0
+        val lastLine = if (selected && cursor.rightColumn == 0) cursor.rightLine - 1 else cursor.rightLine
+        textButtons.getValue(SelectionPopupButton.MoveDown).isEnabled = lastLine < codeEditor.text.lineCount - 1
+        (textButtons.values + formatButtons.values).forEach { it.alpha = if (it.isEnabled) 1f else .35f }
+        val covered = ViewCompat.getRootWindowInsets(codeEditor)?.getInsets(
+            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()) ?: Insets.NONE
+        val cell = dp(ButtonWidth)
+        val room = codeEditor.rootView.width - covered.left - covered.right - dp(8) - 2 * dp(Edge)
+        val columns = minOf(6, room / cell, maxOf(shownText.size, shownFormats.size)).coerceAtLeast(1)
+        val rowWidth = columns * cell
+        // Returns how high the rows of the buttons are together.
+        fun fill(group: LinearLayout, buttons: List<ImageButton>, rowHeight: Int): Int {
+            group.removeAllViews()
+            // Some native buttons start in the XML row; all later rows are built here.
+            buttons.forEach { (it.parent as? ViewGroup)?.removeView(it) }
+            buttons.chunked(columns).forEach { chunk ->
+                val row = LinearLayout(codeEditor.context).apply { gravity = Gravity.CENTER_HORIZONTAL }
+                chunk.forEach { button ->
+                    button.visibility = View.VISIBLE
+                    row.addView(button, LinearLayout.LayoutParams(cell, rowHeight))
+                }
+                group.addView(row, LinearLayout.LayoutParams(rowWidth, rowHeight))
+            }
+            group.visibility = if (buttons.isEmpty()) View.GONE else View.VISIBLE
+            return group.childCount * rowHeight
+        }
+        // Detach hidden buttons too: Sora keeps references to them for its color updates.
+        (textButtons.values + formatButtons.values).forEach { (it.parent as? ViewGroup)?.removeView(it) }
+        val rows = fill(formats, shownFormats, dp(FormatHeight)) + fill(textActions, shownText, dp(ActionHeight))
+        val gap = if (shownFormats.isNotEmpty() && shownText.isNotEmpty()) dp(Edge) else 0
+        textActions.layoutParams = (textActions.layoutParams as LinearLayout.LayoutParams).apply { topMargin = gap }
+        setSize(rowWidth + 2 * dp(Edge), rows + gap + 2 * dp(Edge))
+        return rows > 0
     }
 
     /** Where the user has put the popup, in the editor's view. It stays there until something else is selected. */
@@ -140,18 +214,17 @@ internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : Editor
         val inset = codeEditor as? InsetCodeEditor
         // With a mouse it waits for the button to come up, instead of showing at every step of the drag.
         if (inset?.mouseDown == true) return
-        val forLines = codeEditor.isEditable && inset?.usedByMouse != true
-        lineButtons.forEach { it.visibility = if (forLines) View.VISIBLE else View.GONE }
-        super.displayWindow()
+        if (!tinted) tint()
+        if (arrange()) show() else dismiss()
     }
 
     /**
-     * Sora has placed the popup by the selection handles, which are not drawn for a mouse, nor out of
-     * view. And with no room above the first row it went right below that row, over the rest of the
-     * selection. So here it is placed again, by the rows and clear of the bars over the editor's edges.
+     * Place the popup by the selected rows, including with a mouse or while the handles are out of
+     * view. Prefer room beyond the whole selection, clear of the bars over the editor's edges.
      */
     override fun show() {
-        val place = putAt?.let { inWindow(it.x, it.y) } ?: besideSelection()
+        val wanted = putAt ?: besideSelection()
+        val place = inWindow(wanted.x, wanted.y)
         setLocationAbsolutely(place.x, place.y)
         super.show()
     }
@@ -177,23 +250,50 @@ internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : Editor
     }
 
     override fun applyColorScheme() {
-        super.applyColorScheme()
-        if (built) tint()
+        if (!built) return super.applyColorScheme()
+        // A new theme comes here once for each of its colors. The popup takes them all together, when it shows.
+        tinted = false
+        if (isShowing) codeEditor.postInLifecycle { if (!tinted) tint() }
     }
 
+    /** A rounded card. The formats are on a tint of the selection handles' color, which follows the color chosen in Settings. */
     private fun tint() {
-        val color = codeEditor.colorScheme.getColor(EditorColorScheme.TEXT_ACTION_WINDOW_ICON_COLOR)
-        for (button in buttons) when (button) {
-            is TextView -> button.setTextColor(color)
-            is ImageView -> button.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_ATOP)
+        val scheme = codeEditor.colorScheme
+        val accent = scheme.getColor(EditorColorScheme.SELECTION_HANDLE).let {
+            if (scheme.isDark) ColorUtils.blendARGB(it, Color.WHITE, .5f) else ColorUtils.blendARGB(it, Color.BLACK, .15f)
         }
-        divider.setBackgroundColor(color and 0x00FFFFFF or 0x33000000)
+        view.background = rounded(CardCorner, scheme.getColor(EditorColorScheme.TEXT_ACTION_WINDOW_BACKGROUND)).apply {
+            setStroke(dp(1).coerceAtLeast(1), ColorUtils.setAlphaComponent(accent, 0x50))
+        }
+        formats.background = rounded(CardCorner - Edge, ColorUtils.setAlphaComponent(accent, 0x1C))
+        val plain = scheme.getColor(EditorColorScheme.TEXT_ACTION_WINDOW_ICON_COLOR)
+        textButtons.values.forEach { dress(it, plain, accent) }
+        formatButtons.values.forEach { dress(it, accent, accent) }
+        tinted = true
+    }
+
+    private fun rounded(corner: Int, color: Int) = GradientDrawable().apply {
+        cornerRadius = corner * codeEditor.dpUnit
+        setColor(color)
+    }
+
+    /** The [button]'s icon in [color], and a rounded patch of the [accent] where it is pressed. */
+    private fun dress(button: ImageButton, color: Int, accent: Int) {
+        button.colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_ATOP)
+        button.background = RippleDrawable(ColorStateList.valueOf(ColorUtils.setAlphaComponent(accent, 0x48)), null, rounded(8, Color.WHITE)).apply {
+            dp(2).let { setLayerInset(0, it, it, it, it) }
+        }
+        button.setPadding(0, 0, 0, 0)
     }
 
     private companion object {
-        /** Sora's own row, and the two rows of formats with their divider, in dp. */
-        const val StandardHeight = 48
-        const val FormatsHeight = 34 + 34 + 1
+        /** The measures of the popup, in dp. Six buttons in a row make it 224 wide. */
+        const val ButtonWidth = 36
+        const val FormatHeight = 34
+        const val ActionHeight = 38
+        /** Around the buttons, and between the formats and the text actions. */
+        const val Edge = 4
+        const val CardCorner = 14
 
         /** How far Sora's handles hang below their row, in dp. */
         const val SelectionHandle = 22
@@ -201,44 +301,30 @@ internal class MarkdownActionWindow(private val codeEditor: CodeEditor) : Editor
     }
 }
 
-private val MarkdownFormat.inline: Boolean
-    get() = when (this) {
-        MarkdownFormat.Bold, MarkdownFormat.Italic, MarkdownFormat.Underline, MarkdownFormat.Strikethrough,
-        MarkdownFormat.Code, MarkdownFormat.Link -> true
-        else -> false
+/** Native version of the shared vector used in Settings. */
+private class PopupDrawable(icon: PopupIcon, density: Float) : Drawable() {
+    private val path = PathParser.createPathFromPathData(icon.pathData)
+    private val size = (20 * density).toInt()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 1.8f
+        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.ROUND
     }
-
-/** The formats without a letter to stand for them. */
-private val MarkdownFormat.icon: Int?
-    get() = when (this) {
-        MarkdownFormat.Link -> R.drawable.ic_markdown_link
-        MarkdownFormat.BulletList -> R.drawable.ic_markdown_bullets
-        MarkdownFormat.NumberedList -> R.drawable.ic_markdown_numbers
-        MarkdownFormat.TaskList -> R.drawable.ic_markdown_task
-        MarkdownFormat.Quote -> R.drawable.ic_markdown_quote
-        else -> null
+    override fun draw(canvas: Canvas) {
+        val saved = canvas.save()
+        canvas.translate(bounds.left.toFloat(), bounds.top.toFloat())
+        canvas.scale(bounds.width() / 24f, bounds.height() / 24f)
+        canvas.drawPath(path, paint)
+        canvas.restoreToCount(saved)
     }
-
-/** A format's letter, set as the format sets text. */
-private fun MarkdownFormat.write(button: TextView) {
-    button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-    when (this) {
-        MarkdownFormat.Bold -> { button.text = "B"; button.typeface = Typeface.DEFAULT_BOLD }
-        MarkdownFormat.Italic -> { button.text = "I"; button.typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC) }
-        MarkdownFormat.Underline -> button.text = SpannableString("U").apply { setSpan(UnderlineSpan(), 0, 1, Spanned.SPAN_INCLUSIVE_EXCLUSIVE) }
-        MarkdownFormat.Strikethrough -> button.text = SpannableString("S").apply { setSpan(StrikethroughSpan(), 0, 1, Spanned.SPAN_INCLUSIVE_EXCLUSIVE) }
-        MarkdownFormat.Code -> { button.text = "<>"; button.typeface = Typeface.MONOSPACE; button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f) }
-        MarkdownFormat.Heading1 -> heading(button, "H1")
-        MarkdownFormat.Heading2 -> heading(button, "H2")
-        MarkdownFormat.Heading3 -> heading(button, "H3")
-        else -> Unit
-    }
-}
-
-private fun heading(button: TextView, text: String) {
-    button.text = text
-    button.typeface = Typeface.DEFAULT_BOLD
-    button.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha; invalidateSelf() }
+    override fun setColorFilter(filter: ColorFilter?) { paint.colorFilter = filter; invalidateSelf() }
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun getOpacity() = PixelFormat.TRANSLUCENT
+    override fun getIntrinsicWidth() = size
+    override fun getIntrinsicHeight() = size
 }
 
 /**
@@ -246,23 +332,29 @@ private fun heading(button: TextView, text: String) {
  * selection put where the format leaves it.
  */
 internal fun CodeEditor.applyMarkdownFormat(format: MarkdownFormat) {
-    if (isEditable) make(formatMarkdown(text.toString(), cursor.left, cursor.right, format))
+    if (isEditable) applyEdit(formatMarkdown(text.toString(), cursor.left, cursor.right, format))
 }
 
 /** [command] on the lines of the editor's caret or selection. */
 internal fun CodeEditor.applyLineCommand(command: LineCommand) {
     if (!isEditable) return
-    val edit = editLines(text.toString(), cursor.left, cursor.right, command) ?: return
-    // Of edits that meet and soon follow each other Sora makes one undo, unless they are batches.
-    text.beginBatchEdit()
-    try { make(edit) } finally { text.endBatchEdit() }
+    val edit = editLines(text.toString(), cursor.left, cursor.right, command, tabWidth) ?: return
+    applyEdit(edit)
 }
 
-private fun CodeEditor.make(edit: FormatEdit) {
+/** Each popup edit is a separate undo step, including repeated formatting and case changes. */
+internal fun CodeEditor.applyEdit(edit: FormatEdit) {
     val content = text
-    if (edit.replacement.isNotEmpty()) content.replace(edit.start, edit.end, edit.replacement)
-    else if (edit.start != edit.end) content.delete(edit.start, edit.end)
-    val from = content.indexer.getCharPosition(edit.selectionStart)
-    if (edit.selectionStart == edit.selectionEnd) setSelection(from.line, from.column)
-    else content.indexer.getCharPosition(edit.selectionEnd).let { setSelectionRegion(from.line, from.column, it.line, it.column) }
+    content.beginBatchEdit()
+    try {
+        if (edit.replacement.isNotEmpty()) content.replace(edit.start, edit.end, edit.replacement)
+        else if (edit.start != edit.end) content.delete(edit.start, edit.end)
+        selectOffsets(edit.selectionStart, edit.selectionEnd)
+    } finally { content.endBatchEdit() }
+}
+
+private fun CodeEditor.selectOffsets(start: Int, end: Int) {
+    val from = text.indexer.getCharPosition(start)
+    if (start == end) setSelection(from.line, from.column)
+    else text.indexer.getCharPosition(end).let { setSelectionRegion(from.line, from.column, it.line, it.column) }
 }

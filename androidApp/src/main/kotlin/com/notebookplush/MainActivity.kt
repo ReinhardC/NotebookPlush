@@ -51,6 +51,10 @@ import com.notebookplush.model.SettingDefaults
 import com.notebookplush.model.SourceWord
 import com.notebookplush.model.TextEncoding
 import com.notebookplush.model.ToolbarButton
+import com.notebookplush.model.SelectionPopupButton
+import com.notebookplush.model.MarkdownFormat
+import com.notebookplush.model.decodePopupButtons
+import com.notebookplush.model.encodePopupButtons
 import com.notebookplush.model.Workspace
 import com.notebookplush.model.decodeToolbarButtons
 import com.notebookplush.model.forgetRecent
@@ -122,6 +126,8 @@ class MainActivity : ComponentActivity() {
     private var canRedo by mutableStateOf(false)
     private var wordWrap by mutableStateOf(false)
     private var toolbarButtons by mutableStateOf(SettingDefaults.ToolbarButtons)
+    private var selectionPopupButtons by mutableStateOf(SettingDefaults.SelectionPopupButtons)
+    private var markdownPopupButtons by mutableStateOf(SettingDefaults.MarkdownPopupButtons)
     /** Opened or saved, newest first. */
     private var recentFiles by mutableStateOf(emptyList<RecentFile>())
     private var showLogo by mutableStateOf(true)
@@ -163,6 +169,8 @@ class MainActivity : ComponentActivity() {
     private var pendingReplaceStep: Pair<CodeEditor, Boolean>? = null
     private var matchCase by mutableStateOf(false)
     private var wholeWord by mutableStateOf(false)
+    /** Off only for the search that is open, for a selection that is no whole word. Closing the search turns it on again. */
+    private var wholeWordPaused = false
     private var byRegex by mutableStateOf(false)
     /** The query as a regular expression, or else what is wrong with it as one. Both are null for a plain search. */
     private var regex: RegexSearch? = null
@@ -217,6 +225,12 @@ class MainActivity : ComponentActivity() {
         wordWrap = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("wrap", SettingDefaults.WordWrap)
         toolbarButtons = getSharedPreferences("notebook", MODE_PRIVATE).let { prefs ->
             decodeToolbarButtons(prefs.getString("toolbarButtons", null), prefs.getBoolean("showRedo", false))
+        }
+        getSharedPreferences("notebook", MODE_PRIVATE).let { prefs ->
+            selectionPopupButtons = decodePopupButtons(prefs.getString("selectionPopupButtons", null),
+                SelectionPopupButton.entries, SettingDefaults.SelectionPopupButtons)
+            markdownPopupButtons = decodePopupButtons(prefs.getString("markdownPopupButtons", null),
+                MarkdownFormat.entries, SettingDefaults.MarkdownPopupButtons)
         }
         showLogo = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("showLogo", SettingDefaults.ShowLogo)
         markdownReference = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("markdownReference", SettingDefaults.MarkdownReference)
@@ -281,6 +295,8 @@ class MainActivity : ComponentActivity() {
                 onRedo = { activeEditor()?.redo(); refreshEditorState() },
                 onWrapChanged = { setWordWrap(it) },
                 toolbarButtons = toolbarButtons, onToolbarButtonsChanged = { changeToolbarButtons(it) },
+                selectionPopupButtons = selectionPopupButtons, onSelectionPopupButtonsChanged = { changeSelectionPopupButtons(it) },
+                markdownPopupButtons = markdownPopupButtons, onMarkdownPopupButtonsChanged = { changeMarkdownPopupButtons(it) },
                 lineCount = lineCount, onGoToLine = { goToLine(it) }, goToLineRequest = goToLineRequest,
                 onFormatJson = { formatActiveJson() },
                 jsonPath = { activeJsonPath() }, onCopyJsonPath = { copyJsonPath() },
@@ -349,7 +365,14 @@ class MainActivity : ComponentActivity() {
                                         grammar = Highlighting.grammar(document)
                                         // The selection popup, with Markdown formatting for Markdown tabs.
                                         replaceComponent(EditorTextActionWindow::class.java,
-                                            MarkdownActionWindow(this).apply { markdown = document.isMarkdown })
+                                            MarkdownActionWindow(this).apply {
+                                                markdown = document.isMarkdown
+                                                json = document.isJson
+                                                selectionButtons = selectionPopupButtons
+                                                markdownButtons = markdownPopupButtons
+                                                onFindSelection = { findSelection(it) }
+                                                onCopyJsonPath = { copyJsonPath() }
+                                            })
                                         pastePicture = { pastePicture(this, document.id) }
                                         setText(document.text)
                                         val line = document.cursorLine.coerceIn(0, text.lineCount - 1)
@@ -664,6 +687,43 @@ class MainActivity : ComponentActivity() {
             .putString("toolbarButtons", encodeToolbarButtons(shown)).remove("showRedo").apply()
     }
 
+    internal fun changeSelectionPopupButtons(shown: Set<SelectionPopupButton>) {
+        selectionPopupButtons = shown
+        getSharedPreferences("notebook", MODE_PRIVATE).edit().putString("selectionPopupButtons",
+            encodePopupButtons(shown, SelectionPopupButton.entries, SettingDefaults.SelectionPopupButtons)).apply()
+        refreshPopupButtons()
+    }
+
+    internal fun changeMarkdownPopupButtons(shown: Set<MarkdownFormat>) {
+        markdownPopupButtons = shown
+        getSharedPreferences("notebook", MODE_PRIVATE).edit().putString("markdownPopupButtons",
+            encodePopupButtons(shown, MarkdownFormat.entries, SettingDefaults.MarkdownPopupButtons)).apply()
+        refreshPopupButtons()
+    }
+
+    private fun refreshPopupButtons() {
+        editors.values.forEach { editor ->
+            (editor.getComponent(EditorTextActionWindow::class.java) as? MarkdownActionWindow)?.let {
+                it.selectionButtons = selectionPopupButtons
+                it.markdownButtons = markdownPopupButtons
+                if (it.isShowing) it.displayWindow()
+            }
+        }
+    }
+
+    /** Search the actual selection, including punctuation and line breaks, and leave the user's search options as they are. */
+    internal fun findSelection(selected: String) {
+        if (selected.isEmpty()) return
+        showSource()
+        val editor = activeEditor()
+        if (wholeWord && editor != null && !RegexSearch.isWholeWords(editor.text, editor.cursor.left, editor.cursor.right)) {
+            wholeWord = false
+            wholeWordPaused = true
+        }
+        setSearchQuery(if (byRegex) RegexSearch.patternFor(selected) else selected, opening = true)
+        searchFocusRequest++
+    }
+
     /** Puts the caret at the start of [line], counted from 1, and in view. */
     internal fun goToLine(line: Int) {
         val editor = activeEditor() ?: return
@@ -782,6 +842,7 @@ class MainActivity : ComponentActivity() {
             searchQuery?.let { searchDraft = it; recordFind() }
             changeReplaceText(null)
             pendingReplaceStep = null
+            if (wholeWordPaused) { wholeWord = true; wholeWordPaused = false }
         } else if (searchQuery == null && query.isEmpty()) {
             // Opening from the button: the text kept from last time, else a short selection.
             query = searchDraft.ifEmpty { searchableSelection().orEmpty() }
@@ -802,10 +863,11 @@ class MainActivity : ComponentActivity() {
 
     internal fun setSearchOptions(caseSensitive: Boolean, wholeWords: Boolean, regularExpression: Boolean) {
         matchCase = caseSensitive
+        if (wholeWords != wholeWord) wholeWordPaused = false
         wholeWord = wholeWords
         byRegex = regularExpression
         getSharedPreferences("notebook", MODE_PRIVATE).edit()
-            .putBoolean("matchCase", caseSensitive).putBoolean("wholeWord", wholeWords)
+            .putBoolean("matchCase", caseSensitive).putBoolean("wholeWord", wholeWords || wholeWordPaused)
             .putBoolean("searchRegex", regularExpression).apply()
         readRegex()
         // The selected match may no longer be one; settle on the nearest under the new rules.
@@ -1071,7 +1133,11 @@ class MainActivity : ComponentActivity() {
         val editor = editors[id] ?: return
         (editor as? InsetCodeEditor)?.grammar = Highlighting.grammar(document)
         // A rename can make a tab a Markdown file, or stop it being one.
-        (editor.getComponent(EditorTextActionWindow::class.java) as? MarkdownActionWindow)?.markdown = document.isMarkdown
+        (editor.getComponent(EditorTextActionWindow::class.java) as? MarkdownActionWindow)?.let {
+            it.markdown = document.isMarkdown
+            it.json = document.isJson
+            if (it.isShowing) it.displayWindow()
+        }
     }
 
     private fun saveWorkspace() {

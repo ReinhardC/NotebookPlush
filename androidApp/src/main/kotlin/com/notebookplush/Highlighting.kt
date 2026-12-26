@@ -50,11 +50,29 @@ internal object Highlighting {
     fun applyTheme(editor: CodeEditor, dark: Boolean, base: BaseColor) {
         if (editor.tag == dark to base) return
         val registry = ThemeRegistry.getInstance()
-        registry.setTheme(theme(dark, base))
-        editor.colorScheme = TextMateColorScheme.create(registry)
-        // Attached to the editor the scheme starts over, so what the theme file does not set comes after.
-        editor.colorScheme.run {
-            val handle = Palette(base).tone(Color(0xFF3D7FE0)).toArgb()
+        val model = theme(dark, base)
+        registry.setTheme(model)
+        editor.colorScheme = PlushColors(registry, model, dark, base)
+        editor.tag = dark to base
+    }
+
+    /**
+     * The theme file's colors, with those over them that it does not set. The library makes every editor's
+     * colors start over when one of them is given a theme, as each new tab is, so they are put in every time.
+     */
+    private class PlushColors(registry: ThemeRegistry, model: ThemeModel, private val dark: Boolean, base: BaseColor) :
+        TextMateColorScheme(registry, model) {
+        /** Null while the library's constructor runs, which already asks for the colors. */
+        private val palette: Palette? = Palette(base)
+
+        init {
+            applyDefault()
+        }
+
+        override fun applyDefault() {
+            super.applyDefault()
+            val palette = palette ?: return
+            val handle = palette.tone(Color(0xFF3D7FE0)).toArgb()
             setColor(EditorColorScheme.SELECTION_HANDLE, handle)
             // The library's is nearly black, which is lost on the dark page.
             setColor(EditorColorScheme.SCROLL_BAR_THUMB_PRESSED, handle)
@@ -62,8 +80,10 @@ internal object Highlighting {
             val guide = lerp(Color(getColor(EditorColorScheme.WHOLE_BACKGROUND)), Color(getColor(EditorColorScheme.TEXT_NORMAL)), .5f)
             setColor(EditorColorScheme.BLOCK_LINE, guide.copy(alpha = .53f).toArgb())
             setColor(EditorColorScheme.BLOCK_LINE_CURRENT, guide.toArgb())
+            // The selection popup is in the app's colors, on dark a little lighter than the page it is over.
+            setColor(EditorColorScheme.TEXT_ACTION_WINDOW_BACKGROUND, (if (dark) palette.tone(Color(0xFF2A384B)) else Color(0xFFFFFDF8)).toArgb())
+            setColor(EditorColorScheme.TEXT_ACTION_WINDOW_ICON_COLOR, (if (dark) Color(0xFFEDEDED) else palette.tone(Color(0xFF293B52))).toArgb())
         }
-        editor.tag = dark to base
     }
 
     private fun path(dark: Boolean) = if (dark) "textmate/plush-dark.json" else "textmate/plush-light.json"

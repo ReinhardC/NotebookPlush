@@ -10,6 +10,8 @@ object SettingDefaults {
     const val TabSize = 2
     const val AimPoint = false
     val ToolbarButtons = ToolbarButton.entries.filter { it.shownByDefault }.toSet()
+    val SelectionPopupButtons = SelectionPopupButton.entries.filter { it.shownByDefault }.toSet()
+    val MarkdownPopupButtons = MarkdownFormat.entries.filter { it.shownByDefault }.toSet()
     const val FullScreen = false
     val UiColor = BaseColor.Default
     const val BarOpacity = DefaultBarOpacity

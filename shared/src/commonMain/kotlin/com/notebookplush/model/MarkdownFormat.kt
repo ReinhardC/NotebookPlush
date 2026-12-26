@@ -1,11 +1,12 @@
 package com.notebookplush.model
 
 /** What the selection popup of a Markdown tab can do to the selection, or to the caret's word or line. */
-enum class MarkdownFormat(val label: String) {
-    Bold("Bold"), Italic("Italic"), Underline("Underline"), Strikethrough("Strikethrough"),
+enum class MarkdownFormat(val label: String, val shownByDefault: Boolean = true) {
+    Bold("Bold"), Italic("Italic"), Underline("Underline", false), Strikethrough("Strikethrough", false),
     Code("Code"), Link("Link"),
-    Heading1("Heading 1"), Heading2("Heading 2"), Heading3("Heading 3"),
+    Heading1("Heading 1"), Heading2("Heading 2"), Heading3("Heading 3", false),
     BulletList("Bullet list"), NumberedList("Numbered list"), TaskList("Task list"), Quote("Quote"),
+    Clear("Clear formatting"),
 }
 
 /**
@@ -17,7 +18,7 @@ data class FormatEdit(val start: Int, val end: Int, val replacement: String, val
 
 /**
  * [format] applied to [text] where it is selected from [selectionStart] to [selectionEnd], the
- * two equal for a caret. Every format is a toggle: applied to text that has it, it takes it off.
+ * two equal for a caret. Formats toggle on and off; Clear only removes formatting.
  *
  * The inline ones wrap the selection, each line's part on its own since emphasis does not run
  * across lines, and hug the words when the selection takes in the spaces around them. A caret
@@ -45,6 +46,7 @@ fun formatMarkdown(text: String, selectionStart: Int, selectionEnd: Int, format:
         MarkdownFormat.NumberedList -> lines(text, start, end) { list(it, Marker.Number) { index -> "${index + 1}. " } }
         MarkdownFormat.TaskList -> lines(text, start, end) { list(it, Marker.Task) { "- [ ] " } }
         MarkdownFormat.Quote -> quote(text, start, end)
+        MarkdownFormat.Clear -> clearMarkdown(text, start, end)
     }
 }
 
