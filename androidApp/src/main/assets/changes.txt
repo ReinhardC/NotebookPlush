@@ -1,3 +1,6 @@
+2026-12-26
+- Markdown and tables: switching between the source and the view keeps your place
+
 2026-12-25
 - Tabs: hold one, then move it sideways to put it elsewhere; a mouse drags it without holding
 - Markdown: in split view, hold a word in the view to select it in the source

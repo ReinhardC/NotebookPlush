@@ -61,7 +61,7 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 - Paste a picture from the clipboard into a Markdown tab and it is kept in the document itself, made smaller first if it is over 100 KB. Web images are fetched from their servers, which tells those servers the file was opened.
 - **Pinch to zoom:** pinch an image, an SVG drawing, or a table to lift it out of the page and zoom it. SVG drawings stay sharp however far you go. It stays where you leave it until you close it with the **×**, a tap, or Back.
 - Tables always show all their columns, wrapped or drawn smaller to fit.
-- The Markdown view scrolls to the place you are editing when that is out of view. In split view, one finger on each pane scrolls both together.
+- Switching between the source and the view keeps your place, in tables too. The Markdown view scrolls to the place you are editing when that is out of view. In split view, one finger on each pane scrolls both together.
 - Tap the box of a task in the Markdown view to tick or clear it; the file's text changes with it.
 - In split view, hold a word in the Markdown view to select it in the source.
 - In a Markdown tab the selection popup adds formatting above cut, copy, and paste: bold, italic, underline, strikethrough, code, link, headings, lists, tasks, and quote. Each is a toggle and one undo step.<br/>

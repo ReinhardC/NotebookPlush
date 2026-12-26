@@ -3,6 +3,8 @@ package com.notebookplush
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layoutId
@@ -116,6 +118,7 @@ import com.notebookplush.ui.CloseOtherTabsIcon
 import com.notebookplush.ui.EraserButton
 import com.notebookplush.ui.LocalPalette
 import com.notebookplush.ui.MarkdownPreview
+import com.notebookplush.ui.PreviewLink
 import com.notebookplush.ui.TabDrag
 import com.notebookplush.ui.TablePreview
 import com.notebookplush.ui.ResetButton
@@ -346,8 +349,10 @@ fun App(
     onConfirmClose: () -> Unit = {},
     /** [underToolbar] is false while a stacked preview sits between the editor and the bottom toolbar. */
     editor: @Composable (modifier: Modifier, dark: Boolean, underToolbar: Boolean) -> Unit,
-    /** The active file's editor, for the preview to scroll with. */
-    sourcePane: () -> SourcePane? = { null },
+    /** The editor of a tab, if it has been opened, for the preview to scroll with and to open at the same place. */
+    sourcePane: (Long) -> SourcePane? = { null },
+    /** By which the source is brought to what a full preview shows. */
+    previewLink: PreviewLink = remember { PreviewLink() },
     overlays: @Composable () -> Unit = {},
 ) {
     val dark = isSystemInDarkTheme()
@@ -397,7 +402,10 @@ fun App(
             if (goToLineRequest > 0) { showingSettings = false; goingToLine = true }
         }
         val currentSource by rememberUpdatedState(sourcePane)
-        val together = remember { ScrollTogether { currentSource() } }
+        val currentDocument by rememberUpdatedState(workspace.activeId)
+        val together = remember { ScrollTogether({ currentDocument }) { currentSource(it) } }
+        val openDocuments = workspace.documents.mapTo(HashSet()) { it.id }
+        SideEffect { previewLink.bring = together::bringSource; together.documents = openDocuments }
         // A tap on the empty part of a bar: the panes that show go to that end. Settings stay where they are.
         val goTo = { end: DocumentEnd -> together.goTo(end, sourceShows = !editorHidden) }
         val muted = colors.onSurface.copy(alpha = .6f)
@@ -718,6 +726,12 @@ private fun EditorWithPreview(mode: PreviewMode, document: Long, name: String, t
         var share by remember { mutableFloatStateOf(paneShare(split)) }
         LaunchedEffect(split) { share = paneShare(split) }
         val laidOut = remember { SplitLayout() }
+        SideEffect { together.sourceHidden = mode == PreviewMode.Full }
+        // The editor is there by now, and is laid out next.
+        DisposableEffect(document, mode) {
+            if (mode != PreviewMode.Full) together.showSource(document)
+            onDispose {}
+        }
         // Where the grip stays while it is held. A grip that moved along under the finger would
         // see the finger as standing still, and every other move would be dropped as a repeat.
         var held by remember(mode, stacked) { mutableStateOf<Int?>(null) }

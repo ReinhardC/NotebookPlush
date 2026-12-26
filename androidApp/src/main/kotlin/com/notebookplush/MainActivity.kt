@@ -77,6 +77,7 @@ import com.notebookplush.storage.saveType
 import com.notebookplush.storage.outsideChange
 import com.notebookplush.storage.shareCopy
 import com.notebookplush.storage.sharedText
+import com.notebookplush.ui.PreviewLink
 import com.notebookplush.update.UpdatesDialog
 import com.notebookplush.update.UpdatesViewModel
 import com.notebookplush.ui.ImmersiveSystemBars
@@ -375,7 +376,8 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 },
-                sourcePane = { (activeEditor() as? InsetCodeEditor)?.pane },
+                sourcePane = { (editors[it] as? InsetCodeEditor)?.pane },
+                previewLink = previewLink,
                 overlays = {
                     UpdatesDialog(updates)
                     workspace.documents.firstOrNull { it.id == askingAbout && it.id in changedFiles }?.let { document ->
@@ -545,7 +547,11 @@ class MainActivity : ComponentActivity() {
         getSharedPreferences("notebook", MODE_PRIVATE).edit().putBoolean("fullScreen", enabled).apply()
     }
 
+    private val previewLink = PreviewLink()
+
     internal fun setPreviewMode(mode: PreviewMode) {
+        // At once, for what may be looked for in the source right after this.
+        if (mode != PreviewMode.Full) previewLink.bringSource()
         previewMode = mode
         getSharedPreferences("notebook", MODE_PRIVATE).edit().putString("previewMode", mode.name).apply()
         hideKeyboardBehindPreview()

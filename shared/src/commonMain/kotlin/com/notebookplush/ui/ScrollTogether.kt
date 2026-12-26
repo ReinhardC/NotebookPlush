@@ -9,10 +9,14 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
@@ -26,13 +30,19 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.input.pointer.util.addPointerInputChange
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.notebookplush.model.DocumentEnd
+import com.notebookplush.model.LinePlace
+import com.notebookplush.model.PreviewRow
 import com.notebookplush.model.SharedPlace
 import com.notebookplush.model.SourceBlock
 import com.notebookplush.model.SourcePane
 import com.notebookplush.model.levelAt
 import com.notebookplush.model.levelPlace
 import com.notebookplush.model.lineStarts
+import com.notebookplush.model.placeOf
+import com.notebookplush.model.sharedPlace
 import com.notebookplush.model.blockAt
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
@@ -47,7 +57,7 @@ private const val CatchUpNanos = 200_000_000L
  * finger, and the preview to whatever the source shows, until the source has come to rest.
  */
 @Stable
-internal class ScrollTogether(private val source: () -> SourcePane?) {
+internal class ScrollTogether(private val active: () -> Long, private val sourceOf: (Long) -> SourcePane?) {
     /** Counts the times the panes were joined; the preview starts to follow at each. */
     var joined by mutableIntStateOf(0)
         private set
@@ -65,7 +75,7 @@ internal class ScrollTogether(private val source: () -> SourcePane?) {
     val moving: Boolean get() = held || leader?.coasting == true
 
     fun join(): Boolean {
-        val pane = source()?.takeIf { !it.selecting && !previewBusy() } ?: return false
+        val pane = sourceOf(active())?.takeIf { !it.selecting && !previewBusy() } ?: return false
         leader = pane
         held = true
         rest = 0f
@@ -98,9 +108,150 @@ internal class ScrollTogether(private val source: () -> SourcePane?) {
     /** Moves the preview, if it shows, and the source, if [sourceShows], to an [end] of the document. */
     fun goTo(end: DocumentEnd, sourceShows: Boolean) {
         part()
-        if (sourceShows) source()?.goTo(end)
+        if (sourceShows) sourceOf(active())?.goTo(end)
         previewGoTo?.invoke(end)
     }
+
+    /** Whether the preview has the window to itself. */
+    var sourceHidden = false
+
+    /** The preview that shows, once it is where it is to open. */
+    private var view: ShownPreview? = null
+
+    /** Where to show documents from whose source has not been opened yet. */
+    private val waiting = HashMap<Long, LinePlace>()
+
+    /** The open tabs. What was known of one that is closed is forgotten. */
+    var documents: Set<Long> = emptySet()
+        set(value) { field = value; waiting.keys.retainAll(value) }
+
+    /** Has [preview], which has just been opened and not been laid out yet, begin at the place its source shows from. */
+    fun open(preview: ShownPreview) {
+        val source = sourceOf(preview.document)
+        val waits = waiting[preview.document]
+        preview.source = waits ?: source?.place
+        val atEnd = waits == null && source != null && source.scrollMax > 0 && source.scroll >= source.scrollMax
+        val place = if (atEnd) LinePlace.End else preview.source ?: LinePlace.Top
+        if (place != LinePlace.Top) preview.beginAt(
+            if (waits != null || source == null) sharedPlace(place, preview.blocks) else sharedPlace(place, preview.blocks, source::lineTop))
+    }
+
+    /** [preview] has been laid out. */
+    fun shows(preview: ShownPreview) {
+        preview.arrive()
+        view = preview
+    }
+
+    fun close(preview: ShownPreview) {
+        if (view !== preview) return
+        bringSource()
+        view = null
+    }
+
+    /**
+     * Moves the source, while it is hidden, to the place the preview shows from. If neither has been
+     * scrolled since they were last at the same place it stays as it is, so that going back and forth
+     * leaves it there to the pixel.
+     */
+    fun bringSource() {
+        val preview = view?.takeIf { sourceHidden && it.document in documents } ?: return
+        val list = preview.list
+        val source = sourceOf(preview.document)
+        val shown = source?.place ?: waiting[preview.document]
+        if (shown != null && shown == preview.source && preview.isWhereItBegan) return
+        val place = when {
+            !list.canScrollBackward -> LinePlace.Top
+            !list.canScrollForward -> LinePlace.End
+            else -> placeOf(list.layoutInfo.visibleItemsInfo.map { PreviewRow(it.index, it.offset, it.size) }, preview.blocks)
+        }
+        if (source != null) source.show(place) else waiting[preview.document] = place
+        preview.source = place
+        preview.begin(null)
+    }
+
+    /** The source of [document] is about to show, or to take another size. */
+    fun showSource(document: Long) {
+        val source = sourceOf(document) ?: return
+        waiting.remove(document)?.let { source.show(it) }
+        source.show(null)
+    }
+}
+
+/** The preview of [document], with its [blocks] among the items of [list]. */
+internal class ShownPreview(val document: Long, val list: LazyListState, blocks: List<SourceBlock>) {
+    var blocks = blocks
+        set(value) { if (value != field) began = null; field = value }
+
+    /** The place the source showed from when the two were last at the same place. */
+    var source: LinePlace? = null
+
+    /** The list's first item and how far it is scrolled past, when the two were last at the same place. */
+    private var item = 0
+    private var offset = 0
+    val isWhereItBegan: Boolean get() = list.firstVisibleItemIndex == item && list.firstVisibleItemScrollOffset == offset
+
+    /** The place among the blocks the list was opened at, and whether it still has to get there. */
+    private var began: SharedPlace? = null
+    private var arriving = false
+    private var width = 0
+
+    /** Takes where the list is now as the place it began at, which is [place] among the blocks if that is known. */
+    fun begin(place: SharedPlace?) {
+        began = place
+        item = list.firstVisibleItemIndex
+        offset = list.firstVisibleItemScrollOffset
+    }
+
+    /** Has the list laid out from the block that [place] is in. The rest of the way takes its rows; see [arrive]. */
+    fun beginAt(place: SharedPlace?) {
+        if (place == null) return
+        list.requestScrollToItem(blocks[place.block].item)
+        began = place
+        arriving = true
+    }
+
+    /** The list is about to be laid out [wide]. Lines wrap anew at another width, and it stays at its place in them. */
+    fun widen(wide: Int) {
+        if (width != 0 && wide != width && !arriving && isWhereItBegan) beginAt(began)
+        width = wide
+    }
+
+    /** Goes the rest of the way, before anything has been drawn. */
+    fun arrive() {
+        if (!arriving) return
+        arriving = false
+        val place = began ?: return
+        list.placeOf(place, blocks)?.let { list.dispatchRawDelta(it) }
+        begin(place)
+    }
+}
+
+/** Lets the app have the source brought to the place a full preview shows, before it goes on to look for something there. */
+class PreviewLink {
+    internal var bring: () -> Unit = {}
+    fun bringSource() = bring()
+}
+
+/**
+ * Goes on [list], which has the [shown] blocks among its items: it opens at the place that the source of
+ * [document] shows from, and takes the source along when it goes.
+ */
+@Composable
+internal fun Modifier.opensAtSource(document: Long, together: ScrollTogether, shown: List<SourceBlock>, list: LazyListState): Modifier {
+    // Kept when the window is made anew, as is the list's own place.
+    var opened by rememberSaveable { mutableStateOf(false) }
+    val preview = remember(list) { ShownPreview(document, list, shown) }
+    SideEffect { preview.blocks = shown }
+    DisposableEffect(preview) {
+        if (!opened) together.open(preview)
+        opened = true
+        onDispose { together.close(preview) }
+    }
+    return layout { measurable, constraints ->
+        preview.widen(constraints.maxWidth)
+        val laidOut = measurable.measure(constraints)
+        layout(laidOut.width, laidOut.height) { laidOut.place(0, 0) }
+    }.onGloballyPositioned { together.shows(preview) }
 }
 
 internal enum class TouchedPane { Source, Preview }
@@ -203,10 +354,13 @@ internal fun GoToEnds(together: ScrollTogether, list: LazyListState) {
 private suspend fun LazyListState.animateToEnd(end: DocumentEnd) {
     if (end == DocumentEnd.Top) return animateScrollToItem(0)
     animateScrollToItem((layoutInfo.totalItemsCount - 1).coerceAtLeast(0))
-    // That shows the last block from its start, and it may be taller than the pane.
-    val last = layoutInfo.visibleItemsInfo.lastOrNull() ?: return
-    val below = last.offset + last.size - (layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding)
-    if (below > 0) animateScrollBy(below.toFloat())
+    leftBelow().let { if (it > 0f) animateScrollBy(it) }
+}
+
+/** How much of the last block is still below the pane when it is shown from its start: it may be taller than the pane. */
+private fun LazyListState.leftBelow(): Float {
+    val last = layoutInfo.visibleItemsInfo.lastOrNull() ?: return 0f
+    return (last.offset + last.size - (layoutInfo.viewportEndOffset - layoutInfo.afterContentPadding)).coerceAtLeast(0).toFloat()
 }
 
 /** Where [place] is in the list's view, if the list has it laid out. */

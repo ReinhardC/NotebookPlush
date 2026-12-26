@@ -132,7 +132,8 @@ private fun TablePane(document: Long, shown: ShownTable, topInset: Dp, bottomIns
         val visible = visibleColumns(columns, sideways, pane, with(density) { SideMargin.roundToPx() })
         val whole = with(density) { maxOf(columns.width.toDp() + SideMargin * 2, maxWidth) }
         Box(Modifier.fillMaxSize().horizontalScroll(sideways)) {
-            LazyColumn(Modifier.width(whole).fillMaxHeight().semantics { collectionInfo = CollectionInfo(table.rows.size, table.columns) }, list,
+            LazyColumn(Modifier.width(whole).fillMaxHeight().opensAtSource(document, together, shown.blocks, list)
+                .semantics { collectionInfo = CollectionInfo(table.rows.size, table.columns) }, list,
                 PaddingValues(start = SideMargin, end = SideMargin, top = topInset + with(density) { headerHeight.toDp() }, bottom = bottomInset)) {
                 items(bodies.size) { index ->
                     val cells = remember(table, index) { table.cells(index + 1) }

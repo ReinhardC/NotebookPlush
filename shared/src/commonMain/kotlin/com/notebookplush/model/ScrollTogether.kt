@@ -1,5 +1,7 @@
 package com.notebookplush.model
 
+import kotlin.math.roundToInt
+
 /**
  * The editor as the split view sees it when both panes scroll together. Places are in pixels
  * from the top of the text's scrolling area, its margins included; lines count from 0.
@@ -22,6 +24,42 @@ interface SourcePane {
     fun fling(velocity: Float)
     /** Moves smoothly to the start or the end of the text. */
     fun goTo(end: DocumentEnd)
+
+    /** The place the text shows from. One it was put at stays the same until the text is scrolled or edited. */
+    val place: LinePlace
+    /**
+     * Puts the text at [place] at once, also while the pane is out of sight. Null is for a pane that is about
+     * to be laid out anew: it stays at the place it was last put at, or else where it is, but for a caret in
+     * view, which stays in view.
+     */
+    fun show(place: LinePlace?)
+}
+
+/**
+ * A place in the text that holds for any width: [share] of the way from the top of line [from] to that of
+ * line [to]. A pane shows from a place that is where the first line begins when nothing is scrolled.
+ */
+data class LinePlace(val from: Int, val to: Int, val share: Float) {
+    companion object {
+        val Top = LinePlace(0, 0, 0f)
+        /** As far down as the text goes. */
+        val End = LinePlace(Int.MAX_VALUE, Int.MAX_VALUE, 0f)
+    }
+}
+
+/** The place that [source] shows from, by how far it is scrolled. */
+fun placeOf(source: SourcePane): LinePlace {
+    if (source.scroll <= 0) return LinePlace.Top
+    val at = source.scroll + source.lineTop(0)
+    val line = source.lineAt(at)
+    return LinePlace(line, line + 1, shareOf(at, source.lineTop(line), source.lineTop(line + 1)))
+}
+
+/** How far [source] is to be scrolled to show from [place], as far as it goes. */
+fun scrollFor(source: SourcePane, place: LinePlace): Int {
+    val from = source.lineTop(place.from)
+    val at = from + place.share * (source.lineTop(place.to) - from)
+    return (at - source.lineTop(0)).roundToInt().coerceIn(0, source.scrollMax.coerceAtLeast(0))
 }
 
 enum class DocumentEnd { Top, Bottom }
@@ -57,19 +95,46 @@ fun levelAt(scroll: Int, scrollMax: Int): Float =
 fun levelPlace(source: SourcePane, blocks: List<SourceBlock>): SharedPlace? {
     if (blocks.isEmpty()) return null
     val level = levelAt(source.scroll, source.scrollMax)
-    val place = source.scroll + source.clearTop + level * (source.clearBottom - source.clearTop)
-    val line = source.lineAt(place)
+    return sharedPlace(source.scroll + source.clearTop + level * (source.clearBottom - source.clearTop), blocks, source::lineTop)
+}
+
+/**
+ * [place] among the [blocks], or null when there are none. [lineTop] tells where a line begins, by which a
+ * line that takes more rows counts for more; without it, all lines count the same.
+ */
+fun sharedPlace(place: LinePlace, blocks: List<SourceBlock>, lineTop: (Int) -> Float = Int::toFloat): SharedPlace? {
+    if (blocks.isEmpty()) return null
+    val from = lineTop(place.from)
+    return sharedPlace(from + place.share * (lineTop(place.to) - from), blocks, lineTop)
+}
+
+private fun sharedPlace(at: Float, blocks: List<SourceBlock>, lineTop: (Int) -> Float): SharedPlace {
     var low = 0
     var high = blocks.size - 1
     while (low < high) {
         val middle = (low + high + 1) / 2
-        if (blocks[middle].start <= line) low = middle else high = middle - 1
+        if (lineTop(blocks[middle].start) <= at) low = middle else high = middle - 1
     }
     val block = blocks[low]
-    val end = source.lineTop(block.end)
-    if (place < end) return SharedPlace(low, shareOf(place, source.lineTop(block.start), end))
+    val end = lineTop(block.end)
+    if (at < end) return SharedPlace(low, shareOf(at, lineTop(block.start), end))
     val next = blocks.getOrNull(low + 1) ?: return SharedPlace(low, 1f)
-    return SharedPlace(low, shareOf(place, end, source.lineTop(next.start)), after = true)
+    return SharedPlace(low, shareOf(at, end, lineTop(next.start)), after = true)
+}
+
+/** A row in the preview, which shows the document's item [item]: how far its [top] is below the place the preview shows from. */
+data class PreviewRow(val item: Int, val top: Int, val height: Int)
+
+/** The place that a preview shows from which has these [rows] in view, in order, and among them some of the [blocks]. */
+fun placeOf(rows: List<PreviewRow>, blocks: List<SourceBlock>): LinePlace {
+    val byItem = blocks.associateBy { it.item }
+    for (row in rows) {
+        val block = byItem[row.item] ?: continue
+        if (row.top + row.height <= 0) continue
+        return if (row.top >= 0) LinePlace(block.start, block.start, 0f)
+        else LinePlace(block.start, block.end, -row.top.toFloat() / row.height)
+    }
+    return LinePlace.End
 }
 
 private fun shareOf(place: Float, from: Float, to: Float): Float =

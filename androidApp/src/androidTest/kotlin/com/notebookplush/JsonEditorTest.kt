@@ -1,5 +1,8 @@
 package com.notebookplush
 
+import kotlin.math.roundToInt
+import com.notebookplush.model.LinePlace
+import android.content.pm.ActivityInfo
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.ClipboardManager
 import android.content.Context
@@ -338,7 +341,8 @@ class JsonEditorTest {
             touch(started, MotionEvent.ACTION_UP, place)
             assertEquals(word, "$start-${start + inSource.length} in view, popup, no keyboard", selected)
         }
-        // The source is at its end, and has to scroll to what the preview shows.
+        // The preview opens where the source is. Then the source goes to its end, and has to scroll to what the preview shows.
+        awaitInPreview("tea", 1)
         scenario!!.onActivity { findEditor(it.window.decorView)!!.run { setSelection(this.text.lineCount - 1, 0) } }
         hold("tea", "tea", nth = 2)
         hold("unlikely", "un**likely")
@@ -556,6 +560,143 @@ class JsonEditorTest {
         popup = awaitPopup()
         assertTrue("$popup is by ${rows()}", popup.bottom <= rows().first && popup.bottom > rows().first - popup.height())
     }
+
+    @Test
+    fun goingBetweenSourceAndPreviewKeepsThePlaceWithThePanesStacked() = goingBetweenSourceAndPreviewKeepsThePlace(sideBySide = false)
+
+    @Test
+    fun goingBetweenSourceAndPreviewKeepsThePlaceWithThePanesSideBySide() = goingBetweenSourceAndPreviewKeepsThePlace(sideBySide = true)
+
+    private fun goingBetweenSourceAndPreviewKeepsThePlace(sideBySide: Boolean) {
+        // Each is one line that takes several rows, more of them the narrower the pane, with an empty line after it.
+        val text = (1..150).joinToString("\n\n") { "Paragraph $it " + "goes on for a while ".repeat(8 + it % 5) }
+        assertTrue(preferences.edit().putString("name", "places.md").putString("text", text).putBoolean("wrap", true)
+            .putString("previewMode", PreviewMode.Off.name).commit())
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(text)
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        automation.serviceInfo = automation.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
+        if (sideBySide) {
+            scenario!!.onActivity { it.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE }
+            await("landscape") { findEditor(it.window.decorView)?.let { editor -> editor.width > editor.height } == true }
+        }
+        await("rows") { activity -> findEditor(activity.window.decorView)!!.let { it.layout.rowCount > 450 } }
+
+        fun mode(mode: PreviewMode) {
+            scenario!!.onActivity { it.setPreviewMode(mode) }
+            await("$mode") { (findEditor(it.window.decorView) == null) == (mode == PreviewMode.Full) }
+        }
+        // The empty line before a paragraph counts as its own.
+        fun paragraphAt(place: LinePlace) = (place.from + 1) / 2 + 1
+        fun source() = inEditor { it.pane.place }
+        fun preview() = automation.windows.firstNotNullOfOrNull { window -> window.root?.let { find(it) { node -> node.contentDescription?.toString() == "Markdown view" } } }
+        /** The first paragraph that is not all above the place from which the preview shows, and by how much it is above it. */
+        fun awaitPreview(what: String, wanted: (Int, Int) -> Boolean): Int {
+            val density = context.resources.displayMetrics.density
+            val deadline = System.currentTimeMillis() + 30000
+            var seen = "nothing"
+            var last: Int? = null
+            while (System.currentTimeMillis() < deadline) {
+                val preview = preview()
+                val top = preview?.let { Rect().also(it::getBoundsInScreen) }?.let { it.top + ((if (it.top > 0) 16 else 88) * density) }
+                val first = preview?.let { all(it) }.orEmpty().filter { it.text?.startsWith("Paragraph ") == true }
+                    .map { it.text.toString().split(' ')[1].toInt() to Rect().also(it::getBoundsInScreen) }
+                    .filter { (_, at) -> at.bottom > top!! + 2 }.minByOrNull { it.first }
+                if (first != null) {
+                    val above = (top!! - first.second.top).roundToInt()
+                    seen = "paragraph ${first.first}, $above above"
+                    if (wanted(first.first, above) && last == above) return first.first
+                    last = above
+                }
+                Thread.sleep(200)
+            }
+            throw AssertionError("$what: the preview shows $seen, the source ${source()}")
+        }
+        fun scrollPreview(times: Int, action: Int = AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) = repeat(times) {
+            val list = all(preview()!!).first { it.isScrollable }
+            assertTrue(list.performAction(action))
+            Thread.sleep(1500)
+        }
+
+        // The caret stays at the start, with the focus, and the text is scrolled away from it.
+        inEditor { it.requestFocus(); it.pane.scrollBy(it.pane.scrollMax / 2 + it.rowHeight * 2 / 3) }
+        val scroll = inEditor { it.pane.scroll }
+        val start = source()
+        val paragraph = paragraphAt(start)
+        assertTrue("$start", paragraph in 60..90)
+
+        mode(PreviewMode.Split)
+        awaitPreview("Split opened") { shown, _ -> shown == paragraph }
+        assertEquals("The source is where it was, beside the preview", start, source())
+        mode(PreviewMode.Full)
+        awaitPreview("Preview alone") { shown, _ -> shown == paragraph }
+        mode(PreviewMode.Off)
+        await("the same scroll: $scroll") { activity -> (findEditor(activity.window.decorView) as InsetCodeEditor).let { it.width == it.rootView.width && it.pane.scroll == scroll } }
+
+        // Scrolled in the preview, and back to the source.
+        mode(PreviewMode.Full)
+        awaitPreview("Preview opened alone") { shown, _ -> shown == paragraph }
+        scrollPreview(2)
+        val further = awaitPreview("Scrolled") { shown, _ -> shown > paragraph }
+        mode(PreviewMode.Off)
+        await("paragraph $further at the top") { activity ->
+            (findEditor(activity.window.decorView) as InsetCodeEditor).let { it.width == it.rootView.width && paragraphAt(it.pane.place) == further }
+        }
+        // The caret has not moved.
+        assertEquals(0, inEditor { it.cursor.left })
+
+        // To find something from there on, the source comes back beside the preview, and is there already.
+        inEditor { it.pane.scrollBy(-it.pane.scrollMax) }
+        mode(PreviewMode.Split)
+        awaitPreview("At the start") { shown, above -> shown == 1 && above <= 0 }
+        mode(PreviewMode.Full)
+        scrollPreview(3)
+        val sought = awaitPreview("Scrolled again") { shown, _ -> shown > 3 }
+        scenario!!.onActivity { it.openSearch() }
+        await("paragraph $sought beside the preview") { activity ->
+            (findEditor(activity.window.decorView) as? InsetCodeEditor)?.let { paragraphAt(it.pane.place) == sought } == true
+        }
+
+        // The end is the end of both.
+        mode(PreviewMode.Off)
+        inEditor { it.pane.scrollBy(it.pane.scrollMax) }
+        mode(PreviewMode.Full)
+        val last = awaitPreview("At the end") { shown, _ -> shown > 130 }
+        scrollPreview(1, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+        awaitPreview("Before the end") { shown, _ -> shown < last }
+        scrollPreview(1)
+        mode(PreviewMode.Off)
+        await("the end") { activity -> (findEditor(activity.window.decorView) as InsetCodeEditor).pane.let { it.scrollMax > 0 && it.scroll == it.scrollMax } }
+
+        // The preview stays in its place in a window made anew, and the source, which is new, comes to it.
+        mode(PreviewMode.Full)
+        awaitPreview("At the end again") { shown, _ -> shown >= last - 1 }
+        scrollPreview(3, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+        val kept = awaitPreview("Before the window goes") { shown, _ -> shown < last - 3 }
+        scenario!!.recreate()
+        awaitPreview("In the new window") { shown, _ -> shown == kept }
+        mode(PreviewMode.Off)
+        await("paragraph $kept in the new window") { activity -> paragraphAt((findEditor(activity.window.decorView) as InsetCodeEditor).pane.place) == kept }
+    }
+
+    private fun await(what: String, check: (MainActivity) -> Boolean) {
+        val deadline = System.currentTimeMillis() + 20000
+        var met = false
+        while (System.currentTimeMillis() < deadline && !met) {
+            scenario!!.onActivity { met = check(it) }
+            if (!met) Thread.sleep(100)
+        }
+        if (!met) scenario!!.onActivity { activity ->
+            throw AssertionError("Not come to $what: " + (findEditor(activity.window.decorView) as? InsetCodeEditor)?.let { "${it.pane.place}, ${it.pane.scroll} of ${it.pane.scrollMax}, ${it.width} x ${it.height}" })
+        }
+    }
+
+    /** The [node] and what is in it, as it is now: a node can be a copy from before. */
+    private fun all(node: AccessibilityNodeInfo): List<AccessibilityNodeInfo> =
+        if (!node.refresh()) emptyList() else listOf(node) + (0 until node.childCount).mapNotNull(node::getChild).flatMap(::all)
+
+    private fun find(node: AccessibilityNodeInfo, wanted: (AccessibilityNodeInfo) -> Boolean): AccessibilityNodeInfo? =
+        if (wanted(node)) node else (0 until node.childCount).firstNotNullOfOrNull { at -> node.getChild(at)?.let { find(it, wanted) } }
 
     @Test
     fun fileAssociationsMatchJsonTxtAndMarkdownWithoutClaimingOtherFilesOrWebLinks() {
@@ -1151,12 +1292,10 @@ class JsonEditorTest {
 
     /** Where the preview draws the [nth] such [word] of one of its texts, once it is at rest there. */
     private fun awaitInPreview(word: String, nth: Int): Rect {
-        fun all(node: AccessibilityNodeInfo?): List<AccessibilityNodeInfo> =
-            if (node == null) emptyList() else listOf(node) + (0 until node.childCount).flatMap { all(node.getChild(it)) }
         fun find(): Rect? {
             val windows = InstrumentationRegistry.getInstrumentation().uiAutomation.windows
-            val preview = windows.flatMap { all(it.root) }.firstOrNull { it.contentDescription?.toString() == "Markdown view" }
-            for (node in all(preview)) {
+            val preview = windows.firstNotNullOfOrNull { window -> window.root?.let { find(it) { node -> node.contentDescription?.toString() == "Markdown view" } } }
+            for (node in preview?.let(::all).orEmpty()) {
                 val text = node.text?.toString() ?: continue
                 var start = -1
                 repeat(nth) { start = if (it > 0 && start < 0) -1 else text.indexOf(word, start + 1) }
@@ -1172,7 +1311,7 @@ class JsonEditorTest {
             }
             return null
         }
-        // On a slow emulator the first look alone can take 10 s: the preview is only just being drawn.
+        // On a slow emulator the preview can take 10 s to be there.
         val deadline = System.currentTimeMillis() + 30000
         var last: Rect? = null
         while (System.currentTimeMillis() < deadline) {

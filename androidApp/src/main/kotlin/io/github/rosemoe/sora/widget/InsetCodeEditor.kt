@@ -10,7 +10,11 @@ import android.view.InputDevice
 import android.view.MotionEvent
 import android.view.PointerIcon
 import com.notebookplush.model.DocumentEnd
+import com.notebookplush.model.LinePlace
 import com.notebookplush.model.SourcePane
+import com.notebookplush.model.placeOf
+import com.notebookplush.model.scrollFor
+import io.github.rosemoe.sora.event.ContentChangeEvent
 import io.github.rosemoe.sora.event.SelectionChangeEvent
 import io.github.rosemoe.sora.graphics.TextRowParams
 import io.github.rosemoe.sora.lang.EmptyLanguage
@@ -86,6 +90,8 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
         setDisplayLnPanel(false)
         // The renderer draws a Scrollbar of its own instead.
         isVerticalScrollBarEnabled = false
+        // The lines a place is given by may be others now.
+        subscribeAlways<ContentChangeEvent> { putScroll = -1 }
     }
 
     // Relay: the finger driving a selection drag, and the offset from it to the single-pointer
@@ -246,13 +252,51 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
         motion.abortAnimation()
     }
 
+    /**
+     * Where the text was last put, and how far it was scrolled for that. It is the place to keep, whatever
+     * becomes of the rows, until the text is scrolled or edited; [heldPlace] is null after that.
+     */
+    private var putPlace = LinePlace.Top
+    private var putScroll = -1
+    private val heldPlace: LinePlace? get() = putPlace.takeIf { offsetY == putScroll }
+
+    /** Whether the lines have rows to go by. Without word wrap, each always has its one. */
+    private val rowsKnown: Boolean get() = !isWordwrap || (layout as? InsetLayout)?.hasRows == true
+
+    /** What the next change of size is for: the keyboard, or an arrangement of the panes, for which the text was put somewhere. */
+    private enum class Arranging { No, KeepingPlace, AtNewPlace }
+    private var arranging = Arranging.No
+
+    private fun put(place: LinePlace) {
+        val motion = scroller
+        motion.forceFinished(true)
+        if (layout != null && rowsKnown) {
+            motion.startScroll(offsetX, scrollFor(pane, place), 0, 0, 0)
+            motion.abortAnimation()
+            invalidate()
+        }
+        putPlace = place
+        putScroll = offsetY
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldWidth: Int, oldHeight: Int) {
         resizing = true
+        val known = layout != null && oldHeight > 0 && rowsKnown
+        // With other rows, the same scroll would show other lines. A pinch sees to that itself.
+        if (known && isWordwrap && w != oldWidth && scroller.isFinished && !eventHandler.positionNotApplied) {
+            putPlace = pane.place
+            putScroll = offsetY
+        }
+        val held = heldPlace
         // Sora scrolls to the selection when the keyboard takes some of the height. When the keyboard is not
-        // up for the text, but for a search field, only a selection that was in view is kept in view.
-        if (layout != null) getProps().adjustToSelectionOnResize =
-            hasFocus() || layout.getRowIndexForPosition(cursor.right) in rowsInView(oldHeight)
+        // up for the text, but for a search field, only a selection that was in view is kept in view. The
+        // same goes for a preview that takes some of it.
+        val toSelection = layout != null && arranging != Arranging.AtNewPlace &&
+            (hasFocus() && arranging == Arranging.No || layout.getRowIndexForPosition(cursor.right) in rowsInView(oldHeight))
+        getProps().adjustToSelectionOnResize = toSelection
         try { super.onSizeChanged(w, h, oldWidth, oldHeight) } finally { resizing = false }
+        if (toSelection && h < oldHeight) putScroll = -1
+        else held?.let(::put)
     }
 
     /**
@@ -305,6 +349,8 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
         } else {
             super.setLayoutBusy(busy)
         }
+        // The lines have their new rows.
+        if (!busy && isWordwrap) heldPlace?.let(::put)
     }
 
     override fun getRowTop(row: Int) = super.getRowTop(row) + documentInset
@@ -397,6 +443,25 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
             motion.forceFinished(true)
             motion.startScroll(offsetX, offsetY, 0, target - offsetY)
             postInvalidateOnAnimation()
+        }
+
+        override val place: LinePlace get() = heldPlace ?: if (layout != null && rowsKnown) placeOf(this) else LinePlace.Top
+
+        override fun show(place: LinePlace?) {
+            if (place != null) {
+                put(place)
+                arranging = Arranging.AtNewPlace
+                return
+            }
+            if (arranging == Arranging.No) {
+                // One that is new or still moving goes to its caret, or wherever it is going.
+                if (height == 0 || !scroller.isFinished) return
+                putPlace = this.place
+                putScroll = offsetY
+                arranging = Arranging.KeepingPlace
+            }
+            // By then it has been laid out.
+            post { arranging = Arranging.No }
         }
     }
 

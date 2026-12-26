@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -138,7 +139,10 @@ internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomI
     val colors = if (blackOnWhite) BlackOnWhite.copy(primary = palette.tone(BlackOnWhite.primary)) else MaterialTheme.colors
     // Task-list checkboxes take Material's secondary color, which this app leaves at its default.
     MaterialTheme(colors = colors.copy(secondary = colors.primary)) {
-        PreviewPane(document, text, topInset, bottomInset, fitWidth, images, onAllowImages, onDeclineImages, together, onTask, onWord, modifier)
+        // Each document has a view of its own, which opens at that document's place.
+        key(document) {
+            PreviewPane(document, text, topInset, bottomInset, fitWidth, images, onAllowImages, onDeclineImages, together, onTask, onWord, modifier)
+        }
     }
 }
 
@@ -150,7 +154,6 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
     val list = rememberLazyListState()
     val zoom = rememberImageZoom()
     val words = remember { PreviewWords() }
-    LaunchedEffect(document) { zoom.dismiss() }
     SideEffect { together.previewBusy = { zoom.lifted != null } }
     GoToEnds(together, list)
     val pictures = rememberPreviewImages(images, zoom)
@@ -250,8 +253,9 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
                     val blocks = remember(parsed.node) { parsed.node.children }
                     val starts = remember(blocks) { blocks.map { it.startOffset } }
                     FollowEdits(document, parsed.content, starts, { blocks[it].endOffset }, list)
-                    FollowSource(together, remember(blocks) { sourceBlocks(parsed.content, blocks) }, list)
-                    LazyColumn(fill, list,
+                    val shown = remember(blocks) { sourceBlocks(parsed.content, blocks) }
+                    FollowSource(together, shown, list)
+                    LazyColumn(fill.opensAtSource(document, together, shown, list), list,
                         PaddingValues(start = side, end = side, top = if (notice != null) 12.dp else topInset, bottom = bottomInset)) {
                         items(blocks, key = { it.startOffset }, contentType = { it.type }) { MarkdownElement(it, components, parsed.content) }
                     }

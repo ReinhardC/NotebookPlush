@@ -4,6 +4,15 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ## December 2026
 
+### The same place in the source and the view
+
+- **Switching between the source and the view keeps your place**, for Markdown and for tables. The view opens at the part the source is showing; it used to open at the top. Going back, the source starts with the paragraph or the row that the view started with.
+- If you did not scroll the view, the source is exactly where it was, so switching back and forth never moves it. The end of one is the end of the other.
+- Each tab opens at its own place in view only, and Settings no longer sends the view back to the top.
+- Searching or going to a line from view only opens split view, with the source at the place you were reading.
+- The cursor stays where it was. In split view each pane still scrolls on its own.
+- With word wrap on, the source also keeps its top line when its width changes, such as when the divider moves.
+
 ### A long tap menu that gets out of the way
 
 - **Drag the menu** to put it somewhere else, by any part of it: a button that you move away from is not pressed. It can go anywhere in the window, over the Markdown view and the bars as well.
