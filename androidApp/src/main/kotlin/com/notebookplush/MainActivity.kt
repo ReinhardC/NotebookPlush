@@ -6,7 +6,6 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -28,6 +27,7 @@ import androidx.compose.material.Text
 import androidx.compose.material.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.IntentCompat
 import androidx.core.view.ViewCompat
@@ -39,6 +39,7 @@ import com.notebookplush.model.BaseColor
 import com.notebookplush.model.DefaultBarOpacity
 import com.notebookplush.model.usableBaseColor
 import com.notebookplush.model.Document
+import com.notebookplush.model.EditorFont
 import com.notebookplush.model.EvenSplit
 import com.notebookplush.model.ImageAccess
 import com.notebookplush.model.JsonFormat
@@ -62,6 +63,7 @@ import com.notebookplush.model.formatJson
 import com.notebookplush.model.jsonPath
 import com.notebookplush.model.recordRecent
 import com.notebookplush.model.encodeToolbarButtons
+import com.notebookplush.model.usableEditorFont
 import com.notebookplush.model.usableOpacity
 import com.notebookplush.model.usableTextScale
 import com.notebookplush.model.paneShare
@@ -84,6 +86,7 @@ import com.notebookplush.storage.sharedText
 import com.notebookplush.ui.PreviewLink
 import com.notebookplush.update.UpdatesDialog
 import com.notebookplush.update.UpdatesViewModel
+import com.notebookplush.ui.EditorTypefaces
 import com.notebookplush.ui.ImmersiveSystemBars
 import com.notebookplush.ui.MarkdownActionWindow
 import com.notebookplush.ui.applyLineCommand
@@ -124,6 +127,9 @@ class MainActivity : ComponentActivity() {
     private var goToLineRequest by mutableStateOf(0)
     private var canUndo by mutableStateOf(false)
     private var canRedo by mutableStateOf(false)
+    private var editorFont by mutableStateOf(SettingDefaults.Font)
+    private val typefaces by lazy { EditorTypefaces(applicationContext) }
+    private val fontFamilies = mutableMapOf<EditorFont, FontFamily>()
     private var wordWrap by mutableStateOf(false)
     private var toolbarButtons by mutableStateOf(SettingDefaults.ToolbarButtons)
     private var selectionPopupButtons by mutableStateOf(SettingDefaults.SelectionPopupButtons)
@@ -222,6 +228,7 @@ class MainActivity : ComponentActivity() {
         searchQuery = savedInstanceState?.getString("searchQuery")
         replaceText = savedInstanceState?.getString("replaceText")
         enableEdgeToEdge()
+        editorFont = usableEditorFont(getSharedPreferences("notebook", MODE_PRIVATE).getString("font", null))
         wordWrap = getSharedPreferences("notebook", MODE_PRIVATE).getBoolean("wrap", SettingDefaults.WordWrap)
         toolbarButtons = getSharedPreferences("notebook", MODE_PRIVATE).let { prefs ->
             decodeToolbarButtons(prefs.getString("toolbarButtons", null), prefs.getBoolean("showRedo", false))
@@ -277,6 +284,8 @@ class MainActivity : ComponentActivity() {
             App(
                 workspace = workspace, saveStatus = saveStatus, position = position,
                 canUndo = canUndo, canRedo = canRedo, wordWrap = wordWrap,
+                editorFont = editorFont, onEditorFontChanged = { setEditorFont(it) },
+                fontFamily = { font -> fontFamilies.getOrPut(font) { FontFamily(typefaces[font]) } },
                 showIndentGuides = showIndentGuides, showWhitespace = showWhitespace,
                 onIndentGuidesChanged = { setDisplaySettings(it, showWhitespace) },
                 onWhitespaceChanged = { setDisplaySettings(showIndentGuides, it) },
@@ -356,7 +365,10 @@ class MainActivity : ComponentActivity() {
                                         // The file bar (52dp) and bottom toolbar (46dp) in App overlay the editor.
                                         obscuredTop = barHeight(52)
                                         obscuredBottom = if (underToolbar) bottomBarsHeight() else 0
-                                        typefaceText = Typeface.MONOSPACE
+                                        // Several of the fonts would draw != or -> as one sign, unlike what is typed.
+                                        isLigatureEnabled = false
+                                        typefaceText = typefaces[editorFont]
+                                        typefaceLineNumber = typefaces[editorFont]
                                         setTextSizePx(startingTextSize() * textScale)
                                         isLineNumberEnabled = true
                                         applyDisplaySettings(this)
@@ -391,6 +403,7 @@ class MainActivity : ComponentActivity() {
                             update = { view ->
                                 (view as? InsetCodeEditor)?.obscuredBottom = if (underToolbar) bottomBarsHeight() else 0
                                 (view as? InsetCodeEditor)?.barColor = barColor
+                                (view as? InsetCodeEditor)?.takeTypeface(typefaces[editorFont])
                                 applyDisplaySettings(view)
                                 view.setWordwrap(wordWrap)
                                 Highlighting.applyTheme(view, dark, baseColor)
@@ -771,6 +784,12 @@ class MainActivity : ComponentActivity() {
         getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("JSON path", path))
         // From Android 13 on, the system itself shows what was copied.
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) Toast.makeText(this, "Copied $path", Toast.LENGTH_SHORT).show()
+    }
+
+    /** Each editor takes it as it is shown again, once Settings is closed or its tab selected. */
+    internal fun setEditorFont(font: EditorFont) {
+        editorFont = font
+        getSharedPreferences("notebook", MODE_PRIVATE).edit().putString("font", font.name).apply()
     }
 
     internal fun setWordWrap(enabled: Boolean) {

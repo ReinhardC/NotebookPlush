@@ -30,7 +30,7 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 
 <img src="docs/screenshots/part-magnifier.png" alt="The magnifier over the end of a selection, with a yellow dot where the cursor lands" width="410"/>
 
-- A monospace editor with line numbers, undo/redo, optional word wrap, and syntax highlighting for JSON, Markdown, YAML, XML, and HTML. Editing never reformats or validates your text; **Format JSON** in the ⋮ menu does when you ask for it, one item to a line, or goes to the error. **Copy path** below it, or **Ctrl+Shift+C**, copies where the cursor is in a JSON file, such as `users[3].address.city`.
+- A monospace editor in a choice of fonts, with line numbers, undo/redo, optional word wrap, and syntax highlighting for JSON, Markdown, YAML, XML, and HTML. Editing never reformats or validates your text; **Format JSON** in the ⋮ menu does when you ask for it, one item to a line, or goes to the error. **Copy path** below it, or **Ctrl+Shift+C**, copies where the cursor is in a JSON file, such as `users[3].address.city`.
 - Pinch the text to make it larger or smaller. All tabs take that size, and it is remembered.
 - Light and dark themes follow the device setting.
 - Selecting is made for fingers. A magnifier shows the caret while you drag a handle. Put a second finger down and lift the first, and the drag carries on from the second, so you can reach a line's start or get your hand off the text. A second finger on the magnifier itself drags it out of the way, and **Aim point in the magnifier** in Settings marks the spot where the cursor lands with a yellow dot.
@@ -99,7 +99,7 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 
 **Settings** in the ⋮ menu opens a Settings tab. Its settings apply to every file and survive restarts, and are grouped by subject. Every setting has a reset arrow at the end of its row, greyed while the setting is at its default, and every group has one for all of its settings.
 
-- **Editor:** word wrap, indent guides for nested JSON, show whitespace, tab size from 1 to 8 spaces, and aim point in the magnifier (Android 10 or later).
+- **Editor:** font, for the text and for code in the Markdown view, from eight that come with the app or the device's own; word wrap, indent guides for nested JSON, show whitespace, tab size from 1 to 8 spaces, and aim point in the magnifier (Android 10 or later).
 - **Interface:** toolbar buttons, selection popup buttons, full screen, bar opacity for how solid the tab bar, toolbar, and selection popup are over the text behind them, and show app icon.
 - **Markdown:** Markdown popup toolbar buttons, Markdown reference in new files, fit Markdown view to width, and black on white Markdown view. The popup starts with bold, italic, code, link, H1/H2, bullets, numbered lists, tasks, quote, and clear formatting; underline, strikethrough, and H3 can be enabled too.
 - **Updates:** auto check for updates, with **Check now**.
@@ -118,6 +118,7 @@ Kotlin and Compose Multiplatform, and these libraries:
 - Highlighting by Sora's TextMate engine, with the [VS Code JSON grammar](https://github.com/microsoft/vscode/blob/main/extensions/json/syntaxes/JSON.tmLanguage.json) and small Markdown, YAML, XML, and HTML grammars of the app's own, bundled with custom light and dark themes for offline use.
 - [Multiplatform Markdown Renderer](https://github.com/mikepenz/multiplatform-markdown-renderer) 0.46.0 with the [JetBrains Markdown](https://github.com/JetBrains/markdown) parser (both Apache 2.0).
 - [Coil](https://github.com/coil-kt/coil) 3.6.3 for images, with [OkHttp](https://github.com/square/okhttp) for the web and [AndroidSVG](https://github.com/BigBadaboom/androidsvg) for SVG (all Apache 2.0).
+- The fonts [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), [Cascadia Code](https://github.com/microsoft/cascadia-code), [Fira Code](https://github.com/tonsky/FiraCode), [IBM Plex Mono](https://github.com/IBM/plex), [Inconsolata](https://github.com/cyrealtype/Inconsolata), and [Source Code Pro](https://github.com/adobe-fonts/source-code-pro) (all SIL Open Font License 1.1), [Hack](https://github.com/source-foundry/Hack) (MIT and Bitstream Vera), and [DejaVu Sans Mono](https://dejavu-fonts.github.io) (Bitstream Vera).
 
 Sora is Android-specific; other platforms will need their own editor adapter, while the Compose app shell and workspace model can stay shared.
 
@@ -195,7 +196,7 @@ Only Android is enabled for now. The UI lives in a Kotlin Multiplatform module, 
 
 - Three small resource files adapted from Sora Editor stay under its license, LGPL 2.1 or later: `text_compose_panel.xml`, `magnifier_popup.xml`, and `magnifier_background.xml` in `androidApp/src/main/res/`.
 - The JSON grammar and language configuration from VS Code are Microsoft's, also under MIT.
-- The libraries named above keep their own licenses.
+- The libraries and fonts named above keep their own licenses.
 
 Copies of those licenses are in `third-party/` and in the APK's assets.
 

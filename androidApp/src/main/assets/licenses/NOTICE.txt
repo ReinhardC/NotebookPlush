@@ -37,4 +37,17 @@ Copyright Paul LeBeau, Cave Rock Software Ltd.
 License: Apache License 2.0
 Source: https://github.com/BigBadaboom/androidsvg
 
+Fonts, unmodified, each in its regular weight
+SIL Open Font License 1.1, in ofl-1.1-LICENSE.txt:
+JetBrains Mono 2.304, Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+Fira Code 6.002, Copyright 2014-2021 The Fira Code Project Authors (https://github.com/tonsky/FiraCode)
+Cascadia Code 2102.003, Copyright 2019 - Present, Microsoft Corporation (https://github.com/microsoft/cascadia-code)
+Source Code Pro 2.042, Copyright 2023 Adobe, with Reserved Font Name 'Source' (https://github.com/adobe-fonts/source-code-pro)
+IBM Plex Mono 2.3, Copyright 2017 IBM Corp. with Reserved Font Name "Plex" (https://github.com/IBM/plex)
+Inconsolata 3.001, Copyright 2006 The Inconsolata Project Authors (https://github.com/cyrealtype/Inconsolata)
+Hack 3.003, Copyright 2018 Source Foundry Authors, Copyright 2003 Bitstream, Inc. (https://github.com/source-foundry/Hack)
+License: MIT and Bitstream Vera, in hack-LICENSE.txt and bitstream-vera-LICENSE.txt
+DejaVu Sans Mono 2.37, Copyright 2003 Bitstream, Inc.; DejaVu changes are in the public domain (https://dejavu-fonts.github.io)
+License: Bitstream Vera, in bitstream-vera-LICENSE.txt
+
 Full license texts are alongside this notice and in the project third-party directory.

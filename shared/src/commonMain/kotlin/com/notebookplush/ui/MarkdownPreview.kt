@@ -33,6 +33,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Rect
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mikepenz.markdown.compose.MarkdownElement
@@ -60,6 +62,7 @@ import org.intellij.markdown.ast.getTextInNode
 import org.intellij.markdown.MarkdownTokenTypes
 import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.compose.elements.MarkdownParagraph
+import com.notebookplush.model.NoLigatures
 import com.notebookplush.model.isTicked
 import com.notebookplush.model.taskMark
 import com.mikepenz.markdown.m2.Markdown
@@ -114,6 +117,8 @@ private val ListItemGap = 12.dp
 private val ZoomKeptInView = 48.dp
 /** How much of the text above and below an edit the preview brings into view with it. */
 private val EditMargin = 40.dp
+/** The font chosen for the source, which code in the preview is shown in too. */
+internal val LocalCodeFont = staticCompositionLocalOf<FontFamily> { FontFamily.Monospace }
 /** Black text on a white page, for a preview that looks like print whatever the theme. */
 private val BlackOnWhite = lightColors(primary = Color(0xFF2B5AA3), background = Color.White, surface = Color.White,
     onPrimary = Color.White, onBackground = Color.Black, onSurface = Color.Black)
@@ -152,6 +157,7 @@ internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomI
 private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset: Dp, fitWidth: Boolean, images: LocalImages,
     onAllowImages: () -> Unit, onDeclineImages: () -> Unit, together: ScrollTogether, onTask: (Int) -> Unit,
     onWord: ((SourceWord) -> Unit)?, modifier: Modifier) {
+    val codeFont = LocalCodeFont.current
     val colors = MaterialTheme.colors
     val list = rememberLazyListState()
     val zoom = rememberImageZoom()
@@ -236,7 +242,8 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
                     h1 = heading(26), h2 = heading(22), h3 = heading(19), h4 = heading(17), h5 = heading(15),
                     h6 = heading(14).copy(color = colors.onSurface.copy(alpha = .7f)),
                     text = body, paragraph = body, ordered = body, bullet = body, list = body,
-                    code = body.copy(fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp),
+                    code = body.copy(fontFamily = codeFont, fontFeatureSettings = NoLigatures, fontSize = 13.sp, lineHeight = 19.sp),
+                    inlineCode = body.copy(fontFamily = codeFont, fontFeatureSettings = NoLigatures, fontSize = TextUnit.Unspecified),
                     quote = body.copy(fontStyle = FontStyle.Italic, color = colors.onSurface.copy(alpha = .75f)),
                     textLink = TextLinkStyles(SpanStyle(color = colors.primary, textDecoration = TextDecoration.Underline)),
                     alertTitle = body.copy(fontWeight = FontWeight.Bold),

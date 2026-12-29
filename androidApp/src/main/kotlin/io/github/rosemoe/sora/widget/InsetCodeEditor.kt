@@ -5,6 +5,7 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
+import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.view.InputDevice
 import android.view.MotionEvent
@@ -235,9 +236,21 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
     /** Takes over the [size] in pixels that a pinch gave the text of another tab. The top row in view stays where it is. */
     fun takeTextSize(size: Float) {
         if (abs(size - textSizePx) < .01f) return
+        keepingTopRow(size / textSizePx) { setTextSizePx(size) }
+    }
+
+    /** What the text and the line numbers are shown in. The top row in view stays where it is. */
+    fun takeTypeface(typeface: Typeface) {
+        if (typeface == typefaceText) return
+        typefaceLineNumber = typeface
+        keepingTopRow(1f) { typefaceText = typeface }
+    }
+
+    /** Has [change] give the text other measures, its letters [wider] than they were, with the top row in view staying in place. */
+    private fun keepingTopRow(wider: Float, change: () -> Unit) {
         val row = ((offsetY + obscuredTop - documentInset) / rowHeight).coerceIn(0, (layout.rowCount - 1).coerceAtLeast(0))
         val top = row * rowHeight + documentInset - offsetY
-        val left = offsetX * size / textSizePx
+        val left = offsetX * wider
         if (isWordwrap) layout.getRowAt(row).let { first ->
             // As after a pinch, Sora puts this back in its place once it has wrapped the text again.
             eventHandler.memoryPosition = IntPair.pack(first.lineIndex, first.startColumn)
@@ -245,7 +258,7 @@ internal class InsetCodeEditor(context: Context) : CodeEditor(context) {
             eventHandler.positionNotApplied = true
         }
         resizing = true
-        try { setTextSizePx(size) } finally { resizing = false }
+        try { change() } finally { resizing = false }
         val motion = scroller
         motion.forceFinished(true)
         motion.startScroll(left.roundToInt(), (row * rowHeight + documentInset - top).coerceIn(0, scrollMaxY.coerceAtLeast(0)), 0, 0, 0)

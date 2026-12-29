@@ -1,6 +1,7 @@
 package com.notebookplush
 
 import kotlin.math.roundToInt
+import com.notebookplush.model.EditorFont
 import com.notebookplush.model.LinePlace
 import com.notebookplush.model.SelectionPopupButton
 import com.notebookplush.model.MarkdownFormat
@@ -15,6 +16,7 @@ import android.net.Uri
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.graphics.Typeface
 import android.graphics.RectF
 import android.os.Build
 import android.os.Bundle
@@ -1284,6 +1286,27 @@ class JsonEditorTest {
             assertEquals(0, editor.nonPrintablePaintingFlags)
             assertEquals(document, editor.text.toString())
         }
+    }
+
+    @Test
+    fun everyFontOfTheAppDrawsLinesAsWideAsLetters() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        awaitEditor(sample)
+        var before: Typeface? = null
+        for (font in EditorFont.entries - EditorFont.Device) {
+            scenario!!.onActivity { it.setEditorFont(font) }
+            await("the font ${font.label}") { findEditor(it.window.decorView)!!.typefaceText != before }
+            scenario!!.onActivity {
+                val editor = findEditor(it.window.decorView)!!
+                before = editor.typefaceText
+                assertEquals(font.label, editor.textPaint.measureText("a"), editor.textPaint.measureText("─"), .01f)
+                assertEquals(sample, editor.text.toString())
+            }
+        }
+        val chosen = before
+        scenario!!.recreate()
+        awaitEditor(sample)
+        scenario!!.onActivity { assertEquals(chosen, findEditor(it.window.decorView)!!.typefaceText) }
     }
 
     @Test

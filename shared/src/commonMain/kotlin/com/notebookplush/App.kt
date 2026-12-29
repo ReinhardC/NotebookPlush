@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notebookplush.model.BaseColor
 import com.notebookplush.model.Document
+import com.notebookplush.model.EditorFont
 import com.notebookplush.model.EvenSplit
 import com.notebookplush.model.LocalImages
 import com.notebookplush.model.Palette
@@ -118,6 +119,7 @@ import com.notebookplush.ui.CloseDisc
 import com.notebookplush.ui.CloseDiscRoom
 import com.notebookplush.ui.CloseOtherTabsIcon
 import com.notebookplush.ui.EraserButton
+import com.notebookplush.ui.LocalCodeFont
 import com.notebookplush.ui.LocalPalette
 import com.notebookplush.ui.MarkdownPreview
 import com.notebookplush.ui.PreviewLink
@@ -333,6 +335,10 @@ fun App(
     /** Whether a new Markdown file starts with the page of examples instead of empty. */
     markdownReference: Boolean,
     onMarkdownReferenceChanged: (Boolean) -> Unit,
+    /** What the source, and code in the Markdown preview, are shown in; [fontFamily] has each font to draw with. */
+    editorFont: EditorFont,
+    onEditorFontChanged: (EditorFont) -> Unit,
+    fontFamily: (EditorFont) -> FontFamily,
     /** The color the whole interface is derived from. */
     baseColor: BaseColor,
     onBaseColorChanged: (BaseColor) -> Unit,
@@ -374,7 +380,7 @@ fun App(
             surface = Color(0xFFFFFDF8), onSurface = tone(0xFF293B52),
             onBackground = tone(0xFF293B52), onPrimary = Color.White)
     }
-    CompositionLocalProvider(LocalPalette provides palette) { MaterialTheme(colors = colors) {
+    CompositionLocalProvider(LocalPalette provides palette, LocalCodeFont provides fontFamily(editorFont)) { MaterialTheme(colors = colors) {
         var settingsOpen by rememberSaveable { mutableStateOf(false) }
         var showingSettings by rememberSaveable { mutableStateOf(false) }
         var lastDocumentId by rememberSaveable { mutableStateOf(workspace.activeId) }
@@ -434,7 +440,7 @@ fun App(
                 .windowInsetsBottomHeight(keyboardInsets).background(Color.Black))
             Box(Modifier.fillMaxSize().windowInsetsPadding(chromeInsets).windowInsetsPadding(keyboardInsets)) {
                 // Draw chrome over the full editor viewport so text scrolls beneath both bars.
-                if (showingSettings) EditorSettings(wordWrap, onWrapChanged, toolbarButtons, onToolbarButtonsChanged,
+                if (showingSettings) EditorSettings(editorFont, onEditorFontChanged, fontFamily, wordWrap, onWrapChanged, toolbarButtons, onToolbarButtonsChanged,
                     selectionPopupButtons, onSelectionPopupButtonsChanged, markdownPopupButtons, onMarkdownPopupButtonsChanged,
                     showIndentGuides, showWhitespace,
                     onIndentGuidesChanged, onWhitespaceChanged, fullScreen, onFullScreenChanged,
@@ -1591,7 +1597,8 @@ fun toolbarColor(opacity: Float): Color {
 }
 
 @Composable
-private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Unit,
+private fun EditorSettings(editorFont: EditorFont, onEditorFontChanged: (EditorFont) -> Unit, fontFamily: (EditorFont) -> FontFamily,
+    wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Unit,
     toolbarButtons: Set<ToolbarButton>, onToolbarButtonsChanged: (Set<ToolbarButton>) -> Unit,
     selectionPopupButtons: Set<SelectionPopupButton>, onSelectionPopupButtonsChanged: (Set<SelectionPopupButton>) -> Unit,
     markdownPopupButtons: Set<MarkdownFormat>, onMarkdownPopupButtonsChanged: (Set<MarkdownFormat>) -> Unit,
@@ -1608,6 +1615,7 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
     baseColor: BaseColor, onBaseColorChanged: (BaseColor) -> Unit,
     barOpacity: Float, onBarOpacityChanged: (Float) -> Unit,
     showLogo: Boolean, onShowLogoChanged: (Boolean) -> Unit, onClose: () -> Unit) {
+    val font = resetTo(editorFont, SettingDefaults.Font, SettingDefaults.Font.label, onEditorFontChanged)
     val wrap = resetTo(wordWrap, SettingDefaults.WordWrap, onWordWrapChanged)
     val guides = resetTo(indentGuides, SettingDefaults.IndentGuides, onIndentGuidesChanged)
     val spaces = resetTo(whitespace, SettingDefaults.Whitespace, onWhitespaceChanged)
@@ -1634,7 +1642,8 @@ private fun EditorSettings(wordWrap: Boolean, onWordWrapChanged: (Boolean) -> Un
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())
             .padding(start = start, end = CloseDiscRoom, top = PageInset, bottom = PageInset),
             verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            SettingsGroup("Editor", listOfNotNull(wrap, guides, spaces, tabs, aim), first = true)
+            SettingsGroup("Editor", listOfNotNull(font, wrap, guides, spaces, tabs, aim), first = true)
+            FontSetting(editorFont, onEditorFontChanged, fontFamily, font)
             SettingToggle("Word wrap", "Wrap long lines to the window width", wordWrap, onWordWrapChanged, wrap,
                 icon = ToolbarButton.WordWrap.icon)
             SettingToggle("Indent guides", "Show guides along nested JSON blocks", indentGuides, onIndentGuidesChanged, guides,
@@ -1740,6 +1749,27 @@ private fun <T> ButtonsSetting(title: String, description: String, shown: Set<T>
             }
         }
     }) {}
+}
+
+/** The fonts, each named in its own letters. */
+@Composable
+private fun FontSetting(chosen: EditorFont, onChanged: (EditorFont) -> Unit, fontFamily: (EditorFont) -> FontFamily, reset: SettingReset) {
+    var expanded by remember { mutableStateOf(false) }
+    SettingRow("Font", "For the text, and for code in the Markdown view", reset) {
+        Box {
+            OutlinedButton(onClick = { expanded = true }, modifier = Modifier.semantics { contentDescription = "Font" }) {
+                Text(chosen.label, fontFamily = fontFamily(chosen))
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                EditorFont.entries.forEach { font ->
+                    DropdownMenuItem(onClick = { expanded = false; onChanged(font) }) {
+                        Text(font.label, fontFamily = fontFamily(font),
+                            color = if (font == chosen) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface)
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
