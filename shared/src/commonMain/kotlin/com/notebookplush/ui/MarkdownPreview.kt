@@ -143,7 +143,6 @@ internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomI
     images: LocalImages, onAllowImages: () -> Unit, onDeclineImages: () -> Unit, together: ScrollTogether, onTask: (Int) -> Unit,
     onWord: ((SourceWord) -> Unit)?, modifier: Modifier = Modifier) {
     val palette = LocalPalette.current
-    val codeFont = LocalCodeFont.current
     val colors = if (blackOnWhite) BlackOnWhite.copy(primary = palette.tone(BlackOnWhite.primary)) else MaterialTheme.colors
     // Task-list checkboxes take Material's secondary color, which this app leaves at its default.
     MaterialTheme(colors = colors.copy(secondary = colors.primary)) {
@@ -158,6 +157,7 @@ internal fun MarkdownPreview(document: Long, text: String, topInset: Dp, bottomI
 private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset: Dp, fitWidth: Boolean, images: LocalImages,
     onAllowImages: () -> Unit, onDeclineImages: () -> Unit, together: ScrollTogether, onTask: (Int) -> Unit,
     onWord: ((SourceWord) -> Unit)?, modifier: Modifier) {
+    val codeFont = LocalCodeFont.current
     val colors = MaterialTheme.colors
     val list = rememberLazyListState()
     val zoom = rememberImageZoom()
