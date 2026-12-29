@@ -4,6 +4,13 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 
 ## December 2026
 
+### Choose the font
+
+- **Font** in the Editor settings chooses what the text is shown in: **JetBrains Mono**, **Cascadia Code**, **DejaVu Sans Mono**, **Fira Code**, **Hack**, **IBM Plex Mono**, **Inconsolata**, **Source Code Pro**, or the **device font** that the app used before. The list shows each name in its own letters.
+- The text is in JetBrains Mono until you choose another. Code in the Markdown view takes the same font.
+- **Lines and corners line up.** Characters such as ─, │, and ┌ are missing from the font of many devices, which take them from another font where they are wider. All eight fonts have them, as wide as a letter. Characters that a font lacks, such as Chinese ones and emoji, still differ in width.
+- The fonts come with the app and work offline. Signs that some of them would join, such as `!=` and `->`, are shown as typed.
+
 ### Choose the selection popup's buttons
 
 - **Selection popup buttons** in Settings, directly below **Toolbar buttons**, chooses the lower text actions. By default only Select all, Cut, Copy, and Paste are selected.

@@ -4,6 +4,7 @@ import kotlin.math.roundToInt
 
 /** What each setting is until it is changed, and what its reset puts back. */
 object SettingDefaults {
+    val Font = EditorFont.JetBrainsMono
     const val WordWrap = false
     const val IndentGuides = true
     const val Whitespace = false
