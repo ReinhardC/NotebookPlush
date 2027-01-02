@@ -103,25 +103,14 @@ internal class PreviewWords {
     fun at(point: Offset, reach: Float): SourceWord? {
         val pane = pane?.takeIf { it.isAttached } ?: return null
         // What is scrolled out of sight has no bounds here.
-        return at(point, pane, reach, clipped = true)
-    }
-
-    /** The word held in what [zoom] shows larger, at [point] of the pane. */
-    fun at(point: Offset, zoom: ImageZoom, reach: Float): SourceWord? {
-        val under = zoom.inText(point) ?: return null
-        // All of it can be moved into view there, whatever the text around it is scrolled to.
-        return at(under.point, under.place, reach / under.enlarged, clipped = false)
-    }
-
-    private fun at(point: Offset, area: LayoutCoordinates, reach: Float, clipped: Boolean): SourceWord? {
         val text = texts.filter { it.isAttached && it.layout != null }
-            .map { it to area.localBoundingBoxOf(it.requireLayoutCoordinates(), clipped) }
+            .map { it to pane.localBoundingBoxOf(it.requireLayoutCoordinates()) }
             .filter { (_, bounds) -> point.y >= bounds.top && point.y < bounds.bottom && bounds.beside(point.x) <= reach }
             .minByOrNull { (_, bounds) -> bounds.beside(point.x) }?.first ?: return null
         val layout = text.layout ?: return null
-        val place = text.requireLayoutCoordinates().localPositionOf(area, point)
-        // A table can be drawn smaller than its texts were laid out.
-        val besides = text.requireLayoutCoordinates().localPositionOf(area, point + Offset(reach, 0f)).x - place.x
+        val place = text.requireLayoutCoordinates().localPositionOf(pane, point)
+        // A table can be drawn smaller than its texts were laid out, and the page larger.
+        val besides = text.requireLayoutCoordinates().localPositionOf(pane, point + Offset(reach, 0f)).x - place.x
         val word = layout.wordAt(place, besides) ?: return null
         val shown = layout.layoutInput.text
         val marks = text.code?.let { codeMarks(source, it.start, it.end, shown.text) }
@@ -222,10 +211,12 @@ internal fun Modifier.holdsWords(words: PreviewWords, busy: () -> Boolean, onWor
 
 /** A block of [code], drawn as the renderer does it, that the source has at [place]. */
 @Composable
-internal fun PreviewCode(code: String, place: TextRange, language: String?, style: TextStyle, words: PreviewWords) {
+internal fun PreviewCode(code: String, place: TextRange, language: String?, style: TextStyle, words: PreviewWords,
+    zoom: PageZoom) {
+    val scroll = rememberScrollState()
     MarkdownCodeBackground(LocalMarkdownColors.current.codeBackground, Modifier.fillMaxWidth().padding(vertical = 8.dp),
         RoundedCornerShape(LocalMarkdownDimens.current.codeBackgroundCornerSize), language = language, code = code) {
-        MarkdownBasicText(AnnotatedString(code), style, Modifier.horizontalScroll(rememberScrollState())
+        MarkdownBasicText(AnnotatedString(code), style, zoom.scrollsSideways(scroll).horizontalScroll(scroll)
             .padding(LocalMarkdownPadding.current.codeBlock).findsWords(words, place), onTextLayout = words::laidOut)
     }
 }

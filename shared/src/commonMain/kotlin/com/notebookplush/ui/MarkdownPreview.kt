@@ -5,7 +5,6 @@ import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -36,12 +35,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -113,8 +109,6 @@ private val SideMargin = 20.dp
 private val ListParagraphGap = 8.dp
 /** Space above every list item, the first of a nested list too, so that all of them are equally far apart. */
 private val ListItemGap = 12.dp
-/** How much of a zoomed picture or table always stays in sight, enough to take hold of. */
-private val ZoomKeptInView = 48.dp
 /** How much of the text above and below an edit the preview brings into view with it. */
 private val EditMargin = 40.dp
 /** The font chosen for the source, which code in the preview is shown in too. */
@@ -132,9 +126,9 @@ private val BlackOnWhite = lightColors(primary = Color(0xFF2B5AA3), background =
  * It is GitHub-flavored Markdown, with pictures from the web, from the document itself, and
  * through [images] from the device. When the document shows pictures from the device that
  * cannot be read, a notice above the text says why and offers [onAllowImages]. Tables show all
- * their columns, drawn smaller where they must be. A picture or a table can be pinched out of
- * the text to zoom it, until another [document] takes the pane. While the panes are scrolled
- * [together] it shows what the source shows. A tap on a task's box calls [onTask] with where the
+ * their columns, drawn smaller where they must be. The page can be
+ * pinched larger and dragged about, until another [document] takes the pane. While the panes are
+ * scrolled [together] it shows what the source shows. A tap on a task's box calls [onTask] with where the
  * box starts in the text, and holding a word calls [onWord], if there is one, with where the text
  * has it.
  */
@@ -160,11 +154,10 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
     val codeFont = LocalCodeFont.current
     val colors = MaterialTheme.colors
     val list = rememberLazyListState()
-    val zoom = rememberImageZoom()
+    val zoom = rememberPageZoom(list)
     val words = remember { PreviewWords() }
-    SideEffect { together.previewBusy = { zoom.lifted != null } }
     GoToEnds(together, list)
-    val pictures = rememberPreviewImages(images, zoom)
+    val pictures = rememberPreviewImages(images)
     val wanted by produceState(DevicePictures.None, text) { value = withContext(Dispatchers.Default) { devicePictures(text) } }
     val notice = images.missing(wanted)
     // Parsing runs off the main thread; the last rendering stays up until the next is ready.
@@ -192,17 +185,17 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
             checkbox = {
                 TaskBox(it.content, it.node.startOffset, it.typography.text) { offset -> turnTask(offset) }
             },
-            table = { PreviewTable(it.content, it.node, it.typography.table, zoom) },
+            table = { PreviewTable(it.content, it.node, it.typography.table) },
             codeFence = { block ->
                 MarkdownCodeFence(block.content, block.node, block.typography.code) { code, language, style ->
                     // The code starts on the line after the fence.
                     val start = block.content.indexOf('\n', block.node.startOffset) + 1
-                    PreviewCode(code, TextRange(start, block.node.endOffset), language, style, words)
+                    PreviewCode(code, TextRange(start, block.node.endOffset), language, style, words, zoom)
                 }
             },
             codeBlock = { block ->
                 MarkdownCodeBlock(block.content, block.node, block.typography.code) { code, language, style ->
-                    PreviewCode(code, TextRange(block.node.startOffset, block.node.endOffset), language, style, words)
+                    PreviewCode(code, TextRange(block.node.startOffset, block.node.endOffset), language, style, words, zoom)
                 }
             },
         )
@@ -212,15 +205,9 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
     val body = TextStyle(color = colors.onSurface, fontSize = 15.sp, lineHeight = 22.sp)
     fun heading(size: Int) = body.copy(fontSize = size.sp, lineHeight = (size * 1.3f).sp, fontWeight = FontWeight.SemiBold)
     BoxWithConstraints(modifier.background(colors.surface).semantics { contentDescription = "Markdown view" }
-        .onGloballyPositioned { zoom.pane = it; words.pane = it }.liftsPictures(zoom)
-        .holdsWords(words, busy = { zoom.lifted != null || together.moving || list.isScrollInProgress }, onWord)) {
+        .onGloballyPositioned { words.pane = it }
+        .holdsWords(words, busy = { zoom.moving || together.moving || list.isScrollInProgress }, onWord)) {
         val side = if (fitWidth) SideMargin else maxOf(SideMargin, (maxWidth - ReadingWidth) / 2)
-        // A zoomed picture rests where the text does: between the bars.
-        val clear = with(LocalDensity.current) {
-            Rect(0f, topInset.toPx(), constraints.maxWidth.toFloat(), constraints.maxHeight - bottomInset.toPx())
-        }
-        val keep = with(LocalDensity.current) { ZoomKeptInView.toPx() }
-        SideEffect { zoom.resized(clear, keep) }
         Column(Modifier.fillMaxSize()) {
             if (notice != null) {
                 Spacer(Modifier.height(topInset))
@@ -264,8 +251,8 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
                     FollowEdits(document, parsed.content, starts, { blocks[it].endOffset }, list)
                     val shown = remember(blocks) { sourceBlocks(parsed.content, blocks) }
                     FollowSource(together, shown, list)
-                    LazyColumn(fill.opensAtSource(document, together, shown, list), list,
-                        PaddingValues(start = side, end = side, top = if (notice != null) 12.dp else topInset, bottom = bottomInset)) {
+                    LazyColumn(fill.zooms(zoom, if (notice != null) 12.dp else topInset, bottomInset)
+                        .opensAtSource(document, together, shown, list), list, remember(zoom, side) { zoom.padding(side) }) {
                         items(blocks, key = { it.startOffset }, contentType = { it.type }) { MarkdownElement(it, components, parsed.content) }
                     }
                 },
@@ -273,14 +260,7 @@ private fun PreviewPane(document: Long, text: String, topInset: Dp, bottomInset:
                 error = { Box(it) },
             )
         }
-        val haptics = LocalHapticFeedback.current
-        val reach = with(LocalDensity.current) { WordReach.toPx() }
-        ZoomedImage(zoom, topInset, onHold = { point ->
-            if (onWord != null) words.at(point, zoom, reach)?.let { word ->
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                onWord(word)
-            }
-        })
+        BackFromZoom(zoom)
     }
 }
 

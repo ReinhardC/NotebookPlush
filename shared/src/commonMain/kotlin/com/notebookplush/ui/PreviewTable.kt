@@ -50,11 +50,11 @@ private class TableLines(val shrink: Float, val rowEnds: List<Float>)
 /**
  * A table that always shows all its columns. They are as wide as what is in them; where the
  * pane is too narrow for that the cells wrap, and where wrapping is not enough the whole table
- * is drawn smaller. Like a picture it can be pinched out of the text with [zoom], which is how
- * a table drawn small is read.
+ * is drawn smaller. A table drawn small is read by
+ * pinching the page larger.
  */
 @Composable
-internal fun PreviewTable(content: String, node: ASTNode, style: TextStyle, zoom: ImageZoom) {
+internal fun PreviewTable(content: String, node: ASTNode, style: TextStyle) {
     val rows = remember(node) {
         node.children.filter { it.type == GFMElementTypes.HEADER || it.type == GFMElementTypes.ROW }
             .map { row -> row.children.filter { it.type == GFMTokenTypes.CELL } }
@@ -98,8 +98,7 @@ internal fun PreviewTable(content: String, node: ASTNode, style: TextStyle, zoom
                 }
             }
         } },
-        // The zoom comes first, so that what it lifts includes the ground and the rules.
-        modifier = zoom.drawn(detail = { 1f / lines.value.shrink })
+        modifier = Modifier
             .drawBehind {
                 val drawn = lines.value
                 val rule = 1.dp.toPx() * drawn.shrink.coerceAtLeast(.5f)

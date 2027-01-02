@@ -94,7 +94,7 @@ Columns are set apart with `|`, and the line under the headings sets how each is
 | Pears | ripe | 4 |
 | Plums | **very** ripe | 12 |
 
-Pinch a table in the Markdown view to lift it out and zoom it.
+Pinch the Markdown view to zoom in on a table, or on anything else. Tap to zoom back out.
 
 ## Pictures
 

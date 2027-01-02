@@ -7,7 +7,7 @@ A cozy vibecoded text editor for Android, at home with JSON and Markdown.
 **[Download the APK](https://github.com/ReinhardC/NotebookPlush/releases/latest/download/androidApp-release.apk)** (under 3 MB, Android 7 or newer) · [All releases](https://github.com/ReinhardC/NotebookPlush/releases) · [What's new](docs/whats-new.md) · [Backlog](docs/backlog.md)
 
 - **Tabs that remember.** Several files open at once, each with its own cursor and undo history. Unsaved text is kept when the app closes, and comes back with it.
-- **Markdown beside its source.** Split view with tables, pictures, and task boxes you can tick, and formatting buttons on the selection popup. Pinch a picture, an SVG drawing, or a table to lift it out and zoom in.
+- **Markdown beside its source.** Split view with tables, pictures, and task boxes you can tick, and formatting buttons on the selection popup. Pinch the page to zoom in on any of it.
 - **JSON in color.** Syntax highlighting, indent guides, **Format JSON**, which sets a file out or takes you to the error in it, and **Copy path**, for where you are in it.
 - **Made for fingers, a mouse, and a keyboard.** A magnifier for exact selecting, right click on tabs and buttons for what holding them does, and Ctrl+F, Ctrl+H, and Ctrl+G.
 - **Search and replace** as you type, with a small map of the whole file along the scrollbar.
@@ -50,7 +50,7 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 <table>
   <tr>
     <td align="center"><img src="docs/screenshots/part-zoom-before.png" alt="An SVG drawing of a circle, a square, and a triangle in the Markdown view" width="400"/><br/>An SVG drawing in the page&hellip;</td>
-    <td align="center"><img src="docs/screenshots/part-zoom-after.png" alt="The same drawing lifted out and zoomed until the square and the triangle fill the page, their edges still sharp" width="400"/><br/>&hellip;and pinched large, still sharp</td>
+    <td align="center"><img src="docs/screenshots/part-zoom-after.png" alt="The same page zoomed until the square and the triangle fill the page, their edges still sharp" width="400"/><br/>&hellip;and pinched large, still sharp</td>
   </tr>
 </table>
 
@@ -59,7 +59,7 @@ All of it in short; [What's new](docs/whats-new.md) has the details.
 - Renders GitHub-flavored Markdown: headings, emphasis, lists, task lists, tables, quotes, code blocks, links, and images. A new Markdown file starts with a reference page showing each of them, which a setting turns off.
 - Images load from the web, from the document itself (`data:` links, of any length), from files beside it, and from `content:` addresses, as PNG, JPEG, GIF, WebP, or SVG. For pictures on the device the Markdown view asks once for access to its files. A picture that cannot be loaded shows the text in its brackets.
 - Paste a picture from the clipboard into a Markdown tab and it is kept in the document itself, made smaller first if it is over 100 KB. Web images are fetched from their servers, which tells those servers the file was opened.
-- **Pinch to zoom:** pinch an image, an SVG drawing, or a table to lift it out of the page and zoom it. SVG drawings stay sharp however far you go. It stays where you leave it until you close it with the **×**, a tap, or Back.
+- **Pinch to zoom:** pinch the Markdown view to magnify the whole page, up to 16 times, and drag it in any direction. Text, tables, and SVG drawings stay sharp however far you go. Links, task boxes, and holding a word work as before. A tap anywhere else, or Back, returns the page to its size.
 - Tables always show all their columns, wrapped or drawn smaller to fit.
 - Switching between the source and the view keeps your place, in tables too. The Markdown view scrolls to the place you are editing when that is out of view. In split view, one finger on each pane scrolls both together.
 - Tap the box of a task in the Markdown view to tick or clear it; the file's text changes with it.

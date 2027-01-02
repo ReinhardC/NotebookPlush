@@ -62,9 +62,6 @@ internal class ScrollTogether(private val active: () -> Long, private val source
     var joined by mutableIntStateOf(0)
         private set
 
-    /** Whether the preview has a use of its own for touches, as while a picture is zoomed. */
-    var previewBusy: () -> Boolean = { false }
-
     /** The source to follow, while the panes are joined. */
     var leader: SourcePane? = null
         private set
@@ -75,7 +72,7 @@ internal class ScrollTogether(private val active: () -> Long, private val source
     val moving: Boolean get() = held || leader?.coasting == true
 
     fun join(): Boolean {
-        val pane = sourceOf(active())?.takeIf { !it.selecting && !previewBusy() } ?: return false
+        val pane = sourceOf(active())?.takeIf { !it.selecting } ?: return false
         leader = pane
         held = true
         rest = 0f
@@ -346,7 +343,7 @@ internal fun FollowSource(together: ScrollTogether, shown: List<SourceBlock>, li
 internal fun GoToEnds(together: ScrollTogether, list: LazyListState) {
     val scope = rememberCoroutineScope()
     DisposableEffect(together, list) {
-        together.previewGoTo = { end -> if (!together.previewBusy()) scope.launch { list.animateToEnd(end) } }
+        together.previewGoTo = { end -> scope.launch { list.animateToEnd(end) } }
         onDispose { together.previewGoTo = null }
     }
 }

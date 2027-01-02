@@ -2,6 +2,17 @@
 
 The details of each feature, newest first. The [README](../README.md) has the short version.
 
+## January 2027
+
+### Zoom the whole Markdown page
+
+- **Pinch the Markdown view** to magnify the whole page around your fingers, up to 16 times: text, tables, code, and pictures together. Drag it in any direction with one finger; a flick carries it on. This replaces lifting one picture or table out of the page.
+- **A single tap** returns the page to its size, with what you tapped at the same height. So do Back and pinching it small again. Switching tabs does as well. The **×** is gone, as a tap anywhere does the same.
+- What works in the page works in a magnified one: a tap on a link opens it, a tap on a task's box ticks it, and in split view **holding a word**, in a table's cell too, selects it in the source while the page stays as it is.
+- In split view one finger on each pane still scrolls both, and the page still goes to the place you are editing.
+- A wide code block scrolls sideways once the page is at its edge.
+- Text, tables, and SVG images stay sharp at any size; photos soften beyond their own pixels. Two fingers moving together still scroll.
+
 ## December 2026
 
 ### Choose the font
@@ -23,7 +34,7 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 ### Holding symbols, and words in a zoomed table
 
 - **Holding a word in the Markdown view** to select it in the source works for symbols as well, such as ● and ○ in a table. Symbols without a gap between them, such as ●●○, are selected together.
-- It also works in a **table that you pinched larger**: the table stays up while the word is selected in the source beside it.
+- It also works in a **table that you pinched larger**: it stays as it is while the word is selected in the source beside it.
 - In a table that is drawn small to fit, a finger may now be as far beside a word as elsewhere.
 
 ### The same place in the source and the view
@@ -235,18 +246,14 @@ The details of each feature, newest first. The [README](../README.md) has the sh
 - **Images beside the file**, such as `![chart](images/chart.png)`, need the app to read files other than the one that was opened. The first time a Markdown file refers to one, the Markdown view asks for access to the files on the device; **Allow access** opens Android's page for it (a permission dialog on Android 10 and earlier), and **Not now** leaves a one-line reminder with the same button. The access is used only to show these images. Paths are read relative to the file's folder; `../`, absolute paths, and `file:` links work too.
 - The app has to know which folder a file is in, and only some ways of opening a file say so: the **Open** button browsing internal storage or a memory card does, as do most file managers' "Open with". Files from Recent, cloud storage, or another app's share usually do not, and neither does a tab that was never saved; the Markdown view then says that images beside the file cannot be shown.
 
-### Tables and zooming
+### Tables
 
 - **Tables** always show all their columns, without sideways scrolling. Columns are as wide as their contents; in a narrow pane the cells wrap, and a table that is still too wide is drawn smaller as a whole. Column alignment (`:--`, `:-:`, `--:`) is followed.
-- **Zooming an image or a table:** pinch it in the Markdown view to lift it out of the text and zoom it. Once it is larger it stays up, over its own pane only: pinch to zoom further, and drag to move it.
-- It stays exactly where and as large as you leave it, partly off the edge too, and never moves by itself; it only cannot be pushed out of sight altogether, a finger's width of it always stays in the pane. A flick with one finger carries it on a little; set down, or let go after a pinch, it stays put.
-- The **×** in the corner, pinching it smaller again, a single tap on it or beside it, or Back returns it to the text. Two fingers moving together still scroll, and switching tabs puts it back.
-- Tables and SVG images stay sharp at any size, since they are drawn from their text and shapes; photos soften beyond their own pixels.
 
 ### Settings in groups, with resets
 
 - Settings are grouped by subject: **Editor**, **Interface**, **Markdown**, and **Updates**.
-- The settings stand in the middle of a wide window, and an **×** in the top right corner, like the one over a zoomed picture, closes their tab.
+- The settings stand in the middle of a wide window, and an **×** in the top right corner closes their tab.
 - **Reset arrows:** every setting has a reset arrow at the end of its row. It is always there, and greyed while the setting is at its default, so a glance down the right edge shows which settings were changed. A long press, or a mouse's hover, says what the default is before you tap.
 - **Group resets:** the arrow at the right end of a group's heading puts back every setting of that group that was changed, and is greyed while there is none.
 
