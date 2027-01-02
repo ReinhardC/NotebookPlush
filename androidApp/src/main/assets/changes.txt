@@ -1,3 +1,7 @@
+2027-01-02
+- Markdown: pinch to zoom the whole page, not just one picture or table, and drag it any way
+- Markdown: in a zoomed page, tap to zoom back out; links, task boxes, and holding a word still work
+
 2026-12-29
 - Fonts: choose from eight monospace fonts in Settings, or keep your device's own
 - Fonts: the text is now in JetBrains Mono, unless you choose another

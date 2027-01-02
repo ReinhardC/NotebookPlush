@@ -120,6 +120,20 @@ codestart ${"x".repeat(150)} codeend
         assertEquals(40f + (e.second - 40f) * n.third, n.second, 2f); tap(Offset(300f, 500f)); assertEquals(e, at("End"))
         pinch(Offset(100f, 200f), 1.15f, h = 120f); rule.waitForIdle(); assertEquals(1f, at("End").third, 0f)
     }
+    @Test fun splitFollowsWhileZoomed() {
+        val lines = doc.lines().size
+        val src = object : SourcePane { override val selecting = false; override val coasting = false; override var scroll = 0; override val scrollMax = lines * 20 - 700; override val clearTop = 40; override val clearBottom = 670
+            override fun lineAt(place: Float) = ((place) / 20).toInt().coerceIn(0, lines - 1); override fun lineTop(line: Int) = line * 20f; override fun scrollBy(distance: Int) { scroll = (scroll + distance).coerceIn(0, scrollMax) }
+            override fun fling(velocity: Float) {}; override fun goTo(end: DocumentEnd) {}; override val place = LinePlace.Top; override fun show(place: LinePlace?) {} }
+        val t = ScrollTogether({ 1L }, { src }); var text by mutableStateOf(doc)
+        rule.setContent { MarkdownPreview(1, text, 40.dp, 30.dp, true, true, LocalImages.None, {}, {}, t, {}, {}, Modifier.size(400.dp, 700.dp)) }
+        rule.waitUntil(8000) { rule.onAllNodes(hasText("Title here")).fetchSemanticsNodes().isNotEmpty() }; Thread.sleep(300)
+        pinch(Offset(200f, 400f), 3f); rule.waitForIdle(); val s = at("number1 ").third
+        rule.runOnIdle { assertTrue(t.join()); t.scroll(1000f); t.release(0f) }; rule.waitForIdle(); shot("split")
+        println("source shows lines ${src.scroll / 20}..${(src.scroll + 700) / 20}"); val seen = (1..60).filter { rule.onAllNodes(hasText("number$it ", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        println("preview shows $seen = lines ${seen.map { n -> doc.lines().indexOfFirst { "number$n " in it } }}"); assertEquals(s, at("number${seen[0]} ").third, 0f)
+        text = doc.replace("number50 of", "number50 EDITED of"); rule.waitUntil(8000) { rule.onAllNodes(hasText("EDITED", substring = true)).fetchSemanticsNodes().isNotEmpty() }; rule.waitForIdle(); println("edited ${at("EDITED")}")
+    }
     @Test fun twoFingerScrollDoesNotZoom() {
         start(); val b = at("number3 "); pane.performTouchInput { down(1, Offset(150f, 500f)); down(2, Offset(250f, 500f)); repeat(20) { updatePointerBy(1, Offset(0f, -10f)); updatePointerBy(2, Offset(0f, -10f)); move() }; advanceEventTime(300); up(1); up(2) }
         rule.waitForIdle(); val n = at("number3 "); assertEquals(1f, n.third, 0f); println("$b $n"); assertTrue(n.second < b.second - 100)

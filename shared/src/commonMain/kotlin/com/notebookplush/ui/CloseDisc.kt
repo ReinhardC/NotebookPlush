@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.dp
 internal val CloseDiscRoom = 52.dp
 
 /**
- * The × for the top right corner of a pane, over a zoomed picture or the settings: a 48 dp target
+ * The × for the top right corner of a pane, over the settings: a 48 dp target
  * around a 36 dp disc, which is level with what starts [top] below the pane's edge. [alpha] is
  * read as it is drawn, so that it can fade.
  */
