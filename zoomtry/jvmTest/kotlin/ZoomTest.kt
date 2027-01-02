@@ -89,7 +89,7 @@ codestart ${"x".repeat(150)} codeend
         assertTrue("stays zoomed", at("cellword").third > 1.5f)
         pane.performTouchInput { down(center); advanceEventTime(40); up() }; rule.waitForIdle()
         assertEquals(1f, at("Opening").third, 0f)
-        val l = at("linkword"); tap(Offset(l.first + 10, l.second + 8)); println("plain link $l $links"); links.clear(); pinch(Offset(l.first + 10, l.second + 8), 2f); rule.waitForIdle()
+        val l = at("linkword"); tap(Offset(l.first + 10, l.second + 8)); println("plain link $l $links"); links.clear(); pinch(Offset(100f, l.second + 8), 2f); rule.waitForIdle()
         val l2 = at("linkword"); assertTrue(l2.third > 1.3f); tap(Offset(l2.first + 20, l2.second + 15)); println("link $l2 $links ${at("linkword")}"); assertEquals(1, links.size); assertEquals(l2.third, at("linkword").third, 0f)
         val b = rule.onNode(isToggleable()).fetchSemanticsNode().boundsInRoot; tap(b.center); assertEquals(1, tasks.size); assertEquals(l2.third, at("linkword").third, 0f)
     }
