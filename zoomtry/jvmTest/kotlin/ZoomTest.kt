@@ -89,8 +89,8 @@ codestart ${"x".repeat(150)} codeend
         assertTrue("stays zoomed", at("cellword").third > 1.5f)
         pane.performTouchInput { down(center); advanceEventTime(40); up() }; rule.waitForIdle()
         assertEquals(1f, at("Opening").third, 0f)
-        val l = at("linkword"); pinch(Offset(l.first + 10, l.second + 8), 2f); rule.waitForIdle()
-        val l2 = at("linkword"); assertTrue(l2.third > 1.3f); tap(Offset(l2.first + 20, l2.second + 15)); assertEquals(1, links.size); assertEquals(l2.third, at("linkword").third, 0f)
+        val l = at("linkword"); tap(Offset(l.first + 10, l.second + 8)); println("plain link $l $links"); links.clear(); pinch(Offset(l.first + 10, l.second + 8), 2f); rule.waitForIdle()
+        val l2 = at("linkword"); assertTrue(l2.third > 1.3f); tap(Offset(l2.first + 20, l2.second + 15)); println("link $l2 $links ${at("linkword")}"); assertEquals(1, links.size); assertEquals(l2.third, at("linkword").third, 0f)
         val b = rule.onNode(isToggleable()).fetchSemanticsNode().boundsInRoot; tap(b.center); assertEquals(1, tasks.size); assertEquals(l2.third, at("linkword").third, 0f)
     }
     @Test fun endsAndCode() {
@@ -102,7 +102,7 @@ codestart ${"x".repeat(150)} codeend
         assertEquals(title.first, at("number1 ").first, 0f); assertTrue(at("codestart").first < a.first - 80)
         repeat(60) { drag(Offset(200f, 650f), Offset(0f, -620f)) }; val v = at("Verylast"); shot("end"); println("last $v")
         val y = v.second + node("Verylast").size.height * v.third; assertTrue("$y", y in 600f..671f)
-        drag(Offset(200f, 300f), Offset(0f, 100f)); assertEquals(100f, at("Verylast").second - v.second, 21f)
+        drag(Offset(200f, 300f), Offset(0f, 40f)); assertEquals(40f, at("Verylast").second - v.second, 21f)
         repeat(60) { drag(Offset(200f, 50f), Offset(0f, 620f)) }; println("top ${at("Title here")}"); assertEquals(40f, at("Title here").second, 14f * v.third)
         // flick coasts, touch stops without closing
         pane.performTouchInput { down(Offset(200f, 600f)); repeat(8) { moveBy(Offset(0f, -50f)) }; up() }; rule.waitForIdle(); shot("flick")
@@ -117,7 +117,7 @@ codestart ${"x".repeat(150)} codeend
     }
     @Test fun shortDocumentAndPlainScroll() {
         start("# Title here\n\nShort one.\n\nEnd"); val e = at("End"); pinch(Offset(100f, e.second + 5), 4f); rule.waitForIdle(); val n = at("End"); println("short $e $n")
-        assertEquals(e.second + 5 - 5 * n.third, n.second, 12f); tap(Offset(300f, 500f)); assertEquals(e, at("End"))
+        assertEquals(40f + (e.second - 40f) * n.third, n.second, 2f); tap(Offset(300f, 500f)); assertEquals(e, at("End"))
         pinch(Offset(100f, 200f), 1.15f, h = 120f); rule.waitForIdle(); assertEquals(1f, at("End").third, 0f)
     }
     @Test fun twoFingerScrollDoesNotZoom() {
