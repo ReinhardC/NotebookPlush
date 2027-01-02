@@ -1,0 +1,29 @@
+name: Try the page zoom
+on:
+  push:
+    branches: [claude/project-thread-8vn3av]
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v6
+      - run: mkdir -p /tmp/shots && cd zoomtry && xvfb-run -a bash ./gradlew jvmTest --console=plain
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: shots, path: /tmp/shots }
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21' }
+      - uses: android-actions/setup-android@v4
+        with: { packages: platform-tools }
+      - uses: gradle/actions/setup-gradle@v6
+      - run: sdkmanager 'platforms;android-37.0' 'build-tools;36.0.0'
+      - run: bash ./gradlew :androidApp:testQaUnitTest

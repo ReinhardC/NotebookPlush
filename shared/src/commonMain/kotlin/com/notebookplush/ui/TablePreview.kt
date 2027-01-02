@@ -17,7 +17,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -94,7 +93,6 @@ private class Columns(val edges: IntArray) {
 @Composable
 internal fun TablePreview(document: Long, name: String, text: String, topInset: Dp, bottomInset: Dp, together: ScrollTogether, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colors
-    SideEffect { together.previewBusy = { false } }
     Box(modifier.background(colors.surface).semantics { contentDescription = "Table view" }) {
         key(document) {
             // Read off the main thread; the last table stays up until the next is ready.
